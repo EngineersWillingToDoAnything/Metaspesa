@@ -7,6 +7,7 @@ from application.abstractions import (
     MarketWebScraper,
     ProductRepository,
 )
+from application.authentication import TokenAuthenticator
 from application.product_processors import (
     BrandExtractor,
     BrandSimplifier,
@@ -27,6 +28,7 @@ from infrastructure.market_scrapers.market_web_scraper_factory import (
 from infrastructure.playwright_driver import PlaywrightDriver
 from infrastructure.rest.rest_product_repository import RestProductRepository
 from infrastructure.secrets import LocalSecretVault, SecretNotFoundError
+from infrastructure.shared_token_authenticator import SharedTokenAuthenticator
 from infrastructure.system_clock import SystemClock
 from infrastructure.telemetry.instrumented_playwright_driver import (
     InstrumentedPlaywrightDriver,
@@ -34,6 +36,13 @@ from infrastructure.telemetry.instrumented_playwright_driver import (
 from infrastructure.web_driver import WebDriver
 
 __logger = logging.getLogger(__name__)
+
+
+def create_token_authenticator() -> TokenAuthenticator:
+    return SharedTokenAuthenticator(
+        secret_vault=LocalSecretVault(),
+        token_secret_name="scraper_api_token",
+    )
 
 
 def __create_market_web_scrapers(

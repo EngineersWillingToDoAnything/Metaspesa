@@ -4,6 +4,11 @@ from datetime import date
 from domain import Product, Subcategory
 
 
+class SecretVault(ABC):
+    @abstractmethod
+    def read_secret(self, name: str) -> str: ...
+
+
 class MarketWebScraper(ABC):
     @abstractmethod
     async def set_location(self, postal_code: str) -> None: ...
