@@ -18,6 +18,7 @@ from application.product_processors import (
 )
 from application.use_cases import (
     RetryFailedSavesCommandHandler,
+    ScrapeMarketObservationsQueryHandler,
     ScrapeMarketsCommandHandler,
 )
 from config import AppConfig
@@ -42,6 +43,14 @@ def create_token_authenticator() -> TokenAuthenticator:
     return SharedTokenAuthenticator(
         secret_vault=LocalSecretVault(),
         token_secret_name="scraper_api_token",
+    )
+
+
+def create_market_observations_handler(
+    settings: AppConfig, web_driver: WebDriver
+) -> ScrapeMarketObservationsQueryHandler:
+    return ScrapeMarketObservationsQueryHandler(
+        __create_market_web_scrapers(settings, web_driver)
     )
 
 

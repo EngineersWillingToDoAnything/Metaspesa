@@ -1,3 +1,4 @@
+# pyright: strict
 from unittest.mock import create_autospec
 
 import pytest

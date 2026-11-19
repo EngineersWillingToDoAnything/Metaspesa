@@ -37,7 +37,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One JSON event per line. A successful scrape ends with exactly one completed event. EOF without completed means incomplete.",
+            "description": "Product events are streamed as each subcategory finishes. A completed event is emitted only after the market scrape succeeds.",
             "content": {
               "application/x-ndjson": {
                 "schema": {

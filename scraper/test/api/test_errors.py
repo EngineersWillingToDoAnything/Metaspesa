@@ -1,9 +1,11 @@
+# pyright: strict
 import json
 
 import pytest
 from fastapi import Request
 
-from api.errors import not_implemented, unexpected_error
+from api.errors import market_not_configured, not_implemented, unexpected_error
+from application.use_cases import MarketNotConfiguredError
 
 
 @pytest.fixture
@@ -73,6 +75,31 @@ async def test_unexpected_error_returns_generic_problem_without_exception_detail
             "title": "Internal Server Error",
             "status": 500,
             "detail": expected_detail,
+            "instance": observation_request.url.path,
+        },
+    )
+
+
+async def test_unknown_market_returns_not_found_problem(observation_request: Request):
+    # Arrange
+    error = MarketNotConfiguredError("Market is not configured for scraping")
+
+    # Act
+    response = await market_not_configured(observation_request, error)
+
+    # Assert
+    assert (
+        response.status_code,
+        response.headers["content-type"],
+        json.loads(bytes(response.body)),
+    ) == (
+        404,
+        "application/problem+json",
+        {
+            "type": "about:blank",
+            "title": "Not Found",
+            "status": 404,
+            "detail": str(error),
             "instance": observation_request.url.path,
         },
     )

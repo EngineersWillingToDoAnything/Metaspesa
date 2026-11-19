@@ -11,6 +11,14 @@ async def not_implemented(request: Request, error: Exception) -> ProblemResponse
     )
 
 
+async def market_not_configured(request: Request, error: Exception) -> ProblemResponse:
+    return ProblemResponse(
+        status=404,
+        detail=str(error),
+        instance=request.url.path,
+    )
+
+
 async def unexpected_error(request: Request, _error: Exception) -> ProblemResponse:
     # The library's default handler includes the exception message in its detail.
     return ProblemResponse(
