@@ -4,8 +4,13 @@ import json
 import pytest
 from fastapi import Request
 
-from api.errors import market_not_configured, not_implemented, unexpected_error
-from application.use_cases import MarketNotConfiguredError
+from api.errors import (
+    category_not_found,
+    market_not_configured,
+    not_implemented,
+    unexpected_error,
+)
+from application.use_cases import CategoryNotFoundError, MarketNotConfiguredError
 
 
 @pytest.fixture
@@ -15,7 +20,7 @@ def observation_request() -> Request:
             "type": "http",
             "method": "GET",
             "scheme": "http",
-            "path": "/api/v1/markets/Alcampo/observations",
+            "path": "/api/v1/markets/Alcampo/categories/Frutas/products",
             "query_string": b"postal_code=38320",
             "headers": [],
         }
@@ -86,6 +91,31 @@ async def test_unknown_market_returns_not_found_problem(observation_request: Req
 
     # Act
     response = await market_not_configured(observation_request, error)
+
+    # Assert
+    assert (
+        response.status_code,
+        response.headers["content-type"],
+        json.loads(bytes(response.body)),
+    ) == (
+        404,
+        "application/problem+json",
+        {
+            "type": "about:blank",
+            "title": "Not Found",
+            "status": 404,
+            "detail": str(error),
+            "instance": observation_request.url.path,
+        },
+    )
+
+
+async def test_unknown_category_returns_not_found_problem(observation_request: Request):
+    # Arrange
+    error = CategoryNotFoundError("Category was not found in the market")
+
+    # Act
+    response = await category_not_found(observation_request, error)
 
     # Assert
     assert (

@@ -1,7 +1,7 @@
 # pyright: strict
-from typing import Literal
-
 from pydantic import BaseModel
+
+from application.raw_market_observations import MarketProductObservation
 
 
 class RawProductObservation(BaseModel):
@@ -11,15 +11,18 @@ class RawProductObservation(BaseModel):
     subcategory: str
     quantity_text: str | None = None
     image_url: str
-    brand: str | None = None
 
-
-class ProductEvent(BaseModel):
-    type: Literal["product"] = "product"
-    observation: RawProductObservation
-
-
-class CompletedEvent(BaseModel):
-    type: Literal["completed"] = "completed"
-    observation_count: int
-    category_count: int
+    @staticmethod
+    def from_observation(
+        observation: MarketProductObservation,
+    ) -> RawProductObservation:
+        product = observation.product
+        return RawProductObservation(
+            name=product.name,
+            # The existing adapters have already parsed these values.
+            price_text=str(product.price),
+            image_url=product.image_url,
+            quantity_text=str(product.quantity),
+            category=observation.category,
+            subcategory=observation.subcategory,
+        )

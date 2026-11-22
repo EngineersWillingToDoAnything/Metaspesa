@@ -18,7 +18,6 @@ from application.product_processors import (
 )
 from application.use_cases import (
     RetryFailedSavesCommandHandler,
-    ScrapeMarketObservationsQueryHandler,
     ScrapeMarketsCommandHandler,
 )
 from config import AppConfig
@@ -46,15 +45,7 @@ def create_token_authenticator() -> TokenAuthenticator:
     )
 
 
-def create_market_observations_handler(
-    settings: AppConfig, web_driver: WebDriver
-) -> ScrapeMarketObservationsQueryHandler:
-    return ScrapeMarketObservationsQueryHandler(
-        __create_market_web_scrapers(settings, web_driver)
-    )
-
-
-def __create_market_web_scrapers(
+def create_market_web_scrapers(
     settings: AppConfig, web_driver: WebDriver
 ) -> dict[str, MarketWebScraper]:
     factory = MarketWebScraperFactory(settings, web_driver)
@@ -109,7 +100,7 @@ def create_scrape_handler(
     return ScrapeMarketsCommandHandler(
         main_repository=__create_main_repository(settings, http_client),
         fallback_repository=__create_fallback_repository(settings),
-        market_web_scrapers=__create_market_web_scrapers(settings, web_driver),
+        market_web_scrapers=create_market_web_scrapers(settings, web_driver),
         product_processor=__create_product_processor(settings),
         clock=SystemClock(),
     )
