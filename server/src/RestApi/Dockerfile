@@ -3,6 +3,7 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0 AS builder
 WORKDIR /server
 
 COPY . .
+COPY --from=scraper_contract /v1.json /scraper/openapi/v1.json
 
 RUN dotnet restore src/RestApi && dotnet publish src/RestApi -o /app/publish -c Release
 

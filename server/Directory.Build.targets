@@ -1,0 +1,36 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Infrastructure'">
+    <_ScraperContract>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../scraper/openapi/v1.json'))</_ScraperContract>
+    <_ScraperGeneratedDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/Scraping/Generated'))</_ScraperGeneratedDirectory>
+  </PropertyGroup>
+
+  <Target Name="GenerateScraperClient"
+          Condition="'$(MSBuildProjectName)' == 'Infrastructure' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(_ScraperContract);$(MSBuildThisFileFullPath);$(MSBuildThisFileDirectory).config/dotnet-tools.json"
+          Outputs="$(_ScraperGeneratedDirectory)/ScraperApiClient.cs;$(_ScraperGeneratedDirectory)/kiota-lock.json">
+    <Error Condition="!Exists('$(_ScraperContract)')" Text="Scraper OpenAPI contract was not found at $(_ScraperContract)." />
+    <PropertyGroup>
+      <_ExpectedScraperGeneratedDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/Scraping/Generated'))</_ExpectedScraperGeneratedDirectory>
+    </PropertyGroup>
+    <Error Condition="'$(_ScraperGeneratedDirectory)' != '$(_ExpectedScraperGeneratedDirectory)'"
+           Text="Refusing to clean an unexpected scraper generation directory." />
+    <Exec Command="dotnet tool restore --tool-manifest &quot;$(MSBuildThisFileDirectory).config/dotnet-tools.json&quot;"
+          WorkingDirectory="$(MSBuildThisFileDirectory)" />
+    <Exec Command="dotnet tool run kiota generate --openapi &quot;$(_ScraperContract)&quot; --language CSharp --class-name ScraperApiClient --namespace-name Metaspesa.Infrastructure.Scraping.Generated --output &quot;$(_ScraperGeneratedDirectory)&quot; --type-access-modifier Internal --exclude-backward-compatible --additional-data true --clean-output"
+          WorkingDirectory="$(MSBuildThisFileDirectory)"
+          IgnoreStandardErrorWarningFormat="true"
+          EnvironmentVariables="KIOTA_OFFLINE_ENABLED=true;KIOTA_CLI_TELEMETRY_OPTOUT=true" />
+  </Target>
+
+  <Target Name="IncludeScraperClient"
+          BeforeTargets="BeforeCompile"
+          DependsOnTargets="GenerateScraperClient"
+          Condition="'$(MSBuildProjectName)' == 'Infrastructure'">
+    <!-- The SDK discovers source files before targets execute. Recollect these
+         files after generation so a fresh checkout compiles them immediately. -->
+    <ItemGroup>
+      <Compile Remove="Scraping/Generated/**/*.cs" />
+      <Compile Include="Scraping/Generated/**/*.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -76,6 +76,25 @@ http://localhost:3000 and the API at http://localhost:4001.
 docker compose down
 ```
 
+## Server scraper HTTP client
+
+Run the [scraper API](scraper/README.md) separately; Compose's scraper service runs
+the batch worker.
+
+Server configuration:
+
+- `ScraperApi__BaseAddress`: default `http://localhost:8000/`.
+- `ScraperApi__Token`: fallback when `/run/secrets/scraper_api_token` is absent.
+- `ScraperApi__TimeoutSeconds`: default 300.
+
+Use the same token on both services. Kiota generates the client during server
+builds through `server/Directory.Build.targets`; generated files stay ignored.
+After API changes, export the contract with
+`cd scraper && uv run python src/export_openapi.py`, then rebuild the server.
+
+Direct Docker builds require `--build-context scraper_contract=./scraper/openapi`.
+Compose and CI supply this automatically.
+
 ## Optional telemetry
 
 Prepare the separate observability checkout's `.env` and certificates according

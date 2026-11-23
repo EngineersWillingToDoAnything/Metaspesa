@@ -1,12 +1,16 @@
-using System.Security.Cryptography;
 using System.Text;
 using Metaspesa.Application.Abstractions.Core;
+using Metaspesa.Application.Abstractions.Markets;
 using Metaspesa.Application.Abstractions.Users;
 using Metaspesa.Infrastructure.Events;
+using Metaspesa.Infrastructure.Scraping;
+using Metaspesa.Infrastructure.Scraping.Generated;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Kiota.Abstractions.Authentication;
+using Microsoft.Kiota.Http.HttpClientLibrary;
 
 namespace Metaspesa.Infrastructure;
 
@@ -24,8 +28,40 @@ public static class InfrastructureDependencyInjection {
     services.AddSingleton<ITokenProvider, JwtTokenProvider>();
     services.AddSingleton<IHasher, Pbkdf2Hasher>();
 
-    return services.AddTokenAuthentication()
+    return services.AddScraperClient()
+      .AddTokenAuthentication()
       .AddEventHandling();
+  }
+
+  private static IServiceCollection AddScraperClient(this IServiceCollection services) {
+    services.AddOptionsWithValidateOnStart<ScraperApiOptions>()
+      .BindConfiguration("ScraperApi")
+      .Validate(options => options.BaseAddress.IsAbsoluteUri &&
+        options.BaseAddress.Scheme is "http" or "https",
+        "ScraperApi:BaseAddress must be an absolute HTTP or HTTPS URI")
+      .Validate(options => !string.IsNullOrWhiteSpace(options.TokenSecretName),
+        "ScraperApi:TokenSecretName must be provided")
+      .Validate(options => options.TimeoutSeconds > 0,
+        "ScraperApi:TimeoutSeconds must be greater than zero");
+
+    services.AddTransient<ScraperAuthenticationHandler>();
+    services.AddHttpClient("ScraperApi", (provider, client) => {
+      ScraperApiOptions options = provider.GetRequiredService<IOptions<ScraperApiOptions>>().Value;
+      client.BaseAddress = options.BaseAddress;
+      client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+    }).AddHttpMessageHandler<ScraperAuthenticationHandler>()
+      .AddTypedClient(client => new HttpClientRequestAdapter(
+          new AnonymousAuthenticationProvider(),
+          parseNodeFactory: new ScraperJsonParseNodeFactory(),
+          httpClient: client
+        ) {
+          BaseUrl = client.BaseAddress!.AbsoluteUri.TrimEnd('/'),
+        });
+
+    services.AddScoped(provider => new ScraperApiClient(
+      provider.GetRequiredService<HttpClientRequestAdapter>()));
+    services.AddScoped<IMarketScraper, HttpMarketScraper>();
+    return services;
   }
 
   private static IServiceCollection AddEventHandling(
