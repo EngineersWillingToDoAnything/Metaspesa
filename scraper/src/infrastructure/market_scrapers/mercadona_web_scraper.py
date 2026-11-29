@@ -13,7 +13,9 @@ from infrastructure.web_driver import Selector, WebDriver
 
 class MercadonaWebScraper(MarketWebScraper):
     __selectors: ClassVar[dict[str, Selector]] = {
-        "close_cookies_button": Selector(target="button.ui-button:nth-child(3)"),
+        "reject_cookies_button": Selector(
+            target='//button[normalize-space(.)="Rechazar"]', type="xpath"
+        ),
         "postal_code_input": Selector(
             target='input[data-testid="postal-code-checker-input"]'
         ),
@@ -44,7 +46,7 @@ class MercadonaWebScraper(MarketWebScraper):
     async def set_location(self, postal_code: str) -> None:
         await self.__driver.get(self.__url)
 
-        await self.__driver.wait_and_click(self.__selectors["close_cookies_button"])
+        await self.__driver.wait_and_click(self.__selectors["reject_cookies_button"])
 
         await self.__driver.wait_for_presence(self.__selectors["postal_code_input"])
 
