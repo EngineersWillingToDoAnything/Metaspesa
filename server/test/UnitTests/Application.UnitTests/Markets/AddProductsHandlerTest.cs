@@ -149,9 +149,11 @@ public sealed class AddProductsHandlerTest {
   }
 
   [Fact]
-  public async Task Handle_NormalizesScraperUnitAliasBeforeRegistration() {
+  public async Task Handle_RegistersProductWithNormalizedUnit() {
+    // Arrange
     var item = new CommandProduct(
-      "Meat", 1.99m, 1, "GRAMOS", "Market", "Brand", new Uri("https://example.com/meat.png"));
+      "Meat", 1.99m, 1, "g", "Market", "Brand",
+      new Uri("https://example.com/meat.png"));
     var command = new Command([item], new DateOnly(2026, 7, 28));
     var formatObservation = new ProductFormatObservationParams(
       item.Quantity, "g", item.Price, item.ImageUrl!
@@ -165,20 +167,27 @@ public sealed class AddProductsHandlerTest {
     _marketsRepo.ResolveMarketsAsync(
         Arg.Any<IReadOnlyCollection<string>>(),
         Arg.Any<CancellationToken>())
-      .Returns(new Dictionary<string, Guid> { [item.MarketName!] = identity.MarketId.Value });
+      .Returns(new Dictionary<string, Guid> {
+        [item.MarketName!] = identity.MarketId.Value,
+      });
     _brandsRepo.ResolveBrandsAsync(
         Arg.Any<IReadOnlyCollection<string>>(),
         Arg.Any<CancellationToken>())
-      .Returns(new Dictionary<string, Guid> { [item.BrandName!] = identity.BrandId.Value });
+      .Returns(new Dictionary<string, Guid> {
+        [item.BrandName!] = identity.BrandId.Value,
+      });
     _productsRepo.GetBatchAsync(
         Arg.Is<IReadOnlyCollection<ProductIdentity>>(p => p.Single() == identity),
         Arg.Any<CancellationToken>())
       .Returns(new Dictionary<ProductIdentity, Product>());
 
+    // Act
     await _handler.Handle(command, TestContext.Current.CancellationToken);
 
+    // Assert
     await _productsRepo.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<Product>>(p => p.Single().OffersFormat(formatObservation)),
+      Arg.Is<IReadOnlyCollection<Product>>(products =>
+        products.Single().OffersFormat(formatObservation)),
       Arg.Any<CancellationToken>());
   }
 

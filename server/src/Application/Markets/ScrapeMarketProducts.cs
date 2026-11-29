@@ -10,7 +10,7 @@ public static class ScrapeMarketProducts {
 
   public sealed class Handler(
     IMarketScraper marketScraper,
-    IRawProductObservationProcessor productProcessor,
+    IRawProductObservationProcessor observationProcessor,
     IMarketRepository marketRepository,
     IBrandRepository brandRepository,
     IProductRepository productRepository,
@@ -34,10 +34,12 @@ public static class ScrapeMarketProducts {
       ArgumentNullException.ThrowIfNull(command);
       ArgumentException.ThrowIfNullOrWhiteSpace(command.PostalCode);
 
-      Guid marketId = await ResolveMarketAsync(command.MarketName, cancellationToken);
+      Guid marketId = await ResolveMarketAsync(
+        command.MarketName, cancellationToken);
 
       IReadOnlyCollection<string> categories = await marketScraper
-        .GetCategoriesAsync(command.MarketName, command.PostalCode, cancellationToken);
+        .GetCategoriesAsync(
+          command.MarketName, command.PostalCode, cancellationToken);
       foreach (string category in categories) {
         await ProcessCategoryAsync(command, marketId, category, cancellationToken);
       }
@@ -53,15 +55,17 @@ public static class ScrapeMarketProducts {
         await marketScraper.GetCategoryProductsAsync(
           command.MarketName, category, command.PostalCode, cancellationToken);
       if (categoryProducts.Count != 0) {
-        await ProcessProductsAsync(categoryProducts, marketId, cancellationToken);
+        await ProcessProductsAsync(
+          categoryProducts, marketId, cancellationToken);
       }
     }
 
     private async Task<Guid> ResolveMarketAsync(
       string marketName, CancellationToken cancellationToken
     ) {
-      IReadOnlyDictionary<string, Guid> resolvedMarkets = await marketRepository
-        .ResolveMarketsAsync([marketName], cancellationToken);
+      IReadOnlyDictionary<string, Guid> resolvedMarkets =
+        await marketRepository.ResolveMarketsAsync(
+          [marketName], cancellationToken);
 
       if (!resolvedMarkets.TryGetValue(marketName, out Guid marketId)) {
         throw new UnknownMarketException(MarketName.Create(marketName));
@@ -77,14 +81,17 @@ public static class ScrapeMarketProducts {
     ) {
       var observedOn = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-      IGrouping<ProductIdentity, NamedProduct>[] grouped = await GroupObservationsByIdentity(
-        observations, marketId, cancellationToken);
-      IReadOnlyDictionary<ProductIdentity, Product> existing = await productRepository
-        .GetBatchAsync([.. grouped.Select(group => group.Key)], cancellationToken);
+      IGrouping<ProductIdentity, NamedProduct>[] grouped =
+        await GroupObservationsByIdentityAsync(
+          observations, marketId, cancellationToken);
+      IReadOnlyDictionary<ProductIdentity, Product> existing =
+        await productRepository.GetBatchAsync(
+          [.. grouped.Select(group => group.Key)], cancellationToken);
 
       var batch = new List<Product>(grouped.Length);
       foreach (IGrouping<ProductIdentity, NamedProduct> group in grouped) {
-        ProductObservationParams observation = CreateObservation(marketId, observedOn, group);
+        ProductObservationParams observation = CreateObservation(
+          marketId, observedOn, group);
         if (existing.TryGetValue(group.Key, out Product? product)) {
           product.RegisterObservation(observation);
         } else {
@@ -113,13 +120,14 @@ public static class ScrapeMarketProducts {
           product.Source.ImageUrl))]);
     }
 
-    private async Task<IGrouping<ProductIdentity, NamedProduct>[]> GroupObservationsByIdentity(
+    private async Task<IGrouping<ProductIdentity, NamedProduct>[]>
+    GroupObservationsByIdentityAsync(
       IReadOnlyCollection<RawProductObservation> observations,
       Guid marketId,
       CancellationToken cancellationToken
     ) {
       NamedProduct[] products = [.. observations
-        .Select(productProcessor.Process)
+        .Select(observationProcessor.Process)
         .Select(p => new NamedProduct(
           p, BrandName.Create(p.BrandName), ProductName.Create(p.Name)))
       ];

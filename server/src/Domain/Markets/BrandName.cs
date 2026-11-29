@@ -9,7 +9,7 @@ public readonly record struct BrandName {
     Value = value;
   }
 
-  public static BrandName Create(string value) {
+  public static BrandName Create(string? value) {
     if (string.IsNullOrWhiteSpace(value)) {
       throw new InvalidBrandNameException(value);
     }

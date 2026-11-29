@@ -113,7 +113,7 @@ public static class AddMarketProducts {
             observedOn,
             [.. group.Select(product => new ProductFormatObservationParams(
               product.Source.Quantity,
-              UnitOfMeasureNormalizer.Normalize(product.Source.UnitOfMeasure)!,
+              product.Source.UnitOfMeasure!,
               product.Source.Price,
               product.Source.ImageUrl!))
             ]

@@ -29,7 +29,9 @@ public sealed class ScrapeMarketProductsHandlerTests {
     _markets.ResolveMarketsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
       .Returns(new Dictionary<string, Guid> { [_command.MarketName] = _marketId });
     _brands.ResolveBrandsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
-      .Returns(new Dictionary<string, Guid> { [_processed.BrandName] = _brandId });
+      .Returns(new Dictionary<string, Guid> {
+        [_processed.BrandName!] = _brandId,
+      });
     _products.GetBatchAsync(Arg.Any<IReadOnlyCollection<ProductIdentity>>(), Arg.Any<CancellationToken>())
       .Returns(new Dictionary<ProductIdentity, Product>());
     _scraper.GetCategoriesAsync(_command.MarketName, _command.PostalCode, Arg.Any<CancellationToken>())
@@ -125,6 +127,45 @@ public sealed class ScrapeMarketProductsHandlerTests {
       Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Single() == existing &&
         existing.HasPendingPriceObservation(expected, _observedOn)),
       TestContext.Current.CancellationToken);
+  }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData(" ")]
+  public async Task Handle_RejectsMissingBrandWithoutSavingCategory(
+    string? brandName
+  ) {
+    // Arrange
+    RawProductObservation unknown = _raw with { Name = "Unknown" };
+    _processor.Process(unknown).Returns(_processed with {
+      BrandName = brandName,
+    });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>())
+      .Returns([_raw, unknown]);
+
+    // Act / Assert
+    await Assert.ThrowsAsync<InvalidBrandNameException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+    await _brands.DidNotReceive().ResolveBrandsAsync(
+      Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
+    await _products.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task Handle_RejectsRepeatedFormatsBeforeSavingCategory() {
+    // Arrange
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>())
+      .Returns([_raw, _raw]);
+
+    // Act / Assert
+    await Assert.ThrowsAsync<DuplicateObservedProductFormatException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+    await _products.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
   }
 
   [Fact]

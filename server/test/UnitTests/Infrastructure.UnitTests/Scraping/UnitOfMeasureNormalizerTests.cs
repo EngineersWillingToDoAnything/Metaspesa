@@ -1,14 +1,16 @@
-using Metaspesa.Application.Markets;
+using Metaspesa.Infrastructure.Scraping.Processing;
 
-namespace Metaspesa.Application.UnitTests.Markets;
+namespace Metaspesa.Infrastructure.UnitTests.Scraping;
 
 public class UnitOfMeasureNormalizerTests {
+  private readonly UnitOfMeasureNormalizer _normalizer = new();
+
   [Theory(DisplayName = "Resolves aliases for gram")]
   [InlineData("gr")]
   [InlineData("gramo")]
   [InlineData("gramos")]
   public void Normalizer_ResolvesAliasesForGram(string input) {
-    string? actual = UnitOfMeasureNormalizer.Normalize(input);
+    string? actual = _normalizer.Normalize(input);
 
     Assert.Equal("g", actual);
   }
@@ -18,7 +20,7 @@ public class UnitOfMeasureNormalizerTests {
   [InlineData("kilos")]
   [InlineData("kilogramo")]
   public void Normalizer_ResolvesAliasesForKilogram(string input) {
-    string? actual = UnitOfMeasureNormalizer.Normalize(input);
+    string? actual = _normalizer.Normalize(input);
 
     Assert.Equal("kg", actual);
   }
@@ -27,7 +29,7 @@ public class UnitOfMeasureNormalizerTests {
   [InlineData("litro")]
   [InlineData("litros")]
   public void Normalizer_ResolvesAliasesForLiter(string input) {
-    string? actual = UnitOfMeasureNormalizer.Normalize(input);
+    string? actual = _normalizer.Normalize(input);
 
     Assert.Equal("l", actual);
   }
@@ -40,7 +42,7 @@ public class UnitOfMeasureNormalizerTests {
   [InlineData("unidad")]
   [InlineData("unidades")]
   public void Normalizer_ResolvesAliasesForUnit(string input) {
-    string? actual = UnitOfMeasureNormalizer.Normalize(input);
+    string? actual = _normalizer.Normalize(input);
 
     Assert.Equal("unit", actual);
   }
@@ -49,7 +51,7 @@ public class UnitOfMeasureNormalizerTests {
   [InlineData("lav")]
   [InlineData("lavados")]
   public void Normalizer_ResolvesAliasesForWash(string input) {
-    string? actual = UnitOfMeasureNormalizer.Normalize(input);
+    string? actual = _normalizer.Normalize(input);
 
     Assert.Equal("wash", actual);
   }
@@ -57,21 +59,21 @@ public class UnitOfMeasureNormalizerTests {
   [Theory(DisplayName = "Resolves aliases for dose")]
   [InlineData("ds")]
   public void Normalizer_ResolvesAliasesForDose(string input) {
-    string? actual = UnitOfMeasureNormalizer.Normalize(input);
+    string? actual = _normalizer.Normalize(input);
 
     Assert.Equal("dose", actual);
   }
 
   [Fact(DisplayName = "Resolves with case insensitivity")]
   public void Normalize_ResolvesWithCaseInsensitivity() {
-    string? normalizedUnit = UnitOfMeasureNormalizer.Normalize("GrAmOs");
+    string? normalizedUnit = _normalizer.Normalize("GrAmOs");
 
     Assert.Equal("g", normalizedUnit);
   }
 
   [Fact(DisplayName = "Resolves with leading and trailing whitespace")]
   public void Normalize_ResolvesWithLeadingAndTrailingWhitespace() {
-    string? normalizedUnit = UnitOfMeasureNormalizer.Normalize("  kilos  ");
+    string? normalizedUnit = _normalizer.Normalize("  kilos  ");
 
     Assert.Equal("kg", normalizedUnit);
   }
@@ -83,7 +85,7 @@ public class UnitOfMeasureNormalizerTests {
   public void Normalize_PreservesUnrecognizedUnits_ForDomainValidation(
     string? unit
   ) {
-    string? normalizedUnit = UnitOfMeasureNormalizer.Normalize(unit);
+    string? normalizedUnit = _normalizer.Normalize(unit);
 
     Assert.Equal(unit, normalizedUnit);
   }

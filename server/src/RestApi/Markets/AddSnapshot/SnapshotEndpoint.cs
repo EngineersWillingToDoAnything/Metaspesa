@@ -49,7 +49,8 @@ internal static class SnapshotEndpoint {
       DateTimeStyles.None, out DateOnly registeredAt)) {
       throw new BadHttpRequestException("Snapshot date must use YYYY-MM-DD.");
     }
-    AddMarketProducts.Command command = ToCommand(marketName, registeredAt, request);
+    AddMarketProducts.Command command = ToCommand(
+      marketName, registeredAt, request);
     await handler.Handle(command, cancellationToken);
     return Results.NoContent();
   }

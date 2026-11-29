@@ -12,7 +12,7 @@ using Microsoft.Kiota.Abstractions;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
 using NSubstitute;
-using CategoriesProblem =Metaspesa.Infrastructure.Scraping.Generated.Api.V1.Markets.Item.Categories.Categories4XXError;
+using CategoriesProblem = Metaspesa.Infrastructure.Scraping.Generated.Api.V1.Markets.Item.Categories.Categories4XXError;
 
 namespace Metaspesa.Infrastructure.UnitTests.Scraping;
 
