@@ -134,7 +134,7 @@ The response is a JSON array. Example shape; actual values come from the retaile
 [
   {
     "name": "Leche entera",
-    "price_text": "1.25",
+    "price_text": "1,25 €",
     "category": "Lácteos",
     "subcategory": "Leche",
     "quantity_text": "1 L",
@@ -146,11 +146,11 @@ The response is a JSON array. Example shape; actual values come from the retaile
 Required observation fields: `name`, `price_text`, `category`, `subcategory`, and
 `image_url`. `quantity_text` may be null or omitted. Brand is extracted by the
 server from `name`. Category labels and
-names and quantity strings pass through without application processing. The
-existing retailer adapters already parse prices as floats, so `price_text` is
-currently their numeric value converted to a string, not the original price label.
-Any numeric quantities are also converted to strings. Preserving original price
-labels requires a later adapter change. The contract contains no product ID.
+names pass through without application processing. Price and quantity labels are
+extracted as the full text content of their retailer markup elements and passed
+through unchanged, including currency symbols, decimal separators, units,
+whitespace, and all nested text fragments. HTML entities are decoded by the HTML
+parser; HTML tags themselves are not included. The contract contains no product ID.
 
 ## OpenAPI and verification
 

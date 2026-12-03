@@ -19,10 +19,9 @@ class RawProductObservation(BaseModel):
         product = observation.product
         return RawProductObservation(
             name=product.name,
-            # The existing adapters have already parsed these values.
-            price_text=str(product.price),
+            price_text=product.price,
             image_url=product.image_url,
-            quantity_text=str(product.quantity),
+            quantity_text=product.quantity,
             category=observation.category,
             subcategory=observation.subcategory,
         )

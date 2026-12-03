@@ -5,8 +5,8 @@ from dataclasses import dataclass
 class Product:
     raw_content: str
     name: str
-    price: float
-    quantity: float | str
+    price: str
+    quantity: str
     image_url: str
     brand: str | None = None
     unit_of_measure: str = ""
@@ -17,7 +17,7 @@ class Product:
 
         return (
             self.name == value.name
-            and abs(self.price - value.price) < 0.01
+            and self.price == value.price
             and self.quantity == value.quantity
             and self.unit_of_measure == value.unit_of_measure
             and self.brand == value.brand

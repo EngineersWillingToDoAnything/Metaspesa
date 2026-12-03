@@ -17,7 +17,7 @@ def product_tag(html: str) -> MercadonaProductTag:
         "<span>Formato</span><span>Paquete</span><span>500 g</span>",
     ],
 )
-def test_captures_name_final_quantity_and_price_before_processing(
+def test_captures_name_full_quantity_and_price_without_processing(
     quantity_html: str,
 ) -> None:
     tag = product_tag(f"""
@@ -31,10 +31,11 @@ def test_captures_name_final_quantity_and_price_before_processing(
 
     product = tag.to_product()
 
-    assert product.raw_content == "Café Hacendado, 500 g, 1.99"
+    quantity = BeautifulSoup(quantity_html, "html.parser").get_text()
+    assert product.raw_content == f"Café Hacendado, {quantity}, 1,99€"
 
 
-def test_uses_last_quantity_text_when_format_has_multiple_labels():
+def test_preserves_all_quantity_text_when_format_has_multiple_labels():
     tag = product_tag("""
         <h4 class="product-cell__description-name">Coffee</h4>
         <div class="product-format__size--cell">
@@ -48,7 +49,7 @@ def test_uses_last_quantity_text_when_format_has_multiple_labels():
 
     product = tag.to_product()
 
-    assert product.quantity == "500 g"
+    assert product.quantity == "\nFormatoPaquete500 g\n"
 
 
 def test_raises_if_name_is_missing():
@@ -215,10 +216,10 @@ def test_returns_quantity_if_required_attributes_are_present():
     product = tag.to_product()
 
     # Assert
-    assert product.quantity == "500g"
+    assert product.quantity == "  500g  "
 
 
-def test_returns_quantity_value_if_quantity_contains_label():
+def test_preserves_quantity_text_including_label():
     # Arrange
     html = """
     <div>
@@ -239,7 +240,7 @@ def test_returns_quantity_value_if_quantity_contains_label():
     product = tag.to_product()
 
     # Assert
-    assert product.quantity == "500g"
+    assert product.quantity == "\nFormato\n500g\n"
 
 
 def test_returns_price_if_required_attributes_are_present():
@@ -260,7 +261,7 @@ def test_returns_price_if_required_attributes_are_present():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.01
+    assert product.price == "1.99"
 
 
 def test_returns_image_url_if_required_attributes_are_present():
@@ -284,7 +285,7 @@ def test_returns_image_url_if_required_attributes_are_present():
     assert product.image_url == "https://example.com/product.png"
 
 
-def test_removes_euro_symbol_from_price():
+def test_preserves_euro_symbol_in_price():
     # Arrange
     html = """
     <div>
@@ -302,10 +303,10 @@ def test_removes_euro_symbol_from_price():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.01
+    assert product.price == "1.99€"
 
 
-def test_removes_utf8_euro_symbol_from_price():
+def test_preserves_utf8_euro_symbol_in_price():
     # Arrange
     html = """
     <div>
@@ -323,10 +324,10 @@ def test_removes_utf8_euro_symbol_from_price():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.01
+    assert product.price == "1.99€"
 
 
-def test_replaces_comma_with_dot_in_price():
+def test_preserves_comma_in_price():
     # Arrange
     html = """
     <div>
@@ -344,10 +345,10 @@ def test_replaces_comma_with_dot_in_price():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.01
+    assert product.price == "1,99"
 
 
-def test_raises_if_price_is_invalid():
+def test_preserves_nonnumeric_price_label():
     # Arrange
     html = """
     <div>
@@ -361,6 +362,8 @@ def test_raises_if_price_is_invalid():
     """
     tag = product_tag(html)
 
-    # Act / Assert
-    with pytest.raises(MissingProductAttributeError):
-        tag.to_product()
+    # Act
+    product = tag.to_product()
+
+    # Assert
+    assert product.price == "invalid"

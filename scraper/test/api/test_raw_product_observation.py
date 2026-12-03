@@ -11,7 +11,7 @@ def test_maps_product_values_and_category_context_without_processing():
     product = Product(
         raw_content="  Leche entera  , 6 x 1 L",
         name="  Leche entera  ",
-        price=1.25,
+        price=" 1,250 € ",
         quantity="6 x 1 L",
         image_url="https://shop.example/milk.jpg",
     )
@@ -23,7 +23,7 @@ def test_maps_product_values_and_category_context_without_processing():
     # Assert
     assert result.model_dump() == {
         "name": product.name,
-        "price_text": "1.25",
+        "price_text": " 1,250 € ",
         "quantity_text": product.quantity,
         "category": "Lácteos",
         "subcategory": "Leche",
@@ -31,14 +31,16 @@ def test_maps_product_values_and_category_context_without_processing():
     }
 
 
-@pytest.mark.parametrize("quantity", [1.5, "6 x 1 L"])
-def test_converts_existing_numeric_or_text_quantities_to_text(quantity: float | str):
+@pytest.mark.parametrize(
+    "quantity", ["  1,5 kg  ", "6 \u00d7 1 L", "Formato\nPaquete\n500 g"]
+)
+def test_preserves_quantity_labels(quantity: str):
     # Arrange
-    product = Product("Leche", "Leche", 1.25, quantity, "https://shop.example/milk")
+    product = Product("Leche", "Leche", "1,25 €", quantity, "https://shop.example/milk")
     observation = MarketProductObservation(product, "Lácteos", "Leche")
 
     # Act
     result = RawProductObservation.from_observation(observation)
 
     # Assert
-    assert result.quantity_text == str(quantity)
+    assert result.quantity_text == quantity

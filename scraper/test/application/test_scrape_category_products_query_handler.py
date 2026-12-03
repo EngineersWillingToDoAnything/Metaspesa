@@ -18,8 +18,8 @@ async def test_returns_selected_category_products_with_subcategory_context():
     category = "Fruta / Verdura"
     apples = Subcategory("Manzanas", "https://shop.example/apples")
     pears = Subcategory("Peras", "https://shop.example/pears")
-    apple = Product("Manzana", "Manzana", 1.25, "1 kg", "https://shop.example/apple")
-    pear = Product("Pera", "Pera", 2.0, "1 kg", "https://shop.example/pear")
+    apple = Product("Manzana", "Manzana", "1.25", "1 kg", "https://shop.example/apple")
+    pear = Product("Pera", "Pera", "2.0", "1 kg", "https://shop.example/pear")
     scraper = create_autospec(MarketWebScraper, instance=True, spec_set=True)
     scraper.get_categories.return_value = ["Lácteos", category, "Panadería"]
     scraper.get_subcategories.return_value = [apples, pears]

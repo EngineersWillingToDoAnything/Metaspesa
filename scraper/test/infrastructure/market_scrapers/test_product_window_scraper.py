@@ -20,7 +20,7 @@ class PageProductTag:
         return Product(
             raw_content=name,
             name=name,
-            price=1.0,
+            price="1.0",
             quantity="1 unit",
             image_url="https://example.com/product.png",
         )
