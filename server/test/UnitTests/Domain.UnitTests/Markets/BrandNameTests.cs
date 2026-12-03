@@ -49,7 +49,7 @@ public static class BrandNameTests {
     // The theory supplies invalid primitive names.
 
     // Act
-    Exception? exception = Record.Exception(() => BrandName.Create(rawName!));
+    Exception? exception = Record.Exception(() => BrandName.Create(rawName));
 
     // Assert
     Assert.IsType<InvalidBrandNameException>(exception);

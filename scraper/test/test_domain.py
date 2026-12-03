@@ -10,8 +10,8 @@ def test_raw_content_does_not_change_product_equality():
     product = Product(
         raw_content="Coffee Brand, 500 g, 1.99",
         name="Coffee",
-        price=1.99,
-        quantity=500,
+        price="1.99",
+        quantity="500",
         image_url="https://example.com/coffee.png",
     )
     same_product = replace(product, raw_content="Brand Coffee, 500g, 1.99")
@@ -23,8 +23,8 @@ def test_raw_content_does_not_change_product_hash():
     product = Product(
         raw_content="Coffee Brand, 500 g, 1.99",
         name="Coffee",
-        price=1.99,
-        quantity=500,
+        price="1.99",
+        quantity="500",
         image_url="https://example.com/coffee.png",
     )
     same_product = replace(product, raw_content="Brand Coffee, 500g, 1.99")
@@ -49,7 +49,7 @@ def test_is_not_equal_to_non_product(non_product: Any):
     product = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
     )
@@ -66,7 +66,7 @@ def test_is_equal_to_product_with_same_attributes():
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -74,7 +74,7 @@ def test_is_equal_to_product_with_same_attributes():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -92,7 +92,7 @@ def test_is_not_equal_to_product_with_different_name():
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product 1",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -100,7 +100,7 @@ def test_is_not_equal_to_product_with_different_name():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product 2",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -118,7 +118,7 @@ def test_is_not_equal_to_product_with_different_price():
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -126,7 +126,7 @@ def test_is_not_equal_to_product_with_different_price():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=2.0,
+        price="2.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -139,12 +139,12 @@ def test_is_not_equal_to_product_with_different_price():
     assert are_not_equal
 
 
-def test_is_equal_to_product_with_close_enough_prices():
+def test_is_not_equal_to_product_with_different_price_labels():
     # Arrange
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -152,7 +152,7 @@ def test_is_equal_to_product_with_close_enough_prices():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0001,
+        price="1.0001",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -162,7 +162,7 @@ def test_is_equal_to_product_with_close_enough_prices():
     are_equal = product1 == product2
 
     # Assert
-    assert are_equal
+    assert not are_equal
 
 
 def test_is_not_equal_to_product_with_different_quantity():
@@ -170,7 +170,7 @@ def test_is_not_equal_to_product_with_different_quantity():
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -178,7 +178,7 @@ def test_is_not_equal_to_product_with_different_quantity():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="2 units",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -196,7 +196,7 @@ def test_is_not_equal_to_product_with_different_brand():
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand 1",
@@ -204,7 +204,7 @@ def test_is_not_equal_to_product_with_different_brand():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand 2",
@@ -222,7 +222,7 @@ def test_hash_of_equal_products_is_the_same():
     product1 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",
@@ -230,7 +230,7 @@ def test_hash_of_equal_products_is_the_same():
     product2 = Product(
         raw_content="Original product, 1 unit, 1.0",
         name="Product",
-        price=1.0,
+        price="1.0",
         quantity="1 unit",
         image_url="https://example.com/product.png",
         brand="Brand",

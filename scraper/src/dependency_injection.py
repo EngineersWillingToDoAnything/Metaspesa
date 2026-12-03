@@ -1,113 +1,62 @@
-import logging
+from collections.abc import AsyncIterator
 
-import httpx
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 
-from application.abstractions import (
-    FallbackProductRepository,
-    MarketWebScraper,
-    ProductRepository,
-)
-from application.product_processors import (
-    BrandExtractor,
-    BrandSimplifier,
-    ProductProcessor,
-    QuantityRedundancyRemover,
-    QuantityUnitOfMeasureExtractor,
-    StringSanitizer,
-)
+from application.abstractions import MarketWebScraper, SecretVault
+from application.authentication import TokenAuthenticator
 from application.use_cases import (
-    RetryFailedSavesCommandHandler,
-    ScrapeMarketsCommandHandler,
+    GetMarketCategoriesQueryHandler,
+    ScrapeCategoryProductsQueryHandler,
 )
-from config import AppConfig
-from infrastructure.local_storage import CsvProductRepository
+from config import AppConfig, load_config
 from infrastructure.market_scrapers.market_web_scraper_factory import (
     MarketWebScraperFactory,
 )
 from infrastructure.playwright_driver import PlaywrightDriver
-from infrastructure.rest.rest_product_repository import RestProductRepository
-from infrastructure.secrets import LocalSecretVault, SecretNotFoundError
-from infrastructure.system_clock import SystemClock
+from infrastructure.secrets import LocalSecretVault
+from infrastructure.shared_token_authenticator import SharedTokenAuthenticator
 from infrastructure.telemetry.instrumented_playwright_driver import (
     InstrumentedPlaywrightDriver,
 )
 from infrastructure.web_driver import WebDriver
 
-__logger = logging.getLogger(__name__)
+
+class ScraperProvider(Provider):
+    scope = Scope.APP
+
+    @provide
+    def settings(self) -> AppConfig:
+        return load_config()
+
+    secret_vault = provide(LocalSecretVault, provides=SecretVault)
+
+    @provide
+    def token_authenticator(self, secret_vault: SecretVault) -> TokenAuthenticator:
+        return SharedTokenAuthenticator(secret_vault, "scraper_api_token")
 
 
-def __create_market_web_scrapers(
-    settings: AppConfig, web_driver: WebDriver
-) -> dict[str, MarketWebScraper]:
-    factory = MarketWebScraperFactory(settings, web_driver)
-    return {name: factory.create(name) for name in settings.markets}
+class ScrapingProvider(Provider):
+    scope = Scope.REQUEST
+
+    categories_handler = provide(GetMarketCategoriesQueryHandler)
+    products_handler = provide(ScrapeCategoryProductsQueryHandler)
+
+    @provide
+    async def web_driver(self) -> AsyncIterator[WebDriver]:
+        raw_driver = await PlaywrightDriver.create(headless=True)
+        driver = InstrumentedPlaywrightDriver(raw_driver)
+        try:
+            yield driver
+        finally:
+            await driver.quit()
+
+    @provide
+    def market_web_scrapers(
+        self, settings: AppConfig, web_driver: WebDriver
+    ) -> dict[str, MarketWebScraper]:
+        factory = MarketWebScraperFactory(settings, web_driver)
+        return factory.create_all()
 
 
-def __create_product_processor(settings: AppConfig) -> ProductProcessor:
-    first_processor = StringSanitizer()
-    first_processor.next(QuantityUnitOfMeasureExtractor()).next(
-        QuantityRedundancyRemover()
-    ).next(BrandSimplifier(settings.processor.replacements)).next(
-        BrandExtractor(settings.processor.known_brands)
-    )
-    return first_processor
-
-
-def __create_main_repository(
-    settings: AppConfig,
-    http_client: httpx.AsyncClient,
-) -> ProductRepository:
-    vault = LocalSecretVault()
-    try:
-        username = vault.read_secret(settings.credentials.username_secret)
-        password = vault.read_secret(settings.credentials.password_secret)
-    except SecretNotFoundError:
-        __logger.warning(
-            "Scraper credentials were not found; continuing with empty credentials. "
-            "Repository authentication will fail unless the server accepts them.",
-            extra={
-                "username_secret": settings.credentials.username_secret,
-                "password_secret": settings.credentials.password_secret,
-            },
-        )
-        username = ""
-        password = ""
-    return RestProductRepository(
-        http_client,
-        username,
-        password,
-    )
-
-
-def __create_fallback_repository(settings: AppConfig) -> FallbackProductRepository:
-    return CsvProductRepository(settings.fallback_persistence.folder_path)
-
-
-def create_scrape_handler(
-    settings: AppConfig,
-    web_driver: WebDriver,
-    http_client: httpx.AsyncClient,
-) -> ScrapeMarketsCommandHandler:
-    return ScrapeMarketsCommandHandler(
-        main_repository=__create_main_repository(settings, http_client),
-        fallback_repository=__create_fallback_repository(settings),
-        market_web_scrapers=__create_market_web_scrapers(settings, web_driver),
-        product_processor=__create_product_processor(settings),
-        clock=SystemClock(),
-    )
-
-
-def create_retry_handler(
-    settings: AppConfig,
-    http_client: httpx.AsyncClient,
-) -> RetryFailedSavesCommandHandler:
-    return RetryFailedSavesCommandHandler(
-        fallback_repository=__create_fallback_repository(settings),
-        main_repository=__create_main_repository(settings, http_client),
-    )
-
-
-async def create_web_driver() -> WebDriver:
-    raw_driver = await PlaywrightDriver.create(headless=True)
-    web_driver = InstrumentedPlaywrightDriver(raw_driver)
-    return web_driver
+def create_container() -> AsyncContainer:
+    return make_async_container(ScraperProvider(), ScrapingProvider())

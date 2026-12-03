@@ -1,4 +1,3 @@
-import re
 from typing import Protocol
 from urllib.parse import urlparse
 
@@ -6,8 +5,6 @@ from bs4 import Tag
 
 from domain import Product
 from infrastructure.market_scrapers.resilience import MissingProductAttributeError
-
-MOJIBAKE_EURO_SYMBOL = "\u00e2\u201a\u00ac"
 
 
 class ProductTag(Protocol):
@@ -64,19 +61,11 @@ class AlcampoProductTag:
 
     @property
     def __quantity(self) -> str:
-        return self.__required_text('div[data-test="fop-size"] span', "quantity")
+        return self.__required_label('div[data-test="fop-size"]', "quantity")
 
     @property
-    def __price(self) -> float:
-        price = self.__required_text('span[data-test="fop-price"]', "price")
-        price = re.sub(rf"\s+|€|{MOJIBAKE_EURO_SYMBOL}", "", price.replace(",", "."))
-        if price == "":
-            raise MissingProductAttributeError("price")
-
-        try:
-            return float(price)
-        except ValueError as ex:
-            raise MissingProductAttributeError("price") from ex
+    def __price(self) -> str:
+        return self.__required_label('span[data-test="fop-price"]', "price")
 
     @property
     def __image_url(self) -> str:
@@ -85,6 +74,13 @@ class AlcampoProductTag:
         if image_url == "":
             raise MissingProductAttributeError("image_url")
         return image_url
+
+    def __required_label(self, selector: str, attribute: str) -> str:
+        tag = self.__tag.select_one(selector)
+        text = tag.get_text() if tag else ""
+        if not text.strip():
+            raise MissingProductAttributeError(attribute)
+        return text
 
     def __required_text(self, selector: str, attribute: str) -> str:
         text = self.__text(selector)
@@ -113,7 +109,7 @@ class MercadonaProductTag:
     def is_ready(self) -> bool:
         return (
             self.__text("h4.product-cell__description-name") != ""
-            and self.__quantity_text != ""
+            and bool(self.__quantity_text.strip())
             and self.__text("p.product-price__unit-price") != ""
             and self.__has_valid_image_url()
         )
@@ -129,37 +125,18 @@ class MercadonaProductTag:
     @property
     def __quantity(self) -> str:
         quantity = self.__quantity_text
-        if quantity == "":
+        if not quantity.strip():
             raise MissingProductAttributeError("quantity")
         return quantity
 
     @property
     def __quantity_text(self) -> str:
-        quantity_tag = self.__tag.select_one("div.product-format__size--cell")
-        if quantity_tag:
-            texts = [text for text in quantity_tag.stripped_strings if text]
-            if len(texts) > 1:
-                return texts[-1].strip()
-            if len(texts) == 1:
-                return texts[0].strip()
-        return ""
+        tag = self.__tag.select_one("div.product-format__size--cell")
+        return tag.get_text() if tag else ""
 
     @property
-    def __price(self) -> float:
-        price = self.__required_text("p.product-price__unit-price", "price")
-        price = (
-            price.replace("€", "")
-            .replace(MOJIBAKE_EURO_SYMBOL, "")
-            .replace(",", ".")
-            .strip()
-        )
-        if price == "":
-            raise MissingProductAttributeError("price")
-
-        try:
-            return float(price)
-        except ValueError as ex:
-            raise MissingProductAttributeError("price") from ex
+    def __price(self) -> str:
+        return self.__required_label("p.product-price__unit-price", "price")
 
     @property
     def __image_url(self) -> str:
@@ -168,6 +145,13 @@ class MercadonaProductTag:
         if not self.__is_valid_url(image_url):
             raise MissingProductAttributeError("image_url")
         return image_url
+
+    def __required_label(self, selector: str, attribute: str) -> str:
+        tag = self.__tag.select_one(selector)
+        text = tag.get_text() if tag else ""
+        if not text.strip():
+            raise MissingProductAttributeError(attribute)
+        return text
 
     def __required_text(self, selector: str, attribute: str) -> str:
         text = self.__text(selector)

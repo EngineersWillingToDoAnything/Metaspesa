@@ -4,7 +4,7 @@ Metaspesa manages shopping lists and tracks supermarket product prices.
 
 - `client/`: Next.js/React frontend.
 - `server/`: .NET REST API and PostgreSQL persistence.
-- `scraper/`: Python worker for supermarket catalogue ingestion.
+- `scraper/`: Python API for supermarket catalogue extraction.
 
 Feature requests and planned work are tracked in [GitHub issues](https://github.com/gianluisdiana/Metaspesa/issues).
 
@@ -27,8 +27,7 @@ checkout's README for standalone deployment and certificate management.
 Prerequisites: Docker with Compose 2.24 or newer.
 
 Copy `.env.example` to `.env` and replace its password placeholders. Create
-`secrets/jwt_secret_key` (a random signing key of at least 32 bytes),
-`secrets/scraper_username`, and `secrets/scraper_password` with your local values.
+`secrets/jwt_secret_key` (a random signing key of at least 32 bytes).
 Keep these files private; they are ignored by Git. Preserve existing values.
 
 ```sh
@@ -37,7 +36,7 @@ docker compose up -d db
 
 No collector endpoint is configured in this default mode: client and scraper
 exporters stay off, and the server/migration runner register no OTLP exporter.
-Application JWT and scraper credentials remain in root `secrets/`. The read-only
+Application JWT secrets remain in root `secrets/`. The read-only
 Grafana database role remains application-owned; `GRAFANA_DB_PASSWORD` is its
 password, not the Grafana administrator password.
 Run migrations explicitly for a fresh database or a release with schema changes:
@@ -64,17 +63,36 @@ Send the returned `accessToken` as `Authorization: Bearer <accessToken>` to:
 - `POST /api/v1/markets` with `{"name":"Mercadona","logoUrl":null}`.
 - `POST /api/v1/brands` with `{"name":"Hacendado"}`.
 
-Then start the scraper:
-
-```sh
-docker compose up --build -d scraper
-```
-The API waits for a healthy database, not the migration runner. Open the client at
+Set `SCRAPER_API_TOKEN` to a shared random token and
+`MARKET_SCRAPING_ENABLED=true` in `.env`, then recreate the server and scraper.
+The server ingests at startup and daily. Configure `MarketScraping:Interval`,
+`:Markets`, and `:PostalCode` in server settings to change this schedule.
+`ProductProcessing` holds brand names and aliases. Missing brands fail the current
+market run; earlier categories remain saved and the worker logs the failure.
+The API waits for a healthy database and scraper. Open the client at
 http://localhost:3000 and the API at http://localhost:4001.
 
 ```sh
 docker compose down
 ```
+
+## Server scraper HTTP client
+
+Compose starts the [scraper API](scraper/README.md) alongside the server.
+
+Server configuration:
+
+- `ScraperApi__BaseAddress`: default `http://localhost:8000/`.
+- `ScraperApi__Token`: fallback when `/run/secrets/scraper_api_token` is absent.
+- `ScraperApi__TimeoutSeconds`: default 300.
+
+Use the same token on both services. Kiota generates the client during server
+builds through `server/Directory.Build.targets`; generated files stay ignored.
+After API changes, export the contract with
+`cd scraper && uv run python src/export_openapi.py`, then rebuild the server.
+
+Direct Docker builds require `--build-context scraper_contract=./scraper/openapi`.
+Compose and CI supply this automatically.
 
 ## Optional telemetry
 

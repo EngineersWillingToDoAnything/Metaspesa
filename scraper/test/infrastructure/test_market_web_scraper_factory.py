@@ -1,13 +1,6 @@
-from pathlib import Path
 from typing import Any
 
-from config import (
-    AppConfig,
-    CredentialsSettings,
-    FallbackPersistenceSettings,
-    ProcessorSettings,
-    ScraperSettings,
-)
+from config import AppConfig, ScraperSettings
 from infrastructure.market_scrapers.alcampo_web_scraper import AlcampoWebScraper
 from infrastructure.market_scrapers.market_names import ALCAMPO, MERCADONA
 from infrastructure.market_scrapers.market_web_scraper_factory import (
@@ -58,15 +51,7 @@ def test_creates_alcampo_web_scraper():
 
 def __create_default_settings() -> AppConfig:
     return AppConfig(
-        postal_code="38320",
-        markets=[ALCAMPO, MERCADONA],
-        processor=ProcessorSettings(known_brands=[], replacements={}),
         scrapers=ScraperSettings(skipped_categories=[]),
-        fallback_persistence=FallbackPersistenceSettings(folder_path=Path("data")),
-        credentials=CredentialsSettings(
-            username_secret="scraper_username",
-            password_secret="scraper_password",
-        ),
     )
 
 

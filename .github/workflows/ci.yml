@@ -53,8 +53,11 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('server/Directory.Packages.props', 'server/**/*.csproj') }}
+          key: ${{ runner.os }}-nuget-${{ hashFiles('server/Directory.Packages.props', 'server/**/*.csproj', 'server/.config/dotnet-tools.json') }}
           restore-keys: ${{ runner.os }}-nuget-
+
+      - name: Generate scraper client
+        run: dotnet build src/Infrastructure/Infrastructure.csproj
 
       - name: Check formatting
         run: dotnet format Metaspesa.slnx --verify-no-changes --verbosity diagnostic
@@ -134,6 +137,10 @@ jobs:
         run: uv sync --frozen
         working-directory: scraper
 
+      - name: Check scraper OpenAPI contract
+        run: uv run python src/export_openapi.py --check
+        working-directory: scraper
+
       - name: Check lint
         run: uv run ruff check src test
         working-directory: scraper
@@ -187,6 +194,8 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          build-contexts: |
+            scraper_contract=./scraper/openapi
           push: false
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
@@ -250,6 +259,7 @@ jobs:
         run: |
           docker build \
             --file server/src/MigrationService/Dockerfile \
+            --build-context scraper_contract=./scraper/openapi \
             --tag metaspesa-migrations-ci \
             server
 
@@ -264,6 +274,7 @@ jobs:
         run: |
           docker build \
             --file server/src/RestApi/Dockerfile \
+            --build-context scraper_contract=./scraper/openapi \
             --tag metaspesa-server-ci \
             server
 

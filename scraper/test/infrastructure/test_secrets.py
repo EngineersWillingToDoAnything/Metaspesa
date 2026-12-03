@@ -5,14 +5,14 @@ from infrastructure.secrets import LocalSecretVault, SecretNotFoundError
 
 def test_reads_secret_from_environment(monkeypatch):
     # Arrange
-    monkeypatch.setenv("SCRAPER_USERNAME", "user@example.com")
+    monkeypatch.setenv("SCRAPER_API_TOKEN", "test-token")
     vault = LocalSecretVault()
 
     # Act
-    secret = vault.read_secret("scraper_username")
+    secret = vault.read_secret("scraper_api_token")
 
     # Assert
-    assert secret == "user@example.com"
+    assert secret == "test-token"
 
 
 def test_missing_secret_error_contains_secret_name(monkeypatch):

@@ -12,6 +12,12 @@ public sealed class UnknownProductBrandException : MarketDomainException {
     ProductName = productName;
     BrandName = brandName;
   }
+  public UnknownProductBrandException(
+    ProductName productName, BrandName brandName
+  ) : this($"Product '{productName}' references unknown brand '{brandName}'.") {
+    ProductName = productName;
+    BrandName = brandName;
+  }
 
   public MarketName MarketName { get; }
   public ProductName ProductName { get; }

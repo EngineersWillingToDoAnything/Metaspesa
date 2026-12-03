@@ -52,6 +52,7 @@ next-env.d.ts
 # .NET generated files
 bin/
 obj/
+server/src/Infrastructure/Scraping/Generated/
 
 # client generated protobuf files
 client/**/protos_generated/

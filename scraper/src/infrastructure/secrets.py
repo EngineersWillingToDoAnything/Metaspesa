@@ -1,12 +1,14 @@
 import os
 from pathlib import Path
 
+from application.abstractions import SecretVault
+
 
 class SecretNotFoundError(Exception):
     pass
 
 
-class LocalSecretVault:
+class LocalSecretVault(SecretVault):
     def __init__(self) -> None:
         self.__secrets_dir = Path("/run/secrets")
 

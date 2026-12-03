@@ -223,64 +223,6 @@ paths:
               application/problem+json:
                 schema:
                   $ref: '#/components/schemas/ProblemDetails'
-  '/api/v1/markets/{marketName}/snapshots/{date}':
-    post:
-      tags:
-        - SnapshotEndpoint
-      summary: Import a market price snapshot.
-      description: Import product observations for a market and date. Requires authentication with the ProductManager role.
-      operationId: AddMarketSnapshot
-      parameters:
-        - name: marketName
-          in: path
-          description: Name of the observed market.
-          required: true
-          schema:
-            type: string
-        - name: date
-          in: path
-          description: 'Observation date in YYYY-MM-DD format, on or after 2023-01-01.'
-          required: true
-          schema:
-            type: string
-      requestBody:
-        description: Batch of market product observations.
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SnapshotRequest'
-        required: true
-      responses:
-        '204':
-          description: Snapshot imported; no response body.
-        '400':
-          description: The date or a product observation is invalid.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-        '401':
-          description: No valid authentication token was provided.
-        '403':
-          description: The authenticated user lacks the ProductManager role.
-        '409':
-          description: The market is not configured in master data.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-        '422':
-          description: A product references an unknown brand.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-        '500':
-          description: An unexpected server or database failure occurred.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
   /api/v1/brands:
     post:
       tags:
@@ -1184,58 +1126,6 @@ components:
           type: string
           description: 'Unit of measure, such as kg, g, or l.'
       description: Quantity sold in one product format.
-    SnapshotItem:
-      required:
-        - name
-        - price
-        - quantity
-        - unitOfMeasure
-        - brandName
-        - imageUrl
-      type: object
-      properties:
-        name:
-          type:
-            - 'null'
-            - string
-          description: Required nonblank product name.
-        price:
-          type: number
-          description: Observed non-negative price amount.
-          format: double
-        quantity:
-          type: number
-          description: Positive amount sold in this format.
-          format: double
-        unitOfMeasure:
-          type:
-            - 'null'
-            - string
-          description: 'Supported unit or alias, converted to g, ml, unit, wash, or dose.'
-        brandName:
-          type:
-            - 'null'
-            - string
-          description: Required nonblank brand name.
-        imageUrl:
-          type:
-            - 'null'
-            - string
-          description: Optional absolute product image URL.
-      description: One observed product format in a market snapshot.
-    SnapshotRequest:
-      required:
-        - items
-      type: object
-      properties:
-        items:
-          type:
-            - 'null'
-            - array
-          items:
-            $ref: '#/components/schemas/SnapshotItem'
-          description: Non-empty array of valid product observations.
-      description: Batch of market product observations.
     TokenResponse:
       required:
         - accessToken
@@ -1287,5 +1177,4 @@ tags:
   - name: RegisterEndpoint
   - name: RemoveShoppingItemEndpoint
   - name: RenameShoppingListEndpoint
-  - name: SnapshotEndpoint
   - name: UpdateShoppingItemEndpoint

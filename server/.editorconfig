@@ -268,3 +268,6 @@ dotnet_diagnostic.IDE0053.severity = silent
 # override, dotnet format both inserts and removes it, failing verification.
 [src/{MigrationService,RestApi}/Program.cs]
 insert_final_newline = true
+
+[src/Infrastructure/Scraping/Generated/**/*.cs]
+generated_code = true

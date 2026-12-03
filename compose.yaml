@@ -6,14 +6,21 @@ services:
     build:
       context: ./server
       dockerfile: ./src/RestApi/Dockerfile
+      additional_contexts:
+        scraper_contract: ./scraper/openapi
     depends_on:
       db:
+        condition: service_healthy
+      scraper:
         condition: service_healthy
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ""
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:8080
       BrowserSecurity__AllowedOrigins__0: http://localhost:3000
+      ScraperApi__BaseAddress: http://scraper:8000/
+      ScraperApi__Token: ${SCRAPER_API_TOKEN:-}
+      MarketScraping__Enabled: ${MARKET_SCRAPING_ENABLED:-false}
       POSTGRES_CONNECTION_STRING: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
     ports:
       - 4001:8080
@@ -27,6 +34,8 @@ services:
     build:
       context: ./server
       dockerfile: ./src/MigrationService/Dockerfile
+      additional_contexts:
+        scraper_contract: ./scraper/openapi
     profiles:
       - tools
     depends_on:
@@ -60,17 +69,20 @@ services:
     build:
       context: ./scraper
       dockerfile: Dockerfile
-    depends_on:
-      - server
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ""
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      REST_API_URL: http://server:8080/api/v1
-    volumes:
-      - scraper_data:/app/data
-    secrets:
-      - scraper_username
-      - scraper_password
+      SCRAPER_API_TOKEN: ${SCRAPER_API_TOKEN:-}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json').close()"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
 
   db:
     image: postgres:19.0-alpine
@@ -86,12 +98,7 @@ services:
 
 volumes:
   db_data:
-  scraper_data:
 
 secrets:
   jwt_secret_key:
     file: ./secrets/jwt_secret_key
-  scraper_username:
-    file: ./secrets/scraper_username
-  scraper_password:
-    file: ./secrets/scraper_password

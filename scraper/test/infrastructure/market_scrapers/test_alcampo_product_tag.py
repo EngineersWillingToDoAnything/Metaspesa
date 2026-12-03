@@ -9,7 +9,7 @@ def product_tag(html: str) -> AlcampoProductTag:
     return AlcampoProductTag(BeautifulSoup(html, "html.parser"))
 
 
-def test_captures_name_and_price_before_processing():
+def test_captures_name_and_price_without_processing():
     tag = product_tag("""
         <h3 data-test="fop-title">Café BRAND 500 g</h3>
         <div data-test="fop-size"><span>500 g</span></div>
@@ -19,7 +19,7 @@ def test_captures_name_and_price_before_processing():
 
     product = tag.to_product()
 
-    assert product.raw_content == "Café BRAND 500 g, 1.99"
+    assert product.raw_content == "Café BRAND 500 g, 1,99€"
 
 
 def test_is_skeleton_by_default():
@@ -175,7 +175,7 @@ def test_returns_quantity_if_required_attributes_are_present():
     product = tag.to_product()
 
     # Assert
-    assert product.quantity == "500g"
+    assert product.quantity == "  500g  "
 
 
 def test_returns_price_if_required_attributes_are_present():
@@ -194,7 +194,7 @@ def test_returns_price_if_required_attributes_are_present():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.001
+    assert product.price == "1.99"
 
 
 def test_returns_image_url_if_required_attributes_are_present():
@@ -216,7 +216,7 @@ def test_returns_image_url_if_required_attributes_are_present():
     assert product.image_url == "https://example.com/product.png"
 
 
-def test_removes_euro_symbol_from_price():
+def test_preserves_euro_symbol_in_price():
     # Arrange
     html = """
     <div>
@@ -232,10 +232,10 @@ def test_removes_euro_symbol_from_price():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.001
+    assert product.price == "1.99€"
 
 
-def test_removes_utf8_euro_symbol_from_price():
+def test_preserves_utf8_euro_symbol_in_price():
     # Arrange
     html = """
     <div>
@@ -251,10 +251,10 @@ def test_removes_utf8_euro_symbol_from_price():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.001
+    assert product.price == "1.99€"
 
 
-def test_replaces_comma_with_dot_in_price():
+def test_preserves_comma_in_price():
     # Arrange
     html = """
     <div>
@@ -270,10 +270,10 @@ def test_replaces_comma_with_dot_in_price():
     product = tag.to_product()
 
     # Assert
-    assert abs(product.price - 1.99) < 0.001
+    assert product.price == "1,99"
 
 
-def test_raises_if_price_is_invalid():
+def test_preserves_nonnumeric_price_label():
     # Arrange
     html = """
     <div>
@@ -285,6 +285,8 @@ def test_raises_if_price_is_invalid():
     """
     tag = product_tag(html)
 
-    # Act / Assert
-    with pytest.raises(MissingProductAttributeError):
-        tag.to_product()
+    # Act
+    product = tag.to_product()
+
+    # Assert
+    assert product.price == "invalid"

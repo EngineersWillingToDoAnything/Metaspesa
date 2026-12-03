@@ -239,25 +239,6 @@ export const zShoppingListResponse = z.object({
 });
 
 /**
- * One observed product format in a market snapshot.
- */
-export const zSnapshotItem = z.object({
-    name: z.string().nullable(),
-    price: z.number(),
-    quantity: z.number(),
-    unitOfMeasure: z.string().nullable(),
-    brandName: z.string().nullable(),
-    imageUrl: z.string().nullable()
-});
-
-/**
- * Batch of market product observations.
- */
-export const zSnapshotRequest = z.object({
-    items: z.array(zSnapshotItem).nullable()
-});
-
-/**
  * Bearer token issued after successful machine authentication.
  */
 export const zTokenResponse = z.object({
@@ -313,21 +294,6 @@ export const zCreateMarketBody = zCreateMarketRequest;
  * Market created with a server-generated ID.
  */
 export const zCreateMarketResponse2 = zCreateMarketResponse;
-
-/**
- * Batch of market product observations.
- */
-export const zAddMarketSnapshotBody = zSnapshotRequest;
-
-export const zAddMarketSnapshotPath = z.object({
-    marketName: z.string(),
-    date: z.string()
-});
-
-/**
- * Snapshot imported; no response body.
- */
-export const zAddMarketSnapshotResponse = z.void();
 
 /**
  * Display name for a new Brand. The server assigns its ID.
