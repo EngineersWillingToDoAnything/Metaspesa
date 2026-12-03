@@ -1,6 +1,7 @@
 # pyright: strict
 from typing import Annotated
 
+from dishka.integrations.fastapi import FromDishka, inject
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -8,14 +9,14 @@ from application.authentication import (
     AuthenticationNotConfiguredError,
     TokenAuthenticator,
 )
-from dependency_injection import create_token_authenticator
 
 bearer = HTTPBearer(auto_error=False)
 
 
+@inject
 def authenticate(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    authenticator: Annotated[TokenAuthenticator, Depends(create_token_authenticator)],
+    authenticator: FromDishka[TokenAuthenticator],
 ) -> None:
     try:
         authenticated = authenticator.authenticate(

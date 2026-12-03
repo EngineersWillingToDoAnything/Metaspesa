@@ -100,9 +100,13 @@ or token issuer. Configure the same token on the scraper and its caller. The
 `SCRAPER_API_TOKEN` when the file does not exist. Missing or empty configuration
 disables access. Kubernetes workload authentication has not been implemented.
 
-The HTTP adapter receives a `TokenAuthenticator` through FastAPI dependency
-injection. `create_token_authenticator()` in `src/dependency_injection.py` wires a
-`SharedTokenAuthenticator` with a `LocalSecretVault`.
+The HTTP adapter receives a `TokenAuthenticator` through Dishka's FastAPI
+integration. `ScraperProvider` in `src/dependency_injection.py` supplies a
+`SharedTokenAuthenticator` with a `LocalSecretVault`. Application-scoped providers
+share configuration and repositories; request-scoped providers create handlers
+and a fresh browser session. Dishka closes each browser when its scope exits and
+the HTTP client when the application container closes. The batch worker uses the
+same providers within a single scraping scope.
 
 | Status | Trigger |
 | --- | --- |

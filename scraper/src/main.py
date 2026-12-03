@@ -2,21 +2,14 @@ import asyncio
 import logging
 import os
 
-import httpx
-
 from application.use_cases import (
     RetryFailedSavesCommandHandler,
     ScrapeMarketsCommandHandler,
 )
-from config import AppConfig, load_config
-from dependency_injection import (
-    create_retry_handler,
-    create_scrape_handler,
-    create_web_driver,
-)
+from config import AppConfig
+from dependency_injection import create_container
 from infrastructure.telemetry.otel import setup_telemetry
 from infrastructure.telemetry.scraper_telemetry import ScraperTelemetry
-from infrastructure.web_driver import WebDriver
 
 
 async def main() -> None:
@@ -27,30 +20,18 @@ async def main() -> None:
 
     telemetry = setup_telemetry(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
 
-    settings: AppConfig = load_config()
-    web_driver: WebDriver = await create_web_driver()
-
-    async with (
-        httpx.AsyncClient(
-            base_url=os.getenv("REST_API_URL") or "http://localhost:4001/api/v1",
-            timeout=10,
-        ) as http_client,
-    ):
-        try:
-            scrape_handler: ScrapeMarketsCommandHandler = create_scrape_handler(
-                settings, web_driver, http_client
-            )
-            retry_handler: RetryFailedSavesCommandHandler = create_retry_handler(
-                settings, http_client
-            )
-
-            tasks = [
+    container = create_container()
+    try:
+        async with container() as scope:
+            settings = await scope.get(AppConfig)
+            scrape_handler = await scope.get(ScrapeMarketsCommandHandler)
+            retry_handler = await scope.get(RetryFailedSavesCommandHandler)
+            await asyncio.gather(
                 retry_failed_saves(telemetry, retry_handler),
                 scrape(telemetry, scrape_handler, settings.postal_code),
-            ]
-            await asyncio.gather(*tasks)
-        finally:
-            await web_driver.quit()
+            )
+    finally:
+        await container.close()
 
 
 async def retry_failed_saves(

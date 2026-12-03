@@ -1,4 +1,8 @@
 # pyright: strict
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi_problem_details import init_app
 
@@ -10,10 +14,21 @@ from api.errors import (
 )
 from api.routes.market_categories import router
 from application.market_errors import CategoryNotFoundError, MarketNotConfiguredError
+from dependency_injection import create_container
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Metaspesa Scraper API", version="1.0.0")
+    container = create_container()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        try:
+            yield
+        finally:
+            await container.close()
+
+    app = FastAPI(title="Metaspesa Scraper API", version="1.0.0", lifespan=lifespan)
+    setup_dishka(container, app)
     init_app(app)
     app.add_exception_handler(MarketNotConfiguredError, market_not_configured)
     app.add_exception_handler(CategoryNotFoundError, category_not_found)
