@@ -448,46 +448,6 @@ export type ShoppingQuantityResponse = {
 };
 
 /**
- * One observed product format in a market snapshot.
- */
-export type SnapshotItem = {
-    /**
-     * Required nonblank product name.
-     */
-    name: null | string;
-    /**
-     * Observed non-negative price amount.
-     */
-    price: number;
-    /**
-     * Positive amount sold in this format.
-     */
-    quantity: number;
-    /**
-     * Supported unit or alias, converted to g, ml, unit, wash, or dose.
-     */
-    unitOfMeasure: null | string;
-    /**
-     * Required nonblank brand name.
-     */
-    brandName: null | string;
-    /**
-     * Optional absolute product image URL.
-     */
-    imageUrl: null | string;
-};
-
-/**
- * Batch of market product observations.
- */
-export type SnapshotRequest = {
-    /**
-     * Non-empty array of valid product observations.
-     */
-    items: null | Array<SnapshotItem>;
-};
-
-/**
  * Bearer token issued after successful machine authentication.
  */
 export type TokenResponse = {
@@ -701,63 +661,6 @@ export type CreateMarketResponses = {
 };
 
 export type CreateMarketResponse2 = CreateMarketResponses[keyof CreateMarketResponses];
-
-export type AddMarketSnapshotData = {
-    /**
-     * Batch of market product observations.
-     */
-    body: SnapshotRequest;
-    path: {
-        /**
-         * Name of the observed market.
-         */
-        marketName: string;
-        /**
-         * Observation date in YYYY-MM-DD format, on or after 2023-01-01.
-         */
-        date: string;
-    };
-    query?: never;
-    url: '/api/v1/markets/{marketName}/snapshots/{date}';
-};
-
-export type AddMarketSnapshotErrors = {
-    /**
-     * The date or a product observation is invalid.
-     */
-    400: ProblemDetails;
-    /**
-     * No valid authentication token was provided.
-     */
-    401: unknown;
-    /**
-     * The authenticated user lacks the ProductManager role.
-     */
-    403: unknown;
-    /**
-     * The market is not configured in master data.
-     */
-    409: ProblemDetails;
-    /**
-     * A product references an unknown brand.
-     */
-    422: ProblemDetails;
-    /**
-     * An unexpected server or database failure occurred.
-     */
-    500: ProblemDetails;
-};
-
-export type AddMarketSnapshotError = AddMarketSnapshotErrors[keyof AddMarketSnapshotErrors];
-
-export type AddMarketSnapshotResponses = {
-    /**
-     * Snapshot imported; no response body.
-     */
-    204: void;
-};
-
-export type AddMarketSnapshotResponse = AddMarketSnapshotResponses[keyof AddMarketSnapshotResponses];
 
 export type CreateBrandData = {
     /**
