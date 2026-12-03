@@ -1,7 +1,6 @@
 import pytest
 
 from infrastructure.telemetry import otel
-from infrastructure.telemetry.scraper_telemetry import ScraperTelemetry
 
 
 @pytest.mark.parametrize("endpoint", [None, "", "   "])
@@ -15,9 +14,7 @@ def test_unconfigured_telemetry_works_without_constructing_exporters(
     monkeypatch.setattr(otel, "OTLPMetricExporter", forbid_exporter)
     monkeypatch.setattr(otel, "OTLPLogExporter", forbid_exporter)
 
-    telemetry = otel.setup_telemetry(endpoint)
-
-    assert isinstance(telemetry, ScraperTelemetry)
+    otel.setup_telemetry(endpoint)
 
 
 def test_configured_endpoint_is_normalized_before_exporter_creation(monkeypatch):

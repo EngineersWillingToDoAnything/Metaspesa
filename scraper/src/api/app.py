@@ -1,4 +1,6 @@
 # pyright: strict
+import logging
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -15,6 +17,7 @@ from api.errors import (
 from api.routes.market_categories import router
 from application.market_errors import CategoryNotFoundError, MarketNotConfiguredError
 from dependency_injection import create_container
+from infrastructure.telemetry.otel import setup_telemetry
 
 
 def create_app() -> FastAPI:
@@ -22,6 +25,8 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+        setup_telemetry(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
         try:
             yield
         finally:

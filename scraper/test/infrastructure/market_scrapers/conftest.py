@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -24,8 +25,7 @@ def pytest_collection_modifyitems(
 
 @pytest.fixture
 def postal_code() -> str:
-    config = load_config(REPOSITORY_ROOT / "scraper/config.yaml")
-    return config.postal_code
+    return os.getenv("SCRAPER_TEST_POSTAL_CODE", "38320")
 
 
 @pytest.fixture

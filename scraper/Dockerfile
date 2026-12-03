@@ -27,4 +27,6 @@ RUN apt-get update \
 
 COPY . .
 
-ENTRYPOINT [ "python", "./src/main.py" ]
+EXPOSE 8000
+
+ENTRYPOINT [ "uvicorn", "api.app:app", "--app-dir", "src", "--host", "0.0.0.0", "--port", "8000", "--workers", "1" ]

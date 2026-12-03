@@ -1,15 +1,12 @@
 from unittest.mock import AsyncMock, create_autospec
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
 from application.use_cases import (
     GetMarketCategoriesQueryHandler,
-    RetryFailedSavesCommandHandler,
     ScrapeCategoryProductsQueryHandler,
-    ScrapeMarketsCommandHandler,
 )
 from dependency_injection import create_container
 from infrastructure.playwright_driver import PlaywrightDriver
@@ -29,8 +26,6 @@ async def test_scraping_scope_closes_browser_on_success_and_failure(monkeypatch,
             async with container() as scope:
                 await scope.get(GetMarketCategoriesQueryHandler)
                 await scope.get(ScrapeCategoryProductsQueryHandler)
-                await scope.get(ScrapeMarketsCommandHandler)
-                await scope.get(RetryFailedSavesCommandHandler)
                 if fail:
                     raise RuntimeError("Scraping failed")
         except RuntimeError:
@@ -41,18 +36,6 @@ async def test_scraping_scope_closes_browser_on_success_and_failure(monkeypatch,
 
     # Assert
     driver.quit.assert_awaited_once()
-
-
-async def test_container_closes_http_client():
-    # Arrange
-    container = create_container()
-    client = await container.get(httpx.AsyncClient)
-
-    # Act
-    await container.close()
-
-    # Assert
-    assert client.is_closed
 
 
 def test_api_authenticates_without_opening_browser(monkeypatch):
