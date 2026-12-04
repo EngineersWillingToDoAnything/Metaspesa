@@ -525,6 +525,71 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
   }
 
   [Fact]
+  public async Task SaveBatchAsync_DoesNotPersistUnsavedFormatsOfExcludedProduct() {
+    // Arrange
+    CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(cancellationToken);
+    var originalFormat = new ProductFormatObservationParams(
+      1, "l", 1.99m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      market.Id, brand.Id, "Milk", new DateOnly(2026, 7, 28), [originalFormat]);
+    var product = Product.Create(observation);
+    await _productRepository.SaveBatchAsync([product], cancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository
+      .GetBatchAsync([identity], cancellationToken);
+    Product excluded = loaded[identity];
+    excluded.RegisterObservation(observation with {
+      Formats = [originalFormat with { Quantity = 2m }]
+    });
+    var valid = Product.Create(observation with { ProductName = "Bread" });
+
+    // Act
+    await _productRepository.SaveBatchAsync([valid], cancellationToken);
+    await _context.SaveChangesAsync(cancellationToken);
+
+    // Assert
+    Product persisted = (await _productRepository.GetByIdAsync(product.Id, cancellationToken))!;
+    Assert.Equal(1, persisted.CountFormats());
+  }
+
+  [Fact]
+  public async Task SaveBatchAsync_DoesNotPersistUnsavedPriceOfExcludedProduct() {
+    // Arrange
+    CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(cancellationToken);
+    var originalFormat = new ProductFormatObservationParams(
+      1, "l", 1.99m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      market.Id, brand.Id, "Milk", new DateOnly(2026, 7, 28), [originalFormat]);
+    var product = Product.Create(observation);
+    await _productRepository.SaveBatchAsync([product], cancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository
+      .GetBatchAsync([identity], cancellationToken);
+    Product excluded = loaded[identity];
+    excluded.RegisterObservation(observation with {
+      ObservedOn = observation.ObservedOn.AddDays(1),
+      Formats = [originalFormat with { Price = 2.49m }]
+    });
+    var valid = Product.Create(observation with { ProductName = "Bread" });
+
+    // Act
+    await _productRepository.SaveBatchAsync([valid], cancellationToken);
+    await _context.SaveChangesAsync(cancellationToken);
+
+    // Assert
+    Product persisted = (await _productRepository.GetByIdAsync(product.Id, cancellationToken))!;
+    Assert.True(persisted.HasPriceObservation(originalFormat, observation.ObservedOn));
+  }
+
+  [Fact]
   public async Task SaveBatchAsync_DoesNotRewriteExistingFormatImage() {
     var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
     var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
@@ -538,7 +603,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     Product aggregate = (await _productRepository.GetByIdAsync(product.Id, TestContext.Current.CancellationToken))!;
     aggregate.RegisterObservation(observation with {
       ObservedOn = observation.ObservedOn.AddDays(1),
-      Formats = [new ProductFormatObservationParams(1, "l", 2.49m, new Uri("https://example.com/new.png"))],
+      Formats = [new ProductFormatObservationParams(1000, "ml", 2.49m, new Uri("https://example.com/new.png"))],
     });
 
     await _productRepository.SaveBatchAsync([aggregate], TestContext.Current.CancellationToken);

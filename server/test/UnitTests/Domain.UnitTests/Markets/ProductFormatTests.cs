@@ -32,74 +32,74 @@ public class ProductFormatTests {
   [Fact]
   public void Create_AssignsObservedPrice() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
 
     // Act
     var format = ProductFormat.Create(prepared, observedOn);
 
     // Assert
-    Assert.True(format.HasPriceObservation(prepared.Price.Amount, observedOn.Value));
+    Assert.True(format.HasPriceObservation(prepared.Price, observedOn));
   }
 
   [Fact]
   public void Create_PreservesPreparedQuantity() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
 
     // Act
     var format = ProductFormat.Create(prepared, observedOn);
 
     // Assert
-    Assert.Equal(prepared.Quantity, format.Quantity);
+    Assert.Equal(prepared.Identity, format.Identity);
   }
 
   [Fact]
   public void Create_PreservesPreparedImage() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
 
     // Act
     var format = ProductFormat.Create(prepared, observedOn);
 
     // Assert
-    Assert.True(format.IsIllustratedBy(prepared.ImageUrl.Value));
+    Assert.True(format.IsIllustratedBy(prepared.ImageUrl));
   }
 
   [Fact]
   public void Create_TracksInitialSnapshot() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
 
     // Act
     var format = ProductFormat.Create(prepared, observedOn);
 
     // Assert
-    Assert.True(format.HasPendingPriceObservation(prepared.Price.Amount, observedOn.Value));
+    Assert.True(format.HasPendingPriceObservation(prepared.Price, observedOn));
   }
 
   [Fact]
   public void Rehydrate_AcceptsMissingPersistedImage() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var original = ProductFormat.Create(prepared, observedOn);
 
     // Act
@@ -114,11 +114,11 @@ public class ProductFormatTests {
   [Fact]
   public void Rehydrate_DoesNotValidatePersistedQuantity() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var original = ProductFormat.Create(prepared, observedOn);
     var legacyQuantity = new Quantity(0, new UnitOfMeasure("legacy"));
     ProductFormatPrimitives persisted = original.ToPrimitives() with {
@@ -130,22 +130,22 @@ public class ProductFormatTests {
     var format = ProductFormat.Rehydrate(persisted);
 
     // Assert
-    Assert.Equal(legacyQuantity, format.Quantity);
+    Assert.Equal(legacyQuantity, format.Identity.Quantity);
   }
 
   [Fact]
   public void RecordSnapshot_ReturnsTrue_WhenPriceChanges() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
-    var later = ObservationDate.Create(observedOn.Value.AddDays(1));
+    DateOnly later = observedOn.AddDays(1);
 
     // Act
-    bool recorded = format.RecordSnapshot(Money.Create(2.49m), later);
+    bool recorded = format.RecordSnapshot(2.49m, later);
 
     // Assert
     Assert.True(recorded);
@@ -154,20 +154,20 @@ public class ProductFormatTests {
   [Fact]
   public void RecordSnapshot_ReplacesLatestSnapshot_WhenPriceChanges() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
-    var later = ObservationDate.Create(observedOn.Value.AddDays(1));
-    var laterPrice = Money.Create(2.49m);
+    DateOnly later = observedOn.AddDays(1);
+    decimal laterPrice = 2.49m;
 
     // Act
     _ = format.RecordSnapshot(laterPrice, later);
 
     // Assert
-    Assert.True(format.HasPriceObservation(laterPrice.Amount, later.Value));
+    Assert.True(format.HasPriceObservation(laterPrice, later));
   }
 
   [Theory]
@@ -177,13 +177,13 @@ public class ProductFormatTests {
     int daysLater
   ) {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
-    var incoming = ObservationDate.Create(observedOn.Value.AddDays(daysLater));
+    DateOnly incoming = observedOn.AddDays(daysLater);
 
     // Act
     bool recorded = format.RecordSnapshot(prepared.Price, incoming);
@@ -199,19 +199,19 @@ public class ProductFormatTests {
     int daysLater
   ) {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
-    var incoming = ObservationDate.Create(observedOn.Value.AddDays(daysLater));
+    DateOnly incoming = observedOn.AddDays(daysLater);
 
     // Act
     _ = format.RecordSnapshot(prepared.Price, incoming);
 
     // Assert
-    Assert.True(format.HasPriceObservation(prepared.Price.Amount, observedOn.Value));
+    Assert.True(format.HasPriceObservation(prepared.Price, observedOn));
   }
 
   [Theory]
@@ -219,16 +219,16 @@ public class ProductFormatTests {
   [InlineData(2.49)] // Different price
   public void RecordSnapshot_RejectsEarlierObservation(decimal price) {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
-    var earlier = ObservationDate.Create(observedOn.Value.AddDays(-1));
+    DateOnly earlier = observedOn.AddDays(-1);
 
     // Act
-    void action() => format.RecordSnapshot(Money.Create(price), earlier);
+    void action() => format.RecordSnapshot(price, earlier);
 
     // Assert
     Assert.Throws<EarlierPriceObservationException>(action);
@@ -237,15 +237,15 @@ public class ProductFormatTests {
   [Fact]
   public void RecordSnapshot_RejectsConflictingPriceAtSameTime() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"),
-      Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
     // Act
-    void action() => format.RecordSnapshot(Money.Create(2.49m), observedOn);
+    void action() => format.RecordSnapshot(2.49m, observedOn);
 
     // Assert
     Assert.Throws<ConflictingPriceObservationException>(action);
@@ -254,39 +254,39 @@ public class ProductFormatTests {
   [Fact]
   public void RecordSnapshot_TracksNewSnapshot() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
-    var later = ObservationDate.Create(observedOn.Value.AddDays(1));
-    var laterPrice = Money.Create(2.49m);
+    DateOnly later = observedOn.AddDays(1);
+    decimal laterPrice = 2.49m;
 
     // Act
     _ = format.RecordSnapshot(laterPrice, later);
 
     // Assert
-    Assert.True(format.HasPendingPriceObservation(laterPrice.Amount, later.Value));
+    Assert.True(format.HasPendingPriceObservation(laterPrice, later));
   }
 
   [Fact]
   public void RecordSnapshot_RetainsEveryPendingSnapshot() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
-    _ = format.RecordSnapshot(Money.Create(2.49m), ObservationDate.Create(observedOn.Value.AddDays(1)));
+    _ = format.RecordSnapshot(2.49m, observedOn.AddDays(1));
 
     // Act
-    _ = format.RecordSnapshot(Money.Create(2.99m), ObservationDate.Create(observedOn.Value.AddDays(2)));
+    _ = format.RecordSnapshot(2.99m, observedOn.AddDays(2));
 
     // Assert
-    Assert.True(format.HasPendingPriceObservation(2.49m, observedOn.Value.AddDays(1)));
-    Assert.True(format.HasPendingPriceObservation(2.99m, observedOn.Value.AddDays(2)));
+    Assert.True(format.HasPendingPriceObservation(2.49m, observedOn.AddDays(1)));
+    Assert.True(format.HasPendingPriceObservation(2.99m, observedOn.AddDays(2)));
   }
 
   [Theory]
@@ -296,13 +296,13 @@ public class ProductFormatTests {
     int daysLater
   ) {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
-    var incoming = ObservationDate.Create(observedOn.Value.AddDays(daysLater));
+    DateOnly incoming = observedOn.AddDays(daysLater);
 
     // Act
     _ = format.RecordSnapshot(prepared.Price, incoming);
@@ -318,16 +318,16 @@ public class ProductFormatTests {
     int daysLater
   ) {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
-    var incoming = ObservationDate.Create(observedOn.Value.AddDays(daysLater));
+    DateOnly incoming = observedOn.AddDays(daysLater);
 
     // Act
-    _ = Record.Exception(() => format.RecordSnapshot(Money.Create(2.49m), incoming));
+    _ = Record.Exception(() => format.RecordSnapshot(2.49m, incoming));
 
     // Assert
     Assert.Equal(1, format.CountPendingPriceObservations());
@@ -336,10 +336,10 @@ public class ProductFormatTests {
   [Fact]
   public void Rehydrate_RecordsNoPendingSnapshots() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
     // Act
@@ -352,10 +352,10 @@ public class ProductFormatTests {
   [Fact]
   public void Rehydrate_PreservesState() {
     // Arrange
-    var observedOn = ObservationDate.Create(new DateOnly(2026, 7, 28));
+    var observedOn = new DateOnly(2026, 7, 28);
     var prepared = new PreparedFormatObservation(
-      Quantity.Create(1, "l"), Money.Create(1.99m),
-      ImageUrl.Create(new Uri("https://example.com/milk.png")));
+      new ProductFormatIdentity(Quantity.Create(1, "l")), 1.99m,
+      new Uri("https://example.com/milk.png"));
     var original = ProductFormat.Create(prepared, observedOn);
 
     // Act

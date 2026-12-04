@@ -1,13 +1,11 @@
-using Metaspesa.Domain.SharedKernel;
-
 namespace Metaspesa.Domain.Markets.Errors;
 
 public class DuplicateObservedProductFormatException : MarketDomainException {
   public DuplicateObservedProductFormatException() { }
 
-  public DuplicateObservedProductFormatException(Quantity quantity)
+  public DuplicateObservedProductFormatException(ProductFormatIdentity identity)
     : base("Market.ProductObservation.DuplicateFormat",
-      $"Format '{quantity.Amount} {quantity.UnitOfMeasure}' occurs more than once in the observation.") { }
+      $"Format '{identity.Quantity.Amount} {identity.Quantity.UnitOfMeasure}' occurs more than once in the observation.") { }
 
   public DuplicateObservedProductFormatException(string message) : base(message) { }
 
