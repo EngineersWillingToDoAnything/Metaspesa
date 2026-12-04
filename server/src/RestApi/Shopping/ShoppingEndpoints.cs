@@ -15,6 +15,7 @@ internal static class ShoppingEndpoints {
     this IEndpointRouteBuilder endpoints
   ) {
     RouteGroupBuilder lists = endpoints.MapGroup("/api/v1/shopping-lists")
+      .WithTags("Shopping")
       .RequireAuthorization(policy => policy
         .RequireAuthenticatedUser().RequireRole(nameof(Role.Shopper)));
     lists.MapGetShoppingListsEndpoint();

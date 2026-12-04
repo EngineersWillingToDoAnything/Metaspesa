@@ -9,7 +9,7 @@ paths:
   /api/v1/auth/registrations:
     post:
       tags:
-        - RegisterEndpoint
+        - Identity
       summary: Register a shopper.
       description: Create a shopper account. Requests must come from an allowed browser origin.
       operationId: RegisterShopper
@@ -50,7 +50,7 @@ paths:
   /api/v1/auth/sessions:
     post:
       tags:
-        - CreateSessionEndpoint
+        - Identity
       summary: Create a browser session.
       description: Authenticate a shopper and set an HTTP-only session cookie. Requests must come from an allowed browser origin.
       operationId: CreateBrowserSession
@@ -91,7 +91,7 @@ paths:
   /api/v1/auth/tokens:
     post:
       tags:
-        - CreateTokenEndpoint
+        - Identity
       summary: Create a machine token.
       description: Authenticate credentials and return a bearer token for non-browser clients.
       operationId: CreateMachineToken
@@ -130,7 +130,7 @@ paths:
   /api/v1/markets:
     get:
       tags:
-        - GetMarketsEndpoint
+        - Markets
       summary: List registered markets.
       description: Return markets available for catalog filtering and product display.
       operationId: GetMarkets
@@ -149,7 +149,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
-        - CreateMarketEndpoint
+        - Markets
       summary: Create a Market.
       description: "Requires the CatalogAdmin role using a bearer token or session cookie.\r\nSession-cookie requests must include an allowed Origin header.\r\nNames are case-insensitive and accent-sensitive."
       operationId: CreateMarket
@@ -193,7 +193,7 @@ paths:
     x-oai-additionalOperations:
       QUERY:
         tags:
-          - GetProductsEndpoint
+          - Markets
         summary: Search catalog products.
         description: 'Search market-owned products with filters supplied as JSON query content. Each result includes formats with their latest observed prices. Pagination counts products, not formats.'
         operationId: GetProducts
@@ -226,7 +226,7 @@ paths:
   /api/v1/brands:
     post:
       tags:
-        - CreateBrandEndpoint
+        - Markets
       summary: Create a Brand.
       description: "Requires the CatalogAdmin role using a bearer token or session cookie.\r\nSession-cookie requests must include an allowed Origin header.\r\nNames are case-insensitive and accent-sensitive."
       operationId: CreateBrand
@@ -269,7 +269,7 @@ paths:
   /api/v1/shopping-lists:
     get:
       tags:
-        - GetShoppingListsEndpoint
+        - Shopping
       summary: List the shopper's shopping lists.
       description: Return named and temporary lists owned by the authenticated shopper. Requires the Shopper role.
       operationId: GetShoppingLists
@@ -292,7 +292,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
     post:
       tags:
-        - CreateShoppingListEndpoint
+        - Shopping
       summary: Create a shopping list.
       description: Supply a name for a named list or null for a temporary list. Requires the Shopper role.
       operationId: CreateShoppingList
@@ -335,7 +335,7 @@ paths:
   '/api/v1/shopping-lists/{listId}':
     get:
       tags:
-        - GetShoppingListEndpoint
+        - Shopping
       summary: Get a shopping list.
       description: Return the list and its items with current product details for its owner. Requires the Shopper role.
       operationId: GetShoppingList
@@ -378,7 +378,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
     patch:
       tags:
-        - RenameShoppingListEndpoint
+        - Shopping
       summary: Rename a shopping list.
       description: 'Assign a non-blank name to an owned list, including a temporary list. Requires the Shopper role.'
       operationId: RenameShoppingList
@@ -431,7 +431,7 @@ paths:
   '/api/v1/shopping-lists/{listId}/items':
     post:
       tags:
-        - AddShoppingItemsEndpoint
+        - Shopping
       summary: Add items to a shopping list.
       description: Add one or more product formats to an owned list. Each format may appear only once in the list. Requires the Shopper role.
       operationId: AddShoppingItems
@@ -484,7 +484,7 @@ paths:
   '/api/v1/shopping-lists/{listId}/items/{shoppingItemId}':
     patch:
       tags:
-        - UpdateShoppingItemEndpoint
+        - Shopping
       summary: Update a shopping item.
       description: 'Change the amount, checked state, or both for an item in an owned list. Requires the Shopper role.'
       operationId: UpdateShoppingItem
@@ -537,7 +537,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
     delete:
       tags:
-        - RemoveShoppingItemEndpoint
+        - Shopping
       summary: Remove a shopping item.
       description: Remove an item from an owned shopping list. Requires the Shopper role.
       operationId: RemoveShoppingItem
@@ -584,7 +584,7 @@ paths:
   '/api/v1/shopping-lists/{listId}/checkouts':
     post:
       tags:
-        - CheckoutShoppingListEndpoint
+        - Shopping
       summary: Check out a shopping list.
       description: Commit the checkout of checked items. Purchase creation is processed separately. Requires the Shopper role.
       operationId: CheckoutShoppingList
@@ -1163,18 +1163,6 @@ components:
           description: 'New checked state, or null to keep the current state.'
       description: Changes to a shopping item; at least one field is required.
 tags:
-  - name: AddShoppingItemsEndpoint
-  - name: CheckoutShoppingListEndpoint
-  - name: CreateBrandEndpoint
-  - name: CreateMarketEndpoint
-  - name: CreateSessionEndpoint
-  - name: CreateShoppingListEndpoint
-  - name: CreateTokenEndpoint
-  - name: GetMarketsEndpoint
-  - name: GetProductsEndpoint
-  - name: GetShoppingListEndpoint
-  - name: GetShoppingListsEndpoint
-  - name: RegisterEndpoint
-  - name: RemoveShoppingItemEndpoint
-  - name: RenameShoppingListEndpoint
-  - name: UpdateShoppingItemEndpoint
+  - name: Identity
+  - name: Markets
+  - name: Shopping
