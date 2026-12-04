@@ -1,5 +1,6 @@
 using System.Globalization;
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.Application.Abstractions.Markets.Errors;
 
 namespace Metaspesa.Infrastructure.Scraping.Processing;
 
@@ -21,8 +22,10 @@ internal sealed class RawProductObservationProcessor(
       nameCleaner.Clean(observation.Name));
 
     decimal price = ParsePrice(observation);
-    var image = new Uri(TextSanitizer.Sanitize(observation.ImageUrl),
-      UriKind.Absolute);
+    if (!Uri.TryCreate(TextSanitizer.Sanitize(observation.ImageUrl),
+      UriKind.Absolute, out Uri? image)) {
+      throw new InvalidObservationImageException(observation.ImageUrl);
+    }
 
     return new ProcessedProductObservation(
       brand.ProductName,
@@ -35,10 +38,12 @@ internal sealed class RawProductObservationProcessor(
 
   private static decimal ParsePrice(RawProductObservation observation) {
     string priceText = observation.PriceText.Trim().TrimEnd('€').Trim();
-    decimal price = decimal.Parse(
+    if (!decimal.TryParse(
       priceText.Replace(',', '.'),
       NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-      CultureInfo.InvariantCulture);
+      CultureInfo.InvariantCulture, out decimal price)) {
+      throw new InvalidObservationPriceException(observation.PriceText);
+    }
     return price;
   }
 }

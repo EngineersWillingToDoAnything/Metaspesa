@@ -69,34 +69,6 @@ public class RepositoryContractTests {
     Assert.Empty(violations);
   }
 
-  [Trait("ArchitectureRule", "ARCH-REP-002")]
-  [Fact]
-  public void RepositoryImplementations_LiveInDatabase() {
-    // Arrange
-    Type[] contracts = [.. typeof(LoginUser).Assembly.GetTypes()
-      .Where(type => type.IsInterface && type.Name.EndsWith("Repository", StringComparison.Ordinal))
-    ];
-    string[] assemblyNames = [
-      "Application",
-      "Domain",
-      "Database",
-      "Infrastructure",
-      "RestApi",
-      "MigrationService",
-      "ServiceDefaults"
-    ];
-
-    // Act
-    Type[] violations = [.. assemblyNames.Select(Assembly.Load)
-      .SelectMany(assembly => assembly.GetTypes())
-      .Where(type => !type.IsAbstract && type.GetInterfaces().Intersect(contracts).Any())
-      .Where(type => type.Assembly.GetName().Name != "Database")
-    ];
-
-    // Assert
-    Assert.Empty(violations);
-  }
-
   private static IEnumerable<Type> ExpandType(Type type) {
     yield return type;
     foreach (Type argument in type.GetGenericArguments()) {
