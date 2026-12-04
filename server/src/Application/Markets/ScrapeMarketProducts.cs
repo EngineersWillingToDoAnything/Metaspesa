@@ -21,10 +21,7 @@ public static class ScrapeMarketProducts {
       public ProductIdentity CreateIdentity(
         Guid marketId, Dictionary<BrandName, Guid> brands
       ) {
-        return new ProductIdentity(
-          MarketId.Create(marketId),
-          BrandId.Create(brands[Brand]),
-          Name);
+        return ProductIdentity.Create(marketId, brands[Brand], Name.Value);
       }
     };
 

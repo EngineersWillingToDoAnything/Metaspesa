@@ -24,7 +24,8 @@ public sealed class Product : AggregateRoot {
   public static Product Create(ProductObservationParams observation) {
     ArgumentNullException.ThrowIfNull(observation);
 
-    var identity = ProductIdentity.Create(observation);
+    var identity = ProductIdentity.Create(
+      observation.MarketId, observation.BrandId, observation.ProductName);
     var product = new Product(ProductId.Create(Uid.Create()), identity, []);
     product.RegisterObservation(observation);
     return product;
@@ -97,7 +98,8 @@ public sealed class Product : AggregateRoot {
   }
 
   private void EnsureHasSameIdentity(ProductObservationParams observation) {
-    var identity = ProductIdentity.Create(observation);
+    var identity = ProductIdentity.Create(
+      observation.MarketId, observation.BrandId, observation.ProductName);
     if (identity != _identity) {
       throw new ProductObservationIdentityMismatchException(_identity, identity);
     }
