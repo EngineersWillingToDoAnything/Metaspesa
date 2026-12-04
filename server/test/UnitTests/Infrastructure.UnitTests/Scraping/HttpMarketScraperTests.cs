@@ -430,6 +430,28 @@ public sealed class HttpMarketScraperTests {
       scope.ServiceProvider.GetRequiredService<IMarketScraper>());
   }
 
+  [Theory]
+  [InlineData("ProductProcessing:KnownBrands:0", " ")]
+  [InlineData("ProductProcessing:BrandAliases:Brand:0", " ")]
+  public void DependencyInjection_RejectsInvalidProductProcessingConfiguration(
+    string key, string value
+  ) {
+    // Arrange
+    IConfiguration configuration = new ConfigurationBuilder()
+      .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
+      .Build();
+    var services = new ServiceCollection();
+    services.AddLogging();
+    services.AddSingleton(configuration);
+    services.AddInfrastructure();
+    using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+    using IServiceScope scope = provider.CreateScope();
+
+    // Act / Assert
+    Assert.Throws<OptionsValidationException>(() =>
+      scope.ServiceProvider.GetRequiredService<IRawProductObservationProcessor>());
+  }
+
   private static HttpClient CreateHttpClient(HttpMessageHandler handler) {
     return new HttpClient(handler) {
       BaseAddress = new Uri("http://scraper:8000/"),

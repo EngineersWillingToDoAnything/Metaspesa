@@ -85,6 +85,8 @@ public static class InfrastructureDependencyInjection {
     services.AddScoped<UnitOfMeasureNormalizer>();
     services.AddScoped<IRawProductObservationProcessor,
       RawProductObservationProcessor>();
+    services.AddScoped<IObservationQuarantineRepository,
+      LoggingObservationQuarantineRepository>();
 
     services.AddOptionsWithValidateOnStart<MarketScrapingOptions>()
       .BindConfiguration("MarketScraping")

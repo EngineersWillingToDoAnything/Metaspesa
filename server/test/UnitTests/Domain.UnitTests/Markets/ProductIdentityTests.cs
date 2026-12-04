@@ -11,7 +11,7 @@ public class ProductIdentityTests {
     var observation = new ProductObservationParams(
       marketId, brandId, " Milk ", new DateOnly(2026, 7, 28), []);
 
-    var identity = ProductIdentity.Create(observation);
+    var identity = ProductIdentity.Create(observation.MarketId, observation.BrandId, observation.ProductName);
 
     Assert.Equal(MarketId.Create(marketId), identity.MarketId);
   }
@@ -23,7 +23,7 @@ public class ProductIdentityTests {
     var observation = new ProductObservationParams(
       marketId, brandId, " Milk ", new DateOnly(2026, 7, 28), []);
 
-    var identity = ProductIdentity.Create(observation);
+    var identity = ProductIdentity.Create(observation.MarketId, observation.BrandId, observation.ProductName);
 
     Assert.Equal(BrandId.Create(brandId), identity.BrandId);
   }

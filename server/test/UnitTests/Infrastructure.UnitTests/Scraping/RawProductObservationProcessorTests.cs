@@ -1,5 +1,6 @@
 using System.Globalization;
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.Application.Abstractions.Markets.Errors;
 using Metaspesa.Infrastructure.Scraping.Processing;
 using Microsoft.Extensions.Options;
 
@@ -61,8 +62,58 @@ public sealed class RawProductObservationProcessorTests {
     // Arrange
     RawProductObservation raw = Observation() with { PriceText = "unknown" };
 
-    // Act / Assert
-    Assert.Throws<FormatException>(() => _processor.Process(raw));
+    // Act
+    InvalidObservationPriceException error = Assert.Throws<InvalidObservationPriceException>(
+      () => _processor.Process(raw));
+
+    // Assert
+    Assert.Equal("The observation price 'unknown' cannot be parsed.", error.Message);
+  }
+
+  [Fact]
+  public void Process_ClassifiesOverflowingPrice() {
+    // Arrange
+    RawProductObservation raw = Observation() with { PriceText = new string('9', 40) };
+
+    // Act
+    InvalidObservationPriceException error = Assert.Throws<InvalidObservationPriceException>(
+      () => _processor.Process(raw));
+
+    // Assert
+    Assert.Equal("Market.Observation.InvalidPrice", error.Code);
+  }
+
+  [Theory]
+  [InlineData("")]
+  [InlineData("/milk.jpg")]
+  public void Process_ClassifiesInvalidImage(string image) {
+    // Arrange
+    RawProductObservation raw = Observation() with { ImageUrl = image };
+
+    // Act
+    InvalidObservationImageException error = Assert.Throws<InvalidObservationImageException>(
+      () => _processor.Process(raw));
+
+    // Assert
+    Assert.Equal("Market.Observation.InvalidImage", error.Code);
+    Assert.Equal($"The observation image URL '{image}' is invalid.", error.Message);
+  }
+
+  [Fact]
+  public void Process_LeavesOriginalFieldsUntouched() {
+    // Arrange
+    RawProductObservation raw = Observation() with {
+      Name = "  Hacendado Leche  ",
+      PriceText = " 1,25 € ",
+      QuantityText = null
+    };
+    RawProductObservation expected = raw with { };
+
+    // Act
+    _processor.Process(raw);
+
+    // Assert
+    Assert.Equal(expected, raw);
   }
 
   private static RawProductObservation Observation() {
