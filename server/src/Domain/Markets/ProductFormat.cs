@@ -10,16 +10,16 @@ public sealed class ProductFormat {
   private readonly List<PriceSnapshot> _pendingSnapshots = [];
 
   public ProductFormatId Id { get; }
-  public Quantity Quantity { get; }
+  internal ProductFormatIdentity Identity { get; }
 
   private ProductFormat(
     ProductFormatId id,
-    Quantity quantity,
+    ProductFormatIdentity identity,
     ImageUrl? imageUrl,
     PriceSnapshot latestSnapshot
   ) {
     Id = id;
-    Quantity = quantity;
+    Identity = identity;
     _imageUrl = imageUrl;
     _latestSnapshot = latestSnapshot;
   }
@@ -30,20 +30,23 @@ public sealed class ProductFormat {
     ArgumentNullException.ThrowIfNull(observation);
 
     return new PreparedFormatObservation(
-      Quantity.Create(observation.Quantity, observation.UnitOfMeasure),
-      Money.Create(observation.Price),
-      ImageUrl.Create(observation.ImageUrl));
+      ProductFormatIdentity.Create(observation),
+      observation.Price,
+      observation.ImageUrl);
   }
 
   internal static ProductFormat Create(
-    PreparedFormatObservation observation, ObservationDate observedOn
+    PreparedFormatObservation observation, DateOnly rawObservedOn
   ) {
     var id = ProductFormatId.Create(Uid.Create());
+    var price = Money.Create(observation.Price);
+    var observedOn = ObservationDate.Create(rawObservedOn);
+
     var format = new ProductFormat(
       id,
-      observation.Quantity,
-      observation.ImageUrl,
-      PriceSnapshot.Create(observation.Price, observedOn));
+      observation.Identity,
+      ImageUrl.Create(observation.ImageUrl),
+      PriceSnapshot.Create(price, observedOn));
     format._pendingSnapshots.Add(format._latestSnapshot);
     return format;
   }
@@ -51,16 +54,16 @@ public sealed class ProductFormat {
   internal static ProductFormat Rehydrate(
     ProductFormatPrimitives primitives
   ) {
-    var quantity = new Quantity(
+    var identity = new ProductFormatIdentity(new Quantity(
       primitives.Quantity,
-      new UnitOfMeasure(primitives.UnitOfMeasure));
+      new UnitOfMeasure(primitives.UnitOfMeasure)));
     ImageUrl? imageUrl = primitives.ImageUrl is null
       ? null
       : new ImageUrl(new Uri(primitives.ImageUrl, UriKind.RelativeOrAbsolute));
 
     return new ProductFormat(
       new ProductFormatId(primitives.Id),
-      quantity,
+      identity,
       imageUrl,
       PriceSnapshot.Rehydrate(primitives.LatestSnapshot));
   }
@@ -68,14 +71,17 @@ public sealed class ProductFormat {
   public ProductFormatPrimitives ToPrimitives() {
     return new ProductFormatPrimitives(
       Id.Value,
-      Quantity.Amount,
-      Quantity.UnitOfMeasure.Value,
+      Identity.Quantity.Amount,
+      Identity.Quantity.UnitOfMeasure.Value,
       _imageUrl?.Value.ToString(),
       _latestSnapshot.ToPrimitives(),
       [.. _pendingSnapshots.Select(s => s.ToPrimitives())]);
   }
 
-  internal bool RecordSnapshot(Money price, ObservationDate observedOn) {
+  internal bool RecordSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
+    var price = Money.Create(rawPrice);
+    var observedOn = ObservationDate.Create(rawObservedOn);
+
     EnsureIsLaterObservation(observedOn);
     EnsureDoesNotConflictCurrentObservation(price, observedOn);
 
@@ -87,6 +93,7 @@ public sealed class ProductFormat {
     _pendingSnapshots.Add(_latestSnapshot);
     return true;
   }
+
   private void EnsureDoesNotConflictCurrentObservation(
     Money price, ObservationDate observedOn
   ) {
@@ -114,7 +121,7 @@ public sealed class ProductFormat {
 }
 
 internal sealed record PreparedFormatObservation(
-  Quantity Quantity, Money Price, ImageUrl ImageUrl);
+  ProductFormatIdentity Identity, decimal Price, Uri ImageUrl);
 
 #pragma warning disable CA1054, CA1056 // Persistence snapshots intentionally represent URLs as primitive strings.
 

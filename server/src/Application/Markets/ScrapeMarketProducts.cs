@@ -130,7 +130,13 @@ public static class ScrapeMarketProducts {
       var failures = new List<ProductObservationFailure>();
       foreach (IGrouping<ProductIdentity, NamedProduct> group in grouped) {
         try {
-          Product product = RegisterObservation(marketId, observedOn, existing, group);
+          ProductObservationParams observation = CreateObservation(
+            marketId, observedOn, group);
+          if (existing.TryGetValue(group.Key, out Product? product)) {
+            product.RegisterObservation(observation);
+          } else {
+            product = Product.Create(observation);
+          }
           batch.Add(product);
         } catch (DomainException error) {
           failures.Add(new ProductObservationFailure(
@@ -142,22 +148,6 @@ public static class ScrapeMarketProducts {
         }
       }
       return new PreparedProducts([.. batch], [.. failures]);
-    }
-
-    private static Product RegisterObservation(
-      Guid marketId,
-      DateOnly observedOn,
-      IReadOnlyDictionary<ProductIdentity, Product> existing,
-      IGrouping<ProductIdentity, NamedProduct> group
-    ) {
-      ProductObservationParams observation = CreateObservation(
-        marketId, observedOn, group);
-      if (existing.TryGetValue(group.Key, out Product? product)) {
-        product.RegisterObservation(observation);
-        return product;
-      }
-
-      return Product.Create(observation);
     }
 
     private static ProductObservationParams CreateObservation(

@@ -67,15 +67,14 @@ public sealed class Product : AggregateRoot {
     EnsureHasSameIdentity(observation);
     EnsureObservationIsNotEmpty(observation);
 
-    var observedOn = ObservationDate.Create(observation.ObservedOn);
     List<PreparedFormatObservation> prepared = PrepareFormats(observation);
-    var existing = _formats.ToDictionary(format => format.Quantity);
+    var existing = _formats.ToDictionary(format => format.Identity);
 
     foreach (PreparedFormatObservation incoming in prepared) {
-      if (existing.TryGetValue(incoming.Quantity, out ProductFormat? format)) {
-        format.RecordSnapshot(incoming.Price, observedOn);
+      if (existing.TryGetValue(incoming.Identity, out ProductFormat? format)) {
+        format.RecordSnapshot(incoming.Price, observation.ObservedOn);
       } else {
-        var newFormat = ProductFormat.Create(incoming, observedOn);
+        var newFormat = ProductFormat.Create(incoming, observation.ObservedOn);
         _formats.Add(newFormat);
         _pendingFormats.Add(newFormat);
       }
@@ -85,16 +84,25 @@ public sealed class Product : AggregateRoot {
   private static List<PreparedFormatObservation> PrepareFormats(
     ProductObservationParams observation
   ) {
-    var identities = new HashSet<Quantity>();
+    var identities = new HashSet<ProductFormatIdentity>();
     var prepared = new List<PreparedFormatObservation>();
     foreach (ProductFormatObservationParams format in observation.Formats) {
-      PreparedFormatObservation incoming = ProductFormat.PrepareObservation(format);
-      if (!identities.Add(incoming.Quantity)) {
-        throw new DuplicateObservedProductFormatException(incoming.Quantity);
+      PreparedFormatObservation incoming = PrepareFormatObservation(format);
+      if (!identities.Add(incoming.Identity)) {
+        throw new DuplicateObservedProductFormatException(incoming.Identity);
       }
       prepared.Add(incoming);
     }
     return prepared;
+  }
+
+  private static PreparedFormatObservation PrepareFormatObservation(
+    ProductFormatObservationParams observation
+  ) {
+    return new PreparedFormatObservation(
+      ProductFormatIdentity.Create(observation),
+      observation.Price,
+      observation.ImageUrl);
   }
 
   private void EnsureHasSameIdentity(ProductObservationParams observation) {
@@ -122,7 +130,7 @@ public sealed class Product : AggregateRoot {
 
   public bool OffersFormat(ProductFormatObservationParams observation) =>
     _formats.Any(format =>
-      format.Quantity == Quantity.Create(observation.Quantity, observation.UnitOfMeasure));
+      format.Identity == ProductFormatIdentity.Create(observation));
 
   public int CountFormats() => _formats.Count;
 
@@ -130,13 +138,13 @@ public sealed class Product : AggregateRoot {
     ProductFormatObservationParams observation, DateOnly observedOn
   ) {
     return _formats.Any(format =>
-      format.Quantity == Quantity.Create(observation.Quantity, observation.UnitOfMeasure) &&
+      format.Identity == ProductFormatIdentity.Create(observation) &&
       format.HasPriceObservation(observation.Price, observedOn));
   }
 
   public bool HasPendingFormat(ProductFormatObservationParams observation) {
     return _pendingFormats.Any(format =>
-      format.Quantity == Quantity.Create(observation.Quantity, observation.UnitOfMeasure));
+      format.Identity == ProductFormatIdentity.Create(observation));
   }
 
   public int CountPendingFormats() => _pendingFormats.Count;
@@ -145,7 +153,7 @@ public sealed class Product : AggregateRoot {
     ProductFormatObservationParams observation, DateOnly observedOn
   ) {
     return _formats.Any(format =>
-      format.Quantity == Quantity.Create(observation.Quantity, observation.UnitOfMeasure) &&
+      format.Identity == ProductFormatIdentity.Create(observation) &&
       format.HasPendingPriceObservation(observation.Price, observedOn));
   }
 
