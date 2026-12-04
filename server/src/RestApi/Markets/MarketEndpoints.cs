@@ -9,7 +9,8 @@ internal static class MarketEndpoints {
   public static IEndpointRouteBuilder MapMarketEndpoints(
     this IEndpointRouteBuilder endpoints
   ) {
-    RouteGroupBuilder api = endpoints.MapGroup("/api/v1");
+    RouteGroupBuilder api = endpoints.MapGroup("/api/v1")
+      .WithTags("Markets");
     api.MapGetMarketsEndpoint();
     api.MapQueryProductsEndpoint();
     api.MapCreateMarketEndpoint();
