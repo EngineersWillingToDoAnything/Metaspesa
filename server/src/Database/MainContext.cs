@@ -20,6 +20,7 @@ internal class MainContext(
   public DbSet<ProductDbEntity> Products { get; set; } = null!;
   public DbSet<ProductFormatDbEntity> ProductFormats { get; set; } = null!;
   public DbSet<PriceSnapshotDbEntity> PriceSnapshots { get; set; } = null!;
+  public DbSet<ObservationQuarantineIncidentDbEntity> ObservationQuarantineIncidents { get; set; } = null!;
 
   protected override void OnModelCreating(ModelBuilder modelBuilder) {
     modelBuilder.HasCollation(
