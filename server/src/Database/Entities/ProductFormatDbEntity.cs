@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Metaspesa.Domain.Markets;
 
 namespace Metaspesa.Database.Entities;
@@ -13,17 +14,20 @@ internal class ProductFormatDbEntity {
   public ICollection<PriceSnapshotDbEntity> PriceSnapshots { get; set; } = [];
   public ICollection<ShoppingItemDbEntity> ShoppingItems { get; set; } = [];
 
-  public ProductFormatPrimitives ToPrimitives() {
-    var primitives = new ProductFormatPrimitives(
+  public ProductFormatPrimitives ToPrimitives(DateOnly? historyFrom = null) {
+    return new ProductFormatPrimitives(
       Id,
       Quantity,
       UnitOfMeasure,
       ImageUrl,
-      PriceSnapshots.OrderByDescending(snapshot => snapshot.ObservedOn)
-        .First()
-        .ToPrimitives(),
-      []
-    );
-    return primitives;
+      MapSnapshotsToPrimitives(),
+      [],
+      historyFrom);
   }
+
+  public ImmutableArray<PriceSnapshotPrimitives> MapSnapshotsToPrimitives() => [
+    .. PriceSnapshots.OrderByDescending(snapshot => snapshot.ObservedOn)
+      .ThenByDescending(snapshot => snapshot.Id)
+      .Select(snapshot => snapshot.ToPrimitives())
+  ];
 }

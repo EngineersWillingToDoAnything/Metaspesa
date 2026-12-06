@@ -5,23 +5,32 @@ using Metaspesa.Domain.SharedKernel;
 namespace Metaspesa.Domain.Markets;
 
 public sealed class ProductFormat {
+  private static Comparer<PriceSnapshot> HistoryOrder => Comparer<PriceSnapshot>.Create(
+    static (left, right) => left.CompareChronologicallyTo(right));
+
   private readonly ImageUrl? _imageUrl;
-  private PriceSnapshot _latestSnapshot;
+  private readonly List<PriceSnapshot> _history;
+  private readonly DateOnly? _historyFrom;
   private readonly List<PriceSnapshot> _pendingSnapshots = [];
 
   public ProductFormatId Id { get; }
   internal ProductFormatIdentity Identity { get; }
 
+  private PriceSnapshot LatestSnapshot => _history[^1];
+
   private ProductFormat(
     ProductFormatId id,
     ProductFormatIdentity identity,
     ImageUrl? imageUrl,
-    PriceSnapshot latestSnapshot
+    IEnumerable<PriceSnapshot> history,
+    DateOnly? historyFrom
   ) {
     Id = id;
     Identity = identity;
     _imageUrl = imageUrl;
-    _latestSnapshot = latestSnapshot;
+    _history = [.. history];
+    _history.Sort(HistoryOrder);
+    _historyFrom = historyFrom;
   }
 
   internal static PreparedFormatObservation PrepareObservation(
@@ -42,18 +51,18 @@ public sealed class ProductFormat {
     var price = Money.Create(observation.Price);
     var observedOn = ObservationDate.Create(rawObservedOn);
 
+    var snapshot = PriceSnapshot.Create(price, observedOn);
     var format = new ProductFormat(
       id,
       observation.Identity,
       ImageUrl.Create(observation.ImageUrl),
-      PriceSnapshot.Create(price, observedOn));
-    format._pendingSnapshots.Add(format._latestSnapshot);
+      [snapshot],
+      DateOnly.MinValue);
+    format._pendingSnapshots.Add(snapshot);
     return format;
   }
 
-  internal static ProductFormat Rehydrate(
-    ProductFormatPrimitives primitives
-  ) {
+  internal static ProductFormat Rehydrate(ProductFormatPrimitives primitives) {
     var identity = new ProductFormatIdentity(new Quantity(
       primitives.Quantity,
       new UnitOfMeasure(primitives.UnitOfMeasure)));
@@ -65,7 +74,8 @@ public sealed class ProductFormat {
       new ProductFormatId(primitives.Id),
       identity,
       imageUrl,
-      PriceSnapshot.Rehydrate(primitives.LatestSnapshot));
+      primitives.History.Select(PriceSnapshot.Rehydrate),
+      primitives.HistoryFrom);
   }
 
   public ProductFormatPrimitives ToPrimitives() {
@@ -74,8 +84,9 @@ public sealed class ProductFormat {
       Identity.Quantity.Amount,
       Identity.Quantity.UnitOfMeasure.Value,
       _imageUrl?.Value.ToString(),
-      _latestSnapshot.ToPrimitives(),
-      [.. _pendingSnapshots.Select(s => s.ToPrimitives())]);
+      [.. _history.Select(snapshot => snapshot.ToPrimitives())],
+      [.. _pendingSnapshots.Select(snapshot => snapshot.ToPrimitives())],
+      _historyFrom);
   }
 
   internal bool RecordSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
@@ -85,25 +96,60 @@ public sealed class ProductFormat {
     EnsureIsLaterObservation(observedOn);
     EnsureDoesNotConflictCurrentObservation(price, observedOn);
 
-    if (_latestSnapshot.HasSamePrice(price)) {
+    if (LatestSnapshot.HasSamePrice(price)) {
       return false;
     }
 
-    _latestSnapshot = PriceSnapshot.Create(price, observedOn);
-    _pendingSnapshots.Add(_latestSnapshot);
+    var snapshot = PriceSnapshot.Create(price, observedOn);
+    _history.Add(snapshot);
+    _pendingSnapshots.Add(snapshot);
     return true;
+  }
+
+  internal void RecordHistoricalSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
+    var price = Money.Create(rawPrice);
+    var observedOn = ObservationDate.Create(rawObservedOn);
+    EnsureHistoricalObservationCanBeRecorded(price, observedOn);
+
+    PriceSnapshot? preceding = _history.LastOrDefault(snapshot =>
+      !snapshot.IsLaterThan(observedOn));
+    if (
+      preceding?.WasObservedOn(observedOn) == true ||
+      preceding?.HasSamePrice(price) == true
+    ) {
+      return;
+    }
+
+    var recovered = PriceSnapshot.Create(price, observedOn);
+    int position = _history.BinarySearch(recovered, HistoryOrder);
+    _history.Insert(position < 0 ? ~position : position, recovered);
+    _pendingSnapshots.Add(recovered);
+  }
+
+  private void EnsureHistoricalObservationCanBeRecorded(
+    Money price, ObservationDate observedOn
+  ) {
+    if (!_historyFrom.HasValue) {
+      throw new InsufficientPriceHistoryException(Id, observedOn);
+    }
+    if (observedOn.Value < _historyFrom.Value) {
+      throw new InsufficientPriceHistoryException(Id, observedOn, _historyFrom.Value);
+    }
+    if (_history.Any(snapshot => snapshot.IsConflictingWith(price, observedOn))) {
+      throw new ConflictingPriceObservationException(Id, observedOn);
+    }
   }
 
   private void EnsureDoesNotConflictCurrentObservation(
     Money price, ObservationDate observedOn
   ) {
-    if (_latestSnapshot.IsConflictingWith(price, observedOn)) {
+    if (LatestSnapshot.IsConflictingWith(price, observedOn)) {
       throw new ConflictingPriceObservationException(Id, observedOn);
     }
   }
 
   private void EnsureIsLaterObservation(ObservationDate observedOn) {
-    if (_latestSnapshot.IsLaterThan(observedOn)) {
+    if (LatestSnapshot.IsLaterThan(observedOn)) {
       throw new EarlierPriceObservationException(Id, observedOn);
     }
   }
@@ -111,7 +157,7 @@ public sealed class ProductFormat {
   internal bool IsIllustratedBy(Uri? imageUrl) => _imageUrl?.Value == imageUrl;
 
   internal bool HasPriceObservation(decimal price, DateOnly observedOn) =>
-    _latestSnapshot.MatchesObservation(price, observedOn);
+    _history.Any(snapshot => snapshot.MatchesObservation(price, observedOn));
 
   internal bool HasPendingPriceObservation(decimal price, DateOnly observedOn) =>
     _pendingSnapshots.Any(snapshot => snapshot.MatchesObservation(price, observedOn));
@@ -130,8 +176,9 @@ public sealed record ProductFormatPrimitives(
   decimal Quantity,
   string UnitOfMeasure,
   string? ImageUrl,
-  PriceSnapshotPrimitives LatestSnapshot,
-  ImmutableArray<PriceSnapshotPrimitives> PendingSnapshots
+  ImmutableArray<PriceSnapshotPrimitives> History,
+  ImmutableArray<PriceSnapshotPrimitives> PendingSnapshots,
+  DateOnly? HistoryFrom = null
 );
 
 #pragma warning restore CA1054, CA1056

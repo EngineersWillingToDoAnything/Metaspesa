@@ -693,4 +693,124 @@ public class ProductTests {
     // Assert
     Assert.Equal(0, restored.CountPendingPriceObservations());
   }
+
+  [Fact]
+  public void RegisterHistoricalObservation_RecordsRecoveredFormatPrice() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(
+      1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      Guid.CreateVersion7(), Guid.CreateVersion7(), "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with {
+      ObservedOn = firstDay.AddDays(4),
+      Formats = [format with { Price = 4m }]
+    });
+
+    // Act
+    product.RegisterHistoricalObservation(observation with {
+      ObservedOn = firstDay.AddDays(2),
+      Formats = [format with { Price = 3m }]
+    });
+
+    // Assert
+    Assert.True(product.HasPendingPriceObservation(
+      format with { Price = 3m }, firstDay.AddDays(2)));
+  }
+
+  [Fact]
+  public void RegisterHistoricalObservation_AddsNewFormatAtOriginalDate() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(
+      1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      Guid.CreateVersion7(), Guid.CreateVersion7(), "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+
+    // Act
+    ProductFormatObservationParams recovered = format with { Quantity = 2m };
+    product.RegisterHistoricalObservation(observation with {
+      ObservedOn = firstDay.AddDays(-2),
+      Formats = [recovered]
+    });
+
+    // Assert
+    Assert.True(product.HasPendingPriceObservation(recovered, firstDay.AddDays(-2)));
+  }
+
+  [Fact]
+  public void RegisterHistoricalObservation_RejectsRepeatedCanonicalFormatIdentity() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(
+      1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      Guid.CreateVersion7(), Guid.CreateVersion7(), "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+
+    // Act
+    void action() => product.RegisterHistoricalObservation(observation with {
+      Formats = [format, format with { Quantity = 1000m, UnitOfMeasure = "ml" }]
+    });
+
+    // Assert
+    Assert.Throws<DuplicateObservedProductFormatException>(action);
+  }
+
+  [Fact]
+  public void RegisterHistoricalObservation_RejectsEmptyGroup() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(
+      1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      Guid.CreateVersion7(), Guid.CreateVersion7(), "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+
+    // Act
+    void action() => product.RegisterHistoricalObservation(observation with {
+      Formats = []
+    });
+
+    // Assert
+    Assert.Throws<EmptyProductObservationException>(action);
+  }
+
+  [Fact]
+  public void RegisterHistoricalObservation_RejectsDifferentProductIdentity() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(
+      1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      Guid.CreateVersion7(), Guid.CreateVersion7(), "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+
+    // Act
+    void action() => product.RegisterHistoricalObservation(observation with {
+      ProductName = "Bread"
+    });
+
+    // Assert
+    Assert.Throws<ProductObservationIdentityMismatchException>(action);
+  }
+
+  [Fact]
+  public void RegisterHistoricalObservation_RejectsNullObservation() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(
+      1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(
+      Guid.CreateVersion7(), Guid.CreateVersion7(), "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+
+    // Act
+    void action() => product.RegisterHistoricalObservation(null!);
+
+    // Assert
+    Assert.Throws<ArgumentNullException>(action);
+  }
 }

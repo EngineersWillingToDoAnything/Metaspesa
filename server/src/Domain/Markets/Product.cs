@@ -74,11 +74,32 @@ public sealed class Product : AggregateRoot {
       if (existing.TryGetValue(incoming.Identity, out ProductFormat? format)) {
         format.RecordSnapshot(incoming.Price, observation.ObservedOn);
       } else {
-        var newFormat = ProductFormat.Create(incoming, observation.ObservedOn);
-        _formats.Add(newFormat);
-        _pendingFormats.Add(newFormat);
+        AddFormat(incoming, observation.ObservedOn);
       }
     }
+  }
+
+  public void RegisterHistoricalObservation(ProductObservationParams observation) {
+    ArgumentNullException.ThrowIfNull(observation);
+    EnsureHasSameIdentity(observation);
+    EnsureObservationIsNotEmpty(observation);
+
+    List<PreparedFormatObservation> prepared = PrepareFormats(observation);
+    var existing = _formats.ToDictionary(format => format.Identity);
+
+    foreach (PreparedFormatObservation incoming in prepared) {
+      if (existing.TryGetValue(incoming.Identity, out ProductFormat? format)) {
+        format.RecordHistoricalSnapshot(incoming.Price, observation.ObservedOn);
+      } else {
+        AddFormat(incoming, observation.ObservedOn);
+      }
+    }
+  }
+
+  private void AddFormat(PreparedFormatObservation incoming, DateOnly observedOn) {
+    var format = ProductFormat.Create(incoming, observedOn);
+    _formats.Add(format);
+    _pendingFormats.Add(format);
   }
 
   private static List<PreparedFormatObservation> PrepareFormats(

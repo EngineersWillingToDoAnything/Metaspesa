@@ -135,24 +135,11 @@ internal class PostgreSqlProductRepository(
     CancellationToken cancellationToken
   ) {
     ArgumentNullException.ThrowIfNull(identities);
-
     if (identities.Count == 0) {
       return new Dictionary<ProductIdentity, Product>();
     }
 
-    ProductIdentity[] keys = [.. identities.Distinct()];
-    Guid[] marketIds = [.. keys.Select(identity => identity.MarketId.Value)];
-    Guid[] brandIds = [.. keys.Select(identity => identity.BrandId.Value)];
-    string[] names = [.. keys.Select(identity => identity.Name.Value)];
-
-    List<ProductDbEntity> entities = await context.Products.FromSql($"""
-        SELECT product.* FROM market.products AS product
-        JOIN unnest({marketIds}, {brandIds}, {names}) AS requested(market_id, brand_id, name)
-          ON product.super_market_id = requested.market_id
-          AND product.brand_id = requested.brand_id
-          AND product.name = requested.name
-        """)
-      .AsNoTracking()
+    List<ProductDbEntity> entities = await QueryMatchingProducts(identities)
       .Include(product => product.Formats)
       .ThenInclude(format => format.PriceSnapshots
         .OrderByDescending(snapshot => snapshot.ObservedOn)
@@ -164,6 +151,50 @@ internal class PostgreSqlProductRepository(
     return entities.ToDictionary(
       entity => entity.ToAggregateIdentity(),
       entity => entity.ToAggregate());
+  }
+
+  public async Task<IReadOnlyDictionary<ProductIdentity, Product>> GetBatchWithHistoryAsync(
+    IReadOnlyCollection<ProductIdentity> identities,
+    DateOnly observedOn,
+    CancellationToken cancellationToken
+  ) {
+    ArgumentNullException.ThrowIfNull(identities);
+    if (identities.Count == 0) {
+      return new Dictionary<ProductIdentity, Product>();
+    }
+
+    List<ProductDbEntity> entities = await QueryMatchingProducts(identities)
+      .Include(product => product.Formats)
+      .ThenInclude(format => format.PriceSnapshots.Where(snapshot =>
+        snapshot.ObservedOn >= observedOn ||
+        snapshot.ObservedOn == context.PriceSnapshots.Where(preceding =>
+          preceding.ProductFormatId == snapshot.ProductFormatId &&
+          preceding.ObservedOn <= observedOn)
+          .Max(preceding => (DateOnly?)preceding.ObservedOn)))
+      .AsSplitQuery()
+      .ToListAsync(cancellationToken);
+
+    return entities.ToDictionary(
+      entity => entity.ToAggregateIdentity(),
+      entity => entity.ToAggregate(observedOn));
+  }
+
+  private IQueryable<ProductDbEntity> QueryMatchingProducts(
+    IReadOnlyCollection<ProductIdentity> identities
+  ) {
+    ProductIdentity[] keys = [.. identities.Distinct()];
+    Guid[] marketIds = [.. keys.Select(identity => identity.MarketId.Value)];
+    Guid[] brandIds = [.. keys.Select(identity => identity.BrandId.Value)];
+    string[] names = [.. keys.Select(identity => identity.Name.Value)];
+
+    return context.Products.FromSql($"""
+      SELECT product.* FROM market.products AS product
+      JOIN unnest({marketIds}, {brandIds}, {names}) AS requested(market_id, brand_id, name)
+        ON product.super_market_id = requested.market_id
+        AND product.brand_id = requested.brand_id
+        AND product.name = requested.name
+      """)
+    .AsNoTracking();
   }
 
   public async Task SaveBatchAsync(
