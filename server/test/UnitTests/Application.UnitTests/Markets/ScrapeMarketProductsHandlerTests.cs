@@ -153,8 +153,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Sources.Single() == unknown && batch.Single().Error is InvalidBrandNameException),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == unknown && batch.Single().ErrorCode == "Market.Brand.Name.Invalid"),
       TestContext.Current.CancellationToken);
     await _products.Received(1).SaveBatchAsync(
       Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 &&
@@ -175,8 +175,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Error is DuplicateObservedProductFormatException &&
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().ErrorCode == "Market.ProductObservation.DuplicateFormat" &&
         batch.Single().Sources.Length == 2 && batch.Single().Sources.All(source => source == _raw)),
       TestContext.Current.CancellationToken);
   }
@@ -204,8 +204,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
       Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 && batch.Single().IsNamed(bread.Name)),
       TestContext.Current.CancellationToken);
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Error is DuplicateObservedProductFormatException &&
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().ErrorCode == "Market.ProductObservation.DuplicateFormat" &&
         batch.Single().Sources.Length == 3 && batch.Single().Sources.Contains(pack) &&
         batch.Single().Sources.Count(source => source == _raw) == 2),
       TestContext.Current.CancellationToken);
@@ -227,8 +227,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
       Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 && batch.Single().IsNamed(_processed.Name)),
       TestContext.Current.CancellationToken);
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Error is InvalidMoneyAmountException && batch.Single().Sources.Single() == invalid),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().ErrorCode == "Metaspesa.Domain.SharedKernel.Errors.InvalidMoneyAmountException" && batch.Single().Sources.Single() == invalid),
       TestContext.Current.CancellationToken);
   }
 
@@ -260,11 +260,11 @@ public sealed class ScrapeMarketProductsHandlerTests {
         batch.Single().IsNamed(bread.Name) && !batch.Contains(existing)),
       TestContext.Current.CancellationToken);
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
         batch.Single().Sources.SequenceEqual(new[] { pack, _raw }) &&
         (storedDaysLater == 0
-          ? batch.Single().Error is ConflictingPriceObservationException
-          : batch.Single().Error is EarlierPriceObservationException)),
+          ? batch.Single().ErrorCode == "Market.ProductObservation.ConflictingPrice"
+          : batch.Single().ErrorCode == "Market.ProductObservation.EarlierPrice")),
       TestContext.Current.CancellationToken);
   }
 
@@ -283,9 +283,9 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 2 &&
-        batch.Any(failure => failure.Sources.Single() == unprocessed && failure.Error is InvalidObservationPriceException) &&
-        batch.Any(failure => failure.Sources.Single() == invalid && failure.Error is InvalidMoneyAmountException)),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 2 &&
+        batch.Any(failure => failure.Sources.Single() == unprocessed && failure.ErrorCode == "Market.Observation.InvalidPrice") &&
+        batch.Any(failure => failure.Sources.Single() == invalid && failure.ErrorCode == "Metaspesa.Domain.SharedKernel.Errors.InvalidMoneyAmountException")),
       TestContext.Current.CancellationToken);
   }
 
@@ -303,7 +303,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     // Assert
     Assert.Same(error, result);
     await _failures.DidNotReceive().SaveBatchAsync(
-      Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), Arg.Any<CancellationToken>());
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
   }
 
   [Fact]
@@ -357,8 +357,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Sources.Single() == _raw && batch.Single().Error is UnknownProductBrandException),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == _raw && batch.Single().ErrorCode == "Ingestion.UnknownBrand"),
       TestContext.Current.CancellationToken);
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
@@ -377,7 +377,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     // Assert
     Assert.Same(error, result);
     await _failures.DidNotReceive().SaveBatchAsync(
-      Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), Arg.Any<CancellationToken>());
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
   }
@@ -402,8 +402,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
         batch.Any(product => product.IsNamed(_processed.Name)) &&
         batch.Any(product => product.IsNamed(last.Name))), TestContext.Current.CancellationToken);
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Sources.Single() == invalid && batch.Single().Error == error),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == invalid && batch.Single().ErrorMessage == error.Message && batch.Single().Diagnostics == error.ToString()),
       TestContext.Current.CancellationToken);
   }
 
@@ -423,13 +423,13 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 2 &&
-        batch.Any(failure => failure.Sources.Single() == invalid && failure.Error is InvalidObservationPriceException) &&
-        batch.Any(failure => failure.Sources.Single() == unknown && failure.Error is UnknownProductBrandException)),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 2 &&
+        batch.Any(failure => failure.Sources.Single() == invalid && failure.ErrorCode == "Market.Observation.InvalidPrice") &&
+        batch.Any(failure => failure.Sources.Single() == unknown && failure.ErrorCode == "Ingestion.UnknownBrand")),
       cancellationToken);
     Received.InOrder(() => {
       _products.SaveBatchAsync(Arg.Any<IReadOnlyCollection<Product>>(), cancellationToken);
-      _failures.SaveBatchAsync(Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), cancellationToken);
+      _failures.SaveBatchAsync(Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), cancellationToken);
     });
   }
 
@@ -443,7 +443,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
       _command.PostalCode, Arg.Any<CancellationToken>()).Returns([_raw, invalid]);
     var error = new InvalidOperationException("Quarantine unavailable");
-    _failures.SaveBatchAsync(Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), Arg.Any<CancellationToken>())
+    _failures.SaveBatchAsync(Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>())
       .ThrowsAsync(error);
 
     // Act
@@ -472,7 +472,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     await Assert.ThrowsAsync<InvalidOperationException>(() =>
       _handler.Handle(_command, TestContext.Current.CancellationToken));
     await _failures.DidNotReceive().SaveBatchAsync(
-      Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), Arg.Any<CancellationToken>());
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
   }
 
   [Fact]
@@ -489,8 +489,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Sources.Single() == invalid && batch.Single().Error == error),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == invalid && batch.Single().ErrorMessage == error.Message && batch.Single().Diagnostics == error.ToString()),
       TestContext.Current.CancellationToken);
     await _products.Received(1).SaveBatchAsync(
       Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 &&
@@ -512,8 +512,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        ReferenceEquals(batch.Single().Sources.Single(), invalid) && batch.Single().Error == error &&
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        ReferenceEquals(batch.Single().Sources.Single(), invalid) && batch.Single().ErrorMessage == error.Message && batch.Single().Diagnostics == error.ToString() &&
         batch.Single().MarketId == _marketId && batch.Single().Category == _raw.Category &&
         batch.Single().ObservedOn == _observedOn), TestContext.Current.CancellationToken);
   }
@@ -548,8 +548,8 @@ public sealed class ScrapeMarketProductsHandlerTests {
 
     // Assert
     await _failures.Received(1).SaveBatchAsync(
-      Arg.Is<IReadOnlyCollection<ProductObservationFailure>>(batch => batch.Count == 1 &&
-        batch.Single().Sources.Single() == invalid && batch.Single().Error is InvalidProductNameException),
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == invalid && batch.Single().ErrorCode == "Market.Product.Name.Invalid"),
       TestContext.Current.CancellationToken);
     await _products.Received(1).SaveBatchAsync(
       Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1), TestContext.Current.CancellationToken);
@@ -568,7 +568,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     // Assert
     Assert.Same(error, result);
     await _failures.DidNotReceive().SaveBatchAsync(
-      Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), Arg.Any<CancellationToken>());
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
   }
@@ -587,7 +587,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     // Assert
     Assert.Same(error, result);
     await _failures.DidNotReceive().SaveBatchAsync(
-      Arg.Any<IReadOnlyCollection<ProductObservationFailure>>(), Arg.Any<CancellationToken>());
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
   }

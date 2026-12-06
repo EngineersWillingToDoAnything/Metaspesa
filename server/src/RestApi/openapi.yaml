@@ -266,6 +266,44 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/markets/observations/replay:
+    post:
+      tags:
+        - Markets
+      summary: "Replay unresolved catalogue observations for their original observation\r\ndate."
+      description: "Requires CatalogAdmin. Reprocesses stored originals across all markets\r\nwithout scraping.\r\nSession-cookie requests must include an allowed Origin header."
+      operationId: ReplayFailedObservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplayFailedObservationsRequest'
+        required: true
+      responses:
+        '200':
+          description: 'Replay completed with an empty response body, including when no incidents match.'
+        '400':
+          description: Invalid observation date or request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Authentication is required.
+        '403':
+          description: CatalogAdmin or an allowed session-cookie origin is required.
+        '422':
+          description: Some incidents remain rejected. Successful observations and all replay outcomes have been saved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: An unexpected processing or persistence failure occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
   /api/v1/shopping-lists:
     get:
       tags:
@@ -963,6 +1001,15 @@ components:
           type: string
           description: Required non-blank name for the list.
       description: New name for a shopping list.
+    ReplayFailedObservationsRequest:
+      required:
+        - observedOn
+      type: object
+      properties:
+        observedOn:
+          type: string
+          format: date
+      additionalProperties: false
     ShoppingItemRequest:
       required:
         - productFormatId

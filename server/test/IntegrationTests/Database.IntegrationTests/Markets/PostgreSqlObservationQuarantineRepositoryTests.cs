@@ -17,8 +17,6 @@ namespace Metaspesa.Database.IntegrationTests.Markets;
 public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifetime {
   private readonly DatabaseFixture _fixture;
   private readonly MainContext _context;
-  private readonly TimeProvider _clock = Substitute.For<TimeProvider>();
-  private readonly DateTimeOffset _createdAt = new(2026, 12, 5, 8, 0, 0, TimeSpan.Zero);
   private readonly MarketDbEntity _market = new() { Id = Guid.CreateVersion7(), Name = "Market" };
   private readonly PostgreSqlObservationQuarantineRepository _repository;
   private readonly JsonSerializerOptions _jsonOptions = new() {
@@ -28,8 +26,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
   public PostgreSqlObservationQuarantineRepositoryTests(DatabaseFixture fixture) {
     _fixture = fixture;
     _context = fixture.CreateContext();
-    _clock.GetUtcNow().Returns(_createdAt);
-    _repository = new PostgreSqlObservationQuarantineRepository(_context, _clock);
+    _repository = new PostgreSqlObservationQuarantineRepository(_context);
   }
 
   public async ValueTask InitializeAsync() {
@@ -64,7 +61,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new InvalidObservationPriceException(source.PriceText));
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     string json = await _context.ObservationQuarantineIncidents
@@ -87,7 +84,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new InvalidObservationPriceException(source.PriceText));
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     string json = await _context.ObservationQuarantineIncidents
@@ -117,7 +114,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new InvalidObservationPriceException(source.PriceText));
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     ObservationQuarantineIncidentDbEntity stored = await _context.ObservationQuarantineIncidents
@@ -127,7 +124,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
   }
 
   [Fact]
-  public async Task SaveBatchAsync_UsesInjectedCreationTime() {
+  public async Task SaveBatchAsync_CreatesUnreplayedIncident() {
     // Arrange
     var source = new RawProductObservation(
       "Milk", "unknown", "Dairy", "Milk", "image", null);
@@ -139,13 +136,11 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new InvalidObservationPriceException(source.PriceText));
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
-    DateTimeOffset createdAt = await _context.ObservationQuarantineIncidents
-      .Select(incident => incident.CreatedAt)
-      .SingleAsync(TestContext.Current.CancellationToken);
-    Assert.Equal(_createdAt, createdAt);
+    Assert.Null(await _context.ObservationQuarantineIncidents
+      .Select(incident => incident.ReplayTime).SingleAsync(TestContext.Current.CancellationToken));
   }
 
   [Fact]
@@ -161,7 +156,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       [source], error);
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     string code = await _context.ObservationQuarantineIncidents
@@ -183,7 +178,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       [source], error);
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     string code = await _context.ObservationQuarantineIncidents
@@ -205,7 +200,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       [source], error);
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     string message = await _context.ObservationQuarantineIncidents
@@ -227,7 +222,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       [source], error);
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     string diagnostics = await _context.ObservationQuarantineIncidents
@@ -249,59 +244,13 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new InvalidObservationPriceException(source.PriceText));
 
     // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     Assert.Equal(
       2,
       await _context.ObservationQuarantineIncidents.CountAsync(TestContext.Current.CancellationToken));
-  }
-
-  [Fact]
-  public async Task SaveBatchAsync_GroupsBatchUnderOneAttempt() {
-    // Arrange
-    var source = new RawProductObservation(
-      "Milk", "unknown", "Dairy", "Milk", "image", null);
-    var failure = new ProductObservationFailure(
-      _market.Id,
-      source.Category,
-      new DateOnly(2026, 12, 4),
-      [source],
-      new InvalidObservationPriceException(source.PriceText));
-
-    // Act
-    await _repository.SaveBatchAsync([failure, failure], TestContext.Current.CancellationToken);
-
-    // Assert
-    Guid[] attempts = await _context.ObservationQuarantineIncidents
-      .Select(incident => incident.AttemptId)
-      .Distinct()
-      .ToArrayAsync(TestContext.Current.CancellationToken);
-    Assert.Single(attempts);
-  }
-
-  [Fact]
-  public async Task SaveBatchAsync_CreatesNewAttemptForEachSubmission() {
-    // Arrange
-    var source = new RawProductObservation(
-      "Milk", "unknown", "Dairy", "Milk", "image", null);
-    var failure = new ProductObservationFailure(
-      _market.Id,
-      source.Category,
-      new DateOnly(2026, 12, 4),
-      [source],
-      new InvalidObservationPriceException(source.PriceText));
-
-    // Act
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
-
-    // Assert
-    Assert.Equal(2, await _context.ObservationQuarantineIncidents
-      .Select(incident => incident.AttemptId)
-      .Distinct()
-      .CountAsync(TestContext.Current.CancellationToken));
   }
 
   [Fact]
@@ -319,7 +268,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
 
     // Act
     _ = await Record.ExceptionAsync(() =>
-      _repository.SaveBatchAsync([failure, invalid], TestContext.Current.CancellationToken));
+      _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure), QuarantinedProductObservation.Create(invalid)], TestContext.Current.CancellationToken));
 
     // Assert
     Assert.Empty(
@@ -337,13 +286,13 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new DateOnly(2026, 12, 4),
       [source],
       new InvalidObservationPriceException(source.PriceText));
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
     Guid originalId = await _context.ObservationQuarantineIncidents.Select(incident => incident.Id)
       .SingleAsync(TestContext.Current.CancellationToken);
 
     // Act
     _ = await Record.ExceptionAsync(() => _repository.SaveBatchAsync(
-      [failure, failure with { Sources = [] }], TestContext.Current.CancellationToken));
+      [QuarantinedProductObservation.Create(failure), QuarantinedProductObservation.Create(failure with { Sources = [] })], TestContext.Current.CancellationToken));
 
     // Assert
     Assert.Equal(originalId, await _context.ObservationQuarantineIncidents
@@ -365,7 +314,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
 
     // Act
     Task action() =>
-      _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+      _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Assert
     await Assert.ThrowsAsync<PostgresException>(action);
@@ -382,7 +331,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new DateOnly(2026, 12, 4),
       [source],
       new InvalidObservationPriceException(source.PriceText));
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Act
     ObservationQuarantineIncidentDbEntity incident = await _context.ObservationQuarantineIncidents
@@ -404,7 +353,7 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
       new DateOnly(2026, 12, 4),
       [source],
       new InvalidObservationPriceException(source.PriceText));
-    await _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken);
 
     // Act
     Task action() => _context.SuperMarkets
@@ -431,9 +380,67 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
 
     // Act
     _ = await Record.ExceptionAsync(
-      () => _repository.SaveBatchAsync([failure], TestContext.Current.CancellationToken));
+      () => _repository.SaveBatchAsync([QuarantinedProductObservation.Create(failure)], TestContext.Current.CancellationToken));
 
     // Assert
     Assert.NotNull(await products.GetByIdAsync(product.Id, TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public async Task SaveBatchAsync_KeepsIdentityWhenSavingSameIncidentAgain() {
+    // Arrange
+    var source = new RawProductObservation("Milk", "unknown", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, new DateOnly(2026, 12, 4),
+      [source], new InvalidObservationPriceException(source.PriceText));
+    var incident = QuarantinedProductObservation.Create(failure);
+    await _repository.SaveBatchAsync([incident], TestContext.Current.CancellationToken);
+
+    // Act
+    await _repository.SaveBatchAsync([incident], TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(incident.Id, await _context.ObservationQuarantineIncidents.Select(value => value.Id)
+      .SingleAsync(TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public async Task SaveBatchAsync_PreservesOriginalEvidenceOnUpdate() {
+    // Arrange
+    var source = new RawProductObservation("Milk", "unknown", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, new DateOnly(2026, 12, 4),
+      [source], new InvalidObservationPriceException(source.PriceText));
+    var incident = QuarantinedProductObservation.Create(failure);
+    await _repository.SaveBatchAsync([incident], TestContext.Current.CancellationToken);
+    string original = await _context.ObservationQuarantineIncidents.Select(value => value.SourceObservations)
+      .SingleAsync(TestContext.Current.CancellationToken);
+    QuarantinedProductObservation updated = incident.WithResolution(new DateTimeOffset(2026, 12, 6, 8, 0, 0, TimeSpan.Zero))
+      with { Sources = [source with { Name = "Changed" }] };
+
+    // Act
+    await _repository.SaveBatchAsync([updated], TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(original, await _context.ObservationQuarantineIncidents.Select(value => value.SourceObservations)
+      .SingleAsync(TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public async Task SaveBatchAsync_RollsBackUpdateWhenNewIncidentIsInvalid() {
+    // Arrange
+    var source = new RawProductObservation("Milk", "unknown", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, new DateOnly(2026, 12, 4),
+      [source], new InvalidObservationPriceException(source.PriceText));
+    var incident = QuarantinedProductObservation.Create(failure);
+    await _repository.SaveBatchAsync([incident], TestContext.Current.CancellationToken);
+    QuarantinedProductObservation updated = incident.WithRejection(
+      [new InvalidObservationPriceException("new error")], new DateTimeOffset(2026, 12, 6, 8, 0, 0, TimeSpan.Zero));
+    var invalid = QuarantinedProductObservation.Create(failure with { Sources = [] });
+
+    // Act
+    _ = await Record.ExceptionAsync(() => _repository.SaveBatchAsync([updated, invalid], TestContext.Current.CancellationToken));
+
+    // Assert
+    Assert.Null(await _context.ObservationQuarantineIncidents.Select(value => value.ReplayTime)
+      .SingleAsync(TestContext.Current.CancellationToken));
   }
 }

@@ -109,7 +109,8 @@ public static class ScrapeMarketProducts {
         .. grouped.Failures, .. prepared.Failures
       ];
       if (!failures.IsEmpty) {
-        await quarantineRepository.SaveBatchAsync(failures, cancellationToken);
+        await quarantineRepository.SaveBatchAsync(
+          [.. failures.Select(QuarantinedProductObservation.Create)], cancellationToken);
       }
     }
 

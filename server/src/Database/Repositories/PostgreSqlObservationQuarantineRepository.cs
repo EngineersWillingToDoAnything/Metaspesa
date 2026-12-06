@@ -1,76 +1,77 @@
 using System.Text.Json;
 using Metaspesa.Application.Abstractions.Markets;
 using Metaspesa.Database.Entities;
-using Metaspesa.Domain.Markets.Errors;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Metaspesa.Database.Repositories;
 
-internal sealed class PostgreSqlObservationQuarantineRepository(
-  MainContext context,
-  TimeProvider timeProvider
-) : IObservationQuarantineRepository {
+internal sealed class PostgreSqlObservationQuarantineRepository(MainContext context) : IObservationQuarantineRepository {
   public async Task SaveBatchAsync(
-    IReadOnlyCollection<ProductObservationFailure> failures,
+    IReadOnlyCollection<QuarantinedProductObservation> incidents,
     CancellationToken cancellationToken
   ) {
-    ArgumentNullException.ThrowIfNull(failures);
-    if (failures.Count == 0) {
-      return;
-    }
+    ArgumentNullException.ThrowIfNull(incidents);
 
-    var attemptId = Guid.CreateVersion7();
-    DateTimeOffset createdAt = timeProvider.GetUtcNow();
-    ObservationQuarantineIncidentDbEntity[] incidents = [.. failures
-      .Select(failure => CreateDbEntity(failure, attemptId, createdAt))
-    ];
-
-    await using IDbContextTransaction transaction = await context.Database
-      .BeginTransactionAsync(cancellationToken);
+    if (incidents.Count == 0) { return; }
 
     Guid[] ids = [.. incidents.Select(incident => incident.Id)];
-    Guid[] attemptIds = [.. incidents.Select(incident => incident.AttemptId)];
     Guid[] marketIds = [.. incidents.Select(incident => incident.MarketId)];
     string[] categories = [.. incidents.Select(incident => incident.Category)];
     DateOnly[] dates = [.. incidents.Select(incident => incident.ObservedOn)];
-    DateTimeOffset[] createdTimes = [.. incidents.Select(incident => incident.CreatedAt)];
     string[] codes = [.. incidents.Select(incident => incident.ErrorCode)];
     string[] messages = [.. incidents.Select(incident => incident.ErrorMessage)];
     string[] diagnostics = [.. incidents.Select(incident => incident.Diagnostics)];
-    string[] sources = [.. incidents.Select(incident => incident.SourceObservations)];
+    string[] sources = [.. incidents.Select(incident => JsonSerializer.Serialize(
+      incident.Sources,
+      ObservationQuarantineJsonContext.Default.ImmutableArrayRawProductObservation))
+    ];
+    DateTimeOffset?[] replayTimes = [.. incidents.Select(incident => incident.ReplayTime)];
+    DateTimeOffset?[] resolvedTimes = [.. incidents.Select(incident => incident.ResolvedAt)];
 
+    await using IDbContextTransaction transaction = await context.Database
+      .BeginTransactionAsync(cancellationToken);
     await context.Database.ExecuteSqlAsync($"""
-      INSERT INTO market.observation_quarantine_incidents
-        (id, attempt_id, market_id, category, observed_on, created_at,
-          error_code, error_message, diagnostics, source_observations)
-      SELECT id, attempt_id, market_id, category, observed_on, created_at,
-              error_code, error_message, diagnostics, sources::jsonb
-      FROM unnest({ids}, {attemptIds}, {marketIds}, {categories}, {dates},
-                  {createdTimes}, {codes}, {messages}, {diagnostics}, {sources})
-        AS incident(id, attempt_id, market_id, category, observed_on, created_at,
-                    error_code, error_message, diagnostics, sources);
+      INSERT INTO market.observation_quarantine_incidents AS incident
+        (id, market_id, category, observed_on, error_code, error_message, diagnostics, source_observations, replay_time, resolved_at)
+      SELECT id, market_id, category, observed_on, code, message, diagnostics, sources::jsonb, replay_time, resolved_at
+      FROM unnest({ids}, {marketIds}, {categories}, {dates}, {codes}, {messages}, {diagnostics}, {sources}, {replayTimes}, {resolvedTimes})
+        AS incoming(id, market_id, category, observed_on, code, message, diagnostics, sources, replay_time, resolved_at)
+      ON CONFLICT (id) DO UPDATE
+      SET error_code = EXCLUDED.error_code,
+          error_message = EXCLUDED.error_message,
+          diagnostics = EXCLUDED.diagnostics,
+          replay_time = EXCLUDED.replay_time,
+          resolved_at = EXCLUDED.resolved_at
+      WHERE incident.resolved_at IS NULL AND EXCLUDED.replay_time IS NOT NULL;
       """, cancellationToken);
-
     await transaction.CommitAsync(cancellationToken);
   }
 
-  private static ObservationQuarantineIncidentDbEntity CreateDbEntity(
-    ProductObservationFailure failure, Guid attemptId, DateTimeOffset createdAt
+  public async Task<IReadOnlyCollection<QuarantinedProductObservation>> GetUnresolvedAsync(
+    DateOnly observedOn, CancellationToken cancellationToken
   ) {
-    return new ObservationQuarantineIncidentDbEntity {
-      Id = Guid.CreateVersion7(),
-      AttemptId = attemptId,
-      MarketId = failure.MarketId,
-      Category = failure.Category,
-      ObservedOn = failure.ObservedOn,
-      CreatedAt = createdAt,
-      ErrorCode = failure.Error is MarketDomainException marketError
-        ? marketError.Code : failure.Error.GetType().FullName!,
-      ErrorMessage = failure.Error.Message,
-      Diagnostics = failure.Error.ToString(),
-      SourceObservations = JsonSerializer.Serialize(failure.Sources,
-        ObservationQuarantineJsonContext.Default.ImmutableArrayRawProductObservation)
-    };
+    ObservationQuarantineIncidentDbEntity[] incidents = await context.ObservationQuarantineIncidents
+      .AsNoTracking()
+      .Where(incident =>
+        incident.ObservedOn == observedOn &&
+        incident.ResolvedAt == null)
+      .OrderBy(incident => incident.MarketId)
+        .ThenBy(incident => incident.Id)
+      .ToArrayAsync(cancellationToken);
+
+    return [.. incidents.Select(incident => new QuarantinedProductObservation(
+      incident.Id,
+      incident.MarketId,
+      incident.Category,
+      incident.ObservedOn,
+      JsonSerializer.Deserialize(incident.SourceObservations,
+        ObservationQuarantineJsonContext.Default.ImmutableArrayRawProductObservation),
+      incident.ErrorCode,
+      incident.ErrorMessage,
+      incident.Diagnostics,
+      incident.ReplayTime,
+      incident.ResolvedAt))
+    ];
   }
 }
