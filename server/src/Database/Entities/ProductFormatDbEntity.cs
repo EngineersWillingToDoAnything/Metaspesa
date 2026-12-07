@@ -14,7 +14,7 @@ internal class ProductFormatDbEntity {
   public ICollection<PriceSnapshotDbEntity> PriceSnapshots { get; set; } = [];
   public ICollection<ShoppingItemDbEntity> ShoppingItems { get; set; } = [];
 
-  public ProductFormatPrimitives ToPrimitives(DateOnly? historyFrom = null) {
+  public ProductFormatPrimitives ToPrimitives(DateOnly? historyFrom) {
     return new ProductFormatPrimitives(
       Id,
       Quantity,

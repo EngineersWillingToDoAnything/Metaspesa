@@ -16,7 +16,8 @@ public class ProductFormatTests {
       "legacy",
       image.ToString(),
       [new PriceSnapshotPrimitives(Guid.Empty, -1m, default)],
-      []);
+      [],
+      null);
 
     // Act
     var format = ProductFormat.Rehydrate(persisted);
@@ -139,24 +140,6 @@ public class ProductFormatTests {
   }
 
   [Fact]
-  public void RecordSnapshot_ReturnsTrue_WhenPriceChanges() {
-    // Arrange
-    var observedOn = new DateOnly(2026, 7, 28);
-    var prepared = new PreparedFormatObservation(
-      new ProductFormatIdentity(Quantity.Create(1, "l")),
-      1.99m,
-      new Uri("https://example.com/milk.png"));
-    var format = ProductFormat.Create(prepared, observedOn);
-    DateOnly later = observedOn.AddDays(1);
-
-    // Act
-    bool recorded = format.RecordSnapshot(2.49m, later);
-
-    // Assert
-    Assert.True(recorded);
-  }
-
-  [Fact]
   public void RecordSnapshot_ReplacesLatestSnapshot_WhenPriceChanges() {
     // Arrange
     var observedOn = new DateOnly(2026, 7, 28);
@@ -169,32 +152,10 @@ public class ProductFormatTests {
     decimal laterPrice = 2.49m;
 
     // Act
-    _ = format.RecordSnapshot(laterPrice, later);
+    format.RecordSnapshot(laterPrice, later);
 
     // Assert
     Assert.True(format.HasPriceObservation(laterPrice, later));
-  }
-
-  [Theory]
-  [InlineData(0)]
-  [InlineData(1)]
-  public void RecordSnapshot_ReturnsFalse_WhenPriceIsUnchanged(
-    int daysLater
-  ) {
-    // Arrange
-    var observedOn = new DateOnly(2026, 7, 28);
-    var prepared = new PreparedFormatObservation(
-      new ProductFormatIdentity(Quantity.Create(1, "l")),
-      1.99m,
-      new Uri("https://example.com/milk.png"));
-    var format = ProductFormat.Create(prepared, observedOn);
-    DateOnly incoming = observedOn.AddDays(daysLater);
-
-    // Act
-    bool recorded = format.RecordSnapshot(prepared.Price, incoming);
-
-    // Assert
-    Assert.False(recorded);
   }
 
   [Theory]
@@ -213,7 +174,7 @@ public class ProductFormatTests {
     DateOnly incoming = observedOn.AddDays(daysLater);
 
     // Act
-    _ = format.RecordSnapshot(prepared.Price, incoming);
+    format.RecordSnapshot(prepared.Price, incoming);
 
     // Assert
     Assert.True(format.HasPriceObservation(prepared.Price, observedOn));
@@ -269,7 +230,7 @@ public class ProductFormatTests {
     decimal laterPrice = 2.49m;
 
     // Act
-    _ = format.RecordSnapshot(laterPrice, later);
+    format.RecordSnapshot(laterPrice, later);
 
     // Assert
     Assert.True(format.HasPendingPriceObservation(laterPrice, later));
@@ -284,10 +245,10 @@ public class ProductFormatTests {
       new Uri("https://example.com/milk.png"));
     var format = ProductFormat.Create(prepared, observedOn);
 
-    _ = format.RecordSnapshot(2.49m, observedOn.AddDays(1));
+    format.RecordSnapshot(2.49m, observedOn.AddDays(1));
 
     // Act
-    _ = format.RecordSnapshot(2.99m, observedOn.AddDays(2));
+    format.RecordSnapshot(2.99m, observedOn.AddDays(2));
 
     // Assert
     Assert.True(format.HasPendingPriceObservation(2.49m, observedOn.AddDays(1)));
@@ -310,7 +271,7 @@ public class ProductFormatTests {
     DateOnly incoming = observedOn.AddDays(daysLater);
 
     // Act
-    _ = format.RecordSnapshot(prepared.Price, incoming);
+    format.RecordSnapshot(prepared.Price, incoming);
 
     // Assert
     Assert.Equal(1, format.CountPendingPriceObservations());

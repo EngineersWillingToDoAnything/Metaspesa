@@ -26,10 +26,11 @@ public static class ProductFormatDbEntityTest {
       entity.UnitOfMeasure,
       entity.ImageUrl,
       [new PriceSnapshotPrimitives(snapshot.Id, snapshot.PriceAmount, snapshot.ObservedOn)],
-      []);
+      [],
+      null);
 
     // Act
-    ProductFormatPrimitives actual = entity.ToPrimitives();
+    ProductFormatPrimitives actual = entity.ToPrimitives(null);
 
     // Assert
     Assert.Equivalent(expected, actual, strict: true);
@@ -63,7 +64,7 @@ public static class ProductFormatDbEntityTest {
       latest.Id, latest.PriceAmount, latest.ObservedOn);
 
     // Act
-    ProductFormatPrimitives actual = entity.ToPrimitives();
+    ProductFormatPrimitives actual = entity.ToPrimitives(null);
 
     // Assert
     Assert.Equal(expected, actual.History[0]);
@@ -125,7 +126,7 @@ public static class ProductFormatDbEntityTest {
       laterId.Id, laterId.PriceAmount, laterId.ObservedOn);
 
     // Act
-    ProductFormatPrimitives actual = entity.ToPrimitives();
+    ProductFormatPrimitives actual = entity.ToPrimitives(null);
 
     // Assert
     Assert.Equal(expected, actual.History[0]);

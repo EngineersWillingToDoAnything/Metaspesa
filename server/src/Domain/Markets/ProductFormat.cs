@@ -89,7 +89,7 @@ public sealed class ProductFormat {
       _historyFrom);
   }
 
-  internal bool RecordSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
+  internal void RecordSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
     var price = Money.Create(rawPrice);
     var observedOn = ObservationDate.Create(rawObservedOn);
 
@@ -97,19 +97,19 @@ public sealed class ProductFormat {
     EnsureDoesNotConflictCurrentObservation(price, observedOn);
 
     if (LatestSnapshot.HasSamePrice(price)) {
-      return false;
+      return;
     }
 
     var snapshot = PriceSnapshot.Create(price, observedOn);
     _history.Add(snapshot);
     _pendingSnapshots.Add(snapshot);
-    return true;
   }
 
   internal void RecordHistoricalSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
     var price = Money.Create(rawPrice);
     var observedOn = ObservationDate.Create(rawObservedOn);
-    EnsureHistoricalObservationCanBeRecorded(price, observedOn);
+    EnsureHistoryIncludesObservationDate(observedOn);
+    EnsureDoesNotConflictAnyObservation(price, observedOn);
 
     PriceSnapshot? preceding = _history.LastOrDefault(snapshot =>
       !snapshot.IsLaterThan(observedOn));
@@ -126,15 +126,18 @@ public sealed class ProductFormat {
     _pendingSnapshots.Add(recovered);
   }
 
-  private void EnsureHistoricalObservationCanBeRecorded(
-    Money price, ObservationDate observedOn
-  ) {
+  private void EnsureHistoryIncludesObservationDate(ObservationDate observedOn) {
     if (!_historyFrom.HasValue) {
       throw new InsufficientPriceHistoryException(Id, observedOn);
     }
     if (observedOn.Value < _historyFrom.Value) {
       throw new InsufficientPriceHistoryException(Id, observedOn, _historyFrom.Value);
     }
+  }
+
+  private void EnsureDoesNotConflictAnyObservation(
+    Money price, ObservationDate observedOn
+  ) {
     if (_history.Any(snapshot => snapshot.IsConflictingWith(price, observedOn))) {
       throw new ConflictingPriceObservationException(Id, observedOn);
     }
@@ -178,7 +181,7 @@ public sealed record ProductFormatPrimitives(
   string? ImageUrl,
   ImmutableArray<PriceSnapshotPrimitives> History,
   ImmutableArray<PriceSnapshotPrimitives> PendingSnapshots,
-  DateOnly? HistoryFrom = null
+  DateOnly? HistoryFrom
 );
 
 #pragma warning restore CA1054, CA1056
