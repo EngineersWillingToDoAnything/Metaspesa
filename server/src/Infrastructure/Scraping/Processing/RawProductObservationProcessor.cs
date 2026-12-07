@@ -22,10 +22,7 @@ internal sealed class RawProductObservationProcessor(
       nameCleaner.Clean(observation.Name));
 
     decimal price = ParsePrice(observation);
-    if (!Uri.TryCreate(TextSanitizer.Sanitize(observation.ImageUrl),
-      UriKind.Absolute, out Uri? image)) {
-      throw new InvalidObservationImageException(observation.ImageUrl);
-    }
+    Uri image = ParseImage(observation);
 
     return new ProcessedProductObservation(
       brand.ProductName,
@@ -36,14 +33,28 @@ internal sealed class RawProductObservationProcessor(
       image);
   }
 
-  private static decimal ParsePrice(RawProductObservation observation) {
-    string priceText = observation.PriceText.Trim().TrimEnd('€').Trim();
-    if (!decimal.TryParse(
-      priceText.Replace(',', '.'),
-      NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-      CultureInfo.InvariantCulture, out decimal price)) {
-      throw new InvalidObservationPriceException(observation.PriceText);
+  private static Uri ParseImage(RawProductObservation observation) {
+    string sanitizedUrl = TextSanitizer.Sanitize(observation.ImageUrl);
+    if (
+      Uri.TryCreate(sanitizedUrl, UriKind.Absolute, out Uri? image) &&
+      image.IsWellFormedOriginalString()
+    ) {
+      return image;
     }
-    return price;
+
+    throw new InvalidObservationImageException(observation.ImageUrl);
+  }
+
+  private static decimal ParsePrice(RawProductObservation observation) {
+    string priceText = observation.PriceText.Trim()
+      .TrimEnd('€')
+      .Trim()
+      .Replace(',', '.');
+
+    const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+    if (decimal.TryParse(priceText, Style, CultureInfo.InvariantCulture, out decimal price)) {
+      return price;
+    }
+    throw new InvalidObservationPriceException(observation.PriceText);
   }
 }
