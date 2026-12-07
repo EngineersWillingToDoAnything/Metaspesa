@@ -51,6 +51,7 @@ minimumReleaseAgeExclude:
   - '@opentelemetry/resource-detector-gcp@0.60.0'
   - '@opentelemetry/sql-common@0.43.1'
 overrides:
+  '@typescript-eslint/typescript-estree@8.72.1>minimatch': ^11.0.8
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   cross-spawn@>=7.0.4 <7.1.0: ^7.1.0
