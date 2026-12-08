@@ -12,6 +12,7 @@ public sealed class ProductFormat {
   private readonly List<PriceSnapshot> _history;
   private readonly DateOnly? _historyFrom;
   private readonly List<PriceSnapshot> _pendingSnapshots = [];
+  private ObservationDate _lastObservedOn;
 
   public ProductFormatId Id { get; }
   internal ProductFormatIdentity Identity { get; }
@@ -22,12 +23,14 @@ public sealed class ProductFormat {
     ProductFormatId id,
     ProductFormatIdentity identity,
     ImageUrl? imageUrl,
+    ObservationDate lastObservedOn,
     IEnumerable<PriceSnapshot> history,
     DateOnly? historyFrom
   ) {
     Id = id;
     Identity = identity;
     _imageUrl = imageUrl;
+    _lastObservedOn = lastObservedOn;
     _history = [.. history];
     _history.Sort(HistoryOrder);
     _historyFrom = historyFrom;
@@ -56,6 +59,7 @@ public sealed class ProductFormat {
       id,
       observation.Identity,
       ImageUrl.Create(observation.ImageUrl),
+      observedOn,
       [snapshot],
       DateOnly.MinValue);
     format._pendingSnapshots.Add(snapshot);
@@ -74,6 +78,7 @@ public sealed class ProductFormat {
       new ProductFormatId(primitives.Id),
       identity,
       imageUrl,
+      new ObservationDate(primitives.LastObservedOn),
       primitives.History.Select(PriceSnapshot.Rehydrate),
       primitives.HistoryFrom);
   }
@@ -84,6 +89,7 @@ public sealed class ProductFormat {
       Identity.Quantity.Amount,
       Identity.Quantity.UnitOfMeasure.Value,
       _imageUrl?.Value.ToString(),
+      _lastObservedOn.Value,
       [.. _history.Select(snapshot => snapshot.ToPrimitives())],
       [.. _pendingSnapshots.Select(snapshot => snapshot.ToPrimitives())],
       _historyFrom);
@@ -96,6 +102,7 @@ public sealed class ProductFormat {
     EnsureIsLaterObservation(observedOn);
     EnsureDoesNotConflictCurrentObservation(price, observedOn);
 
+    _lastObservedOn = observedOn;
     if (LatestSnapshot.HasSamePrice(price)) {
       return;
     }
@@ -106,6 +113,11 @@ public sealed class ProductFormat {
   }
 
   internal void RecordHistoricalSnapshot(decimal rawPrice, DateOnly rawObservedOn) {
+    if (!_lastObservedOn.IsLaterThan(rawObservedOn)) {
+      RecordSnapshot(rawPrice, rawObservedOn);
+      return;
+    }
+
     var price = Money.Create(rawPrice);
     var observedOn = ObservationDate.Create(rawObservedOn);
     EnsureHistoryIncludesObservationDate(observedOn);
@@ -118,6 +130,12 @@ public sealed class ProductFormat {
       preceding?.HasSamePrice(price) == true
     ) {
       return;
+    }
+
+    if (!LatestSnapshot.IsLaterThan(observedOn)) {
+      PriceSnapshot baseline = LatestSnapshot.DuplicateOn(_lastObservedOn);
+      _history.Add(baseline);
+      _pendingSnapshots.Add(baseline);
     }
 
     var recovered = PriceSnapshot.Create(price, observedOn);
@@ -146,13 +164,13 @@ public sealed class ProductFormat {
   private void EnsureDoesNotConflictCurrentObservation(
     Money price, ObservationDate observedOn
   ) {
-    if (LatestSnapshot.IsConflictingWith(price, observedOn)) {
+    if (observedOn == _lastObservedOn && !LatestSnapshot.HasSamePrice(price)) {
       throw new ConflictingPriceObservationException(Id, observedOn);
     }
   }
 
   private void EnsureIsLaterObservation(ObservationDate observedOn) {
-    if (LatestSnapshot.IsLaterThan(observedOn)) {
+    if (observedOn < _lastObservedOn) {
       throw new EarlierPriceObservationException(Id, observedOn);
     }
   }
@@ -179,6 +197,7 @@ public sealed record ProductFormatPrimitives(
   decimal Quantity,
   string UnitOfMeasure,
   string? ImageUrl,
+  DateOnly LastObservedOn,
   ImmutableArray<PriceSnapshotPrimitives> History,
   ImmutableArray<PriceSnapshotPrimitives> PendingSnapshots,
   DateOnly? HistoryFrom

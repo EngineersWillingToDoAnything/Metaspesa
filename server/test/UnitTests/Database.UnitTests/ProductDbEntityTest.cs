@@ -28,6 +28,7 @@ public static class ProductDbEntityTest {
         Quantity = format.Quantity,
         UnitOfMeasure = format.UnitOfMeasure,
         ImageUrl = format.ImageUrl!,
+        LastObservedOn = format.LastObservedOn,
         PriceSnapshots = [.. format.History.Select(snapshot => new PriceSnapshotDbEntity {
           Id = snapshot.Id,
           ProductFormatId = format.Id,

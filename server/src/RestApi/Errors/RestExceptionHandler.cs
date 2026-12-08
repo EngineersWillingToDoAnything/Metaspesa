@@ -1,3 +1,4 @@
+using Metaspesa.Application.Abstractions.Markets.Errors;
 using Metaspesa.Database.Exceptions;
 using Metaspesa.Domain.Identity.Errors;
 using Metaspesa.Domain.Markets.Errors;
@@ -18,6 +19,8 @@ internal sealed partial class RestExceptionHandler(
     CancellationToken cancellationToken
   ) {
     (int status, string code, string title, string problemType) = exception switch {
+      EarlierUnresolvedObservationsException earlier => (
+        StatusCodes.Status409Conflict, earlier.Code, earlier.Message, "earlier-unresolved-observations"),
       MarketAlreadyExistsException market => (
         StatusCodes.Status409Conflict, market.Code, market.Message, "market-already-exists"),
       BrandAlreadyExistsException brand => (
@@ -101,7 +104,10 @@ internal sealed partial class RestExceptionHandler(
         ["traceId"] = httpContext.TraceIdentifier,
       },
     };
-    if (exception is UnknownProductBrandException unknownBrand) {
+    if (exception is EarlierUnresolvedObservationsException replay) {
+      problem.Extensions["requestedDate"] = replay.RequestedDate;
+      problem.Extensions["earliestUnresolvedDate"] = replay.EarliestUnresolvedDate;
+    } else if (exception is UnknownProductBrandException unknownBrand) {
       problem.Extensions["marketName"] = unknownBrand.MarketName.Value;
       problem.Extensions["productName"] = unknownBrand.ProductName.Value;
       problem.Extensions["brandName"] = unknownBrand.BrandName.Value;

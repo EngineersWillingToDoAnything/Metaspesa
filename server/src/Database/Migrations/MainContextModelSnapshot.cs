@@ -13,7 +13,7 @@ namespace Metaspesa.Database.Migrations
     [DbContext(typeof(MainContext))]
     partial class MainContextModelSnapshot : ModelSnapshot
     {
-        public override string LastMigrationId => "20261206193137_TrackObservationReplayResolution";
+        public override string LastMigrationId => "20261207202714_TrackLastObservedOn";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -209,6 +209,11 @@ namespace Metaspesa.Database.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("image_url");
+
+                    b.Property<DateOnly>("LastObservedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("last_observed_on")
+                        .HasComment("Latest accepted observation date, including unchanged prices");
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid")

@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Metaspesa.Database.Repositories;
 
-internal sealed class PostgreSqlObservationQuarantineRepository(MainContext context) : IObservationQuarantineRepository {
+internal sealed class PostgreSqlObservationQuarantineRepository(
+  MainContext context
+) : IObservationQuarantineRepository {
   public async Task SaveBatchAsync(
     IReadOnlyCollection<QuarantinedProductObservation> incidents,
     CancellationToken cancellationToken
@@ -73,5 +75,13 @@ internal sealed class PostgreSqlObservationQuarantineRepository(MainContext cont
       incident.ReplayTime,
       incident.ResolvedAt))
     ];
+  }
+
+  public async Task<DateOnly?> GetEarliestUnresolvedDateAsync(
+    CancellationToken cancellationToken
+  ) {
+    return await context.ObservationQuarantineIncidents
+      .Where(incident => incident.ResolvedAt == null)
+      .MinAsync(incident => (DateOnly?)incident.ObservedOn, cancellationToken);
   }
 }

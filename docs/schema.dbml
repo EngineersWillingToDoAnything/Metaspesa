@@ -276,6 +276,7 @@ Table market.product_formats {
   quantity decimal(10, 3) [not null]
   unit_of_measure varchar(4) [not null, note: 'Canonical g, ml, unit, wash, or dose']
   image_url varchar [not null]
+  last_observed_on date [not null, note: 'Latest accepted observation date, including unchanged prices']
 
   indexes {
     product_id [name: 'idx_product_format_product_id']

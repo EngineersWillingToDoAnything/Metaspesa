@@ -292,6 +292,12 @@ paths:
           description: Authentication is required.
         '403':
           description: CatalogAdmin or an allowed session-cookie origin is required.
+        '409':
+          description: An earlier date has unresolved incidents. Includes requestedDate and earliestUnresolvedDate.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '422':
           description: Some incidents remain rejected. Successful observations and all replay outcomes have been saved.
           content:

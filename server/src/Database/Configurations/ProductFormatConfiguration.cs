@@ -36,6 +36,11 @@ internal class ProductFormatConfiguration : IEntityTypeConfiguration<ProductForm
       .HasColumnName("image_url")
       .IsRequired(true);
 
+    builder.Property(e => e.LastObservedOn)
+      .HasColumnName("last_observed_on")
+      .HasComment("Latest accepted observation date, including unchanged prices")
+      .IsRequired();
+
     builder.HasIndex(e => e.ProductId, "idx_product_format_product_id");
     builder.HasAlternateKey(e => new { e.Id, e.ProductId })
       .HasName("ak_product_format_id_product_id");

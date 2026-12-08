@@ -41,6 +41,9 @@ public sealed class PriceSnapshot {
 
   public bool HasSamePrice(Money price) => _price == price;
 
+  internal PriceSnapshot DuplicateOn(ObservationDate observedOn) =>
+    Create(_price, observedOn);
+
   internal bool MatchesObservation(decimal price, DateOnly observedOn) =>
     _price.Amount == price && _observedOn.Value == observedOn;
 

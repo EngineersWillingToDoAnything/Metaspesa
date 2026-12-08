@@ -1,11 +1,263 @@
 using Metaspesa.Domain.Markets;
 using Metaspesa.Domain.Markets.Errors;
 using Metaspesa.Domain.SharedKernel;
-using Metaspesa.Domain.SharedKernel.Errors;
 
 namespace Metaspesa.Domain.UnitTests.Markets;
 
 public class ProductFormatTests {
+  [Fact]
+  public void RecordSnapshot_RejectsObservationBeforeLatestConfirmation() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+
+    // Act
+    void action() => format.RecordSnapshot(prepared.Price, firstDay.AddDays(-1));
+
+    // Assert
+    Assert.Throws<EarlierPriceObservationException>(action);
+  }
+
+  [Fact]
+  public void RecordSnapshot_RejectsConflictingPriceOnLatestConfirmedDate() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    DateOnly confirmedOn = firstDay.AddDays(2);
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Act
+    void action() => format.RecordSnapshot(3m, confirmedOn);
+
+    // Assert
+    Assert.Throws<ConflictingPriceObservationException>(action);
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_RejectsConflictingPriceOnLatestConfirmedDate() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    DateOnly confirmedOn = firstDay.AddDays(2);
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Act
+    void action() => format.RecordHistoricalSnapshot(3m, confirmedOn);
+
+    // Assert
+    Assert.Throws<ConflictingPriceObservationException>(action);
+  }
+
+  [Fact]
+  public void RecordSnapshot_AcceptsSamePriceOnLatestConfirmedDateWithoutSnapshot() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    DateOnly confirmedOn = firstDay.AddDays(2);
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Act
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Assert
+    Assert.Equal(1, format.CountPendingPriceObservations());
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_AcceptsSamePriceOnLatestConfirmedDateWithoutSnapshot() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    DateOnly confirmedOn = firstDay.AddDays(2);
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Act
+    format.RecordHistoricalSnapshot(prepared.Price, confirmedOn);
+
+    // Assert
+    Assert.Equal(1, format.CountPendingPriceObservations());
+  }
+
+  [Fact]
+  public void Rehydrate_RestoresLatestConfirmationWithoutSnapshotOnThatDate() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var original = ProductFormat.Create(prepared, firstDay);
+    original.RecordSnapshot(prepared.Price, firstDay.AddDays(2));
+    var restored = ProductFormat.Rehydrate(original.ToPrimitives());
+
+    // Act
+    void action() => restored.RecordSnapshot(prepared.Price, firstDay.AddDays(1));
+
+    // Assert
+    Assert.Throws<EarlierPriceObservationException>(action);
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_MaterializesLastConfirmedPriceAfterRecoveredChange() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    DateOnly confirmedOn = firstDay.AddDays(2);
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Act
+    format.RecordHistoricalSnapshot(3m, firstDay.AddDays(1));
+
+    // Assert
+    Assert.True(format.HasPendingPriceObservation(prepared.Price, confirmedOn));
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_PreservesCurrentPriceForSubsequentUnchangedObservation() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    format.RecordSnapshot(prepared.Price, firstDay.AddDays(2));
+
+    // Act
+    format.RecordHistoricalSnapshot(3m, firstDay.AddDays(1));
+    format.RecordSnapshot(prepared.Price, firstDay.AddDays(3));
+
+    // Assert
+    Assert.Equal(3, format.CountPendingPriceObservations());
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_DoesNotMaterializeUnnecessaryBaseline() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    DateOnly confirmedOn = firstDay.AddDays(2);
+    format.RecordSnapshot(prepared.Price, confirmedOn);
+
+    // Act
+    format.RecordHistoricalSnapshot(
+      prepared.Price, firstDay.AddDays(1));
+
+    // Assert
+    Assert.False(format.HasPriceObservation(prepared.Price, confirmedOn));
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_DoesNotMaterializeBaselineWhenLaterSnapshotPreservesPrice() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    format.RecordSnapshot(4m, firstDay.AddDays(2));
+    format.RecordSnapshot(4m, firstDay.AddDays(3));
+
+    // Act
+    format.RecordHistoricalSnapshot(3m, firstDay.AddDays(1));
+
+    // Assert
+    Assert.Equal(3, format.CountPendingPriceObservations());
+  }
+
+  [Theory]
+  [InlineData(2)] // same price
+  [InlineData(3)] // different price
+  public void RecordHistoricalSnapshot_NewerObservationAdvancesLatestConfirmation(
+    decimal recoveredPrice
+  ) {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+
+    // Act
+    format.RecordHistoricalSnapshot(recoveredPrice, firstDay.AddDays(2));
+    void action() => format.RecordSnapshot(recoveredPrice, firstDay.AddDays(1));
+
+    // Assert
+    Assert.Throws<EarlierPriceObservationException>(action);
+  }
+
+  [Theory]
+  [InlineData(2)] // same price
+  [InlineData(3)] // different price
+  public void RecordHistoricalSnapshot_DoesNotDecreaseLatestConfirmation(
+    decimal recoveredPrice
+  ) {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    format.RecordSnapshot(prepared.Price, firstDay.AddDays(3));
+
+    // Act
+    format.RecordHistoricalSnapshot(recoveredPrice, firstDay.AddDays(1));
+    void action() => format.RecordSnapshot(prepared.Price, firstDay.AddDays(2));
+
+    // Assert
+    Assert.Throws<EarlierPriceObservationException>(action);
+  }
+
+  [Fact]
+  public void RecordHistoricalSnapshot_RepeatedRecoveryDoesNotDuplicateBaselineOrRecoveredSnapshot() {
+    // Arrange
+    var firstDay = new DateOnly(2026, 7, 28);
+    var prepared = new PreparedFormatObservation(
+      new ProductFormatIdentity(Quantity.Create(1, "l")),
+      2m,
+      new Uri("https://example.com/milk.png"));
+    var format = ProductFormat.Create(prepared, firstDay);
+    format.RecordSnapshot(prepared.Price, firstDay.AddDays(2));
+    format.RecordHistoricalSnapshot(3m, firstDay.AddDays(1));
+
+    // Act
+    format.RecordHistoricalSnapshot(3m, firstDay.AddDays(1));
+
+    // Assert
+    Assert.Equal(3, format.CountPendingPriceObservations());
+  }
+
   [Fact]
   public void Rehydrate_RestoresRelativeImageWithoutCreationValidation() {
     // Arrange
@@ -15,6 +267,7 @@ public class ProductFormatTests {
       0,
       "legacy",
       image.ToString(),
+      default,
       [new PriceSnapshotPrimitives(Guid.Empty, -1m, default)],
       [],
       null);

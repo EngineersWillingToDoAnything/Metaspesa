@@ -7,4 +7,7 @@ public interface IObservationQuarantineRepository {
 
   Task<IReadOnlyCollection<QuarantinedProductObservation>> GetUnresolvedAsync(
     DateOnly observedOn, CancellationToken cancellationToken);
+
+  Task<DateOnly?> GetEarliestUnresolvedDateAsync(
+    CancellationToken cancellationToken);
 }

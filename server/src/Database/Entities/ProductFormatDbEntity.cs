@@ -9,6 +9,7 @@ internal class ProductFormatDbEntity {
   public decimal Quantity { get; set; }
   public string UnitOfMeasure { get; set; } = null!;
   public string ImageUrl { get; set; } = null!;
+  public DateOnly LastObservedOn { get; set; }
 
   public ProductDbEntity Product { get; set; } = null!;
   public ICollection<PriceSnapshotDbEntity> PriceSnapshots { get; set; } = [];
@@ -20,6 +21,7 @@ internal class ProductFormatDbEntity {
       Quantity,
       UnitOfMeasure,
       ImageUrl,
+      LastObservedOn,
       MapSnapshotsToPrimitives(),
       [],
       historyFrom);

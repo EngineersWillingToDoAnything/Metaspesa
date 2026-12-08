@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Metaspesa.Application.Abstractions.Core;
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.Application.Shopping;
 using Metaspesa.Database.Entities;
 using Metaspesa.Database.Repositories;
 using Metaspesa.Domain.Markets;
@@ -640,7 +641,8 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
   }
 
   [Fact]
-  public async Task SaveBatchAsync_DoesNotExecuteCommandsForUnchangedObservation() {
+  public async Task SaveBatchAsync_PersistsConfirmationDateWithoutPendingSnapshots() {
+    // Arrange
     var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
     var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
     _context.AddRange(market, brand);
@@ -651,18 +653,22 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     var product = Product.Create(observation);
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
     Product aggregate = (await _productRepository.GetByIdAsync(product.Id, TestContext.Current.CancellationToken))!;
-    aggregate.RegisterObservation(observation with { ObservedOn = observation.ObservedOn.AddDays(1) });
-    var commands = new CommandCounter();
-    await using MainContext observed = _fixture.CreateContext(commands);
-    var repository = new PostgreSqlProductRepository(observed);
+    ProductObservationParams confirmation = observation with { ObservedOn = observation.ObservedOn.AddDays(1) };
+    aggregate.RegisterObservation(confirmation);
 
-    await repository.SaveBatchAsync([aggregate], TestContext.Current.CancellationToken);
+    // Act
+    await _productRepository.SaveBatchAsync([aggregate], TestContext.Current.CancellationToken);
 
-    Assert.Equal(0, commands.Count);
+    // Assert
+    Assert.Equal(observation.ObservedOn.AddDays(1), await _context.ProductFormats
+      .Select(format => format.LastObservedOn)
+      .SingleAsync(TestContext.Current.CancellationToken));
   }
 
   [Fact]
-  public async Task SaveBatchAsync_DoesNotExecuteCommandsForHydratedAggregate() {
+  public async Task SaveBatchAsync_PreservesLatestConfirmationWhenSavingStaleProduct() {
+    // Arrange
+    CancellationToken cancellationToken = TestContext.Current.CancellationToken;
     var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
     var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
     _context.AddRange(market, brand);
@@ -672,14 +678,21 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
       [new ProductFormatObservationParams(1, "l", 1.99m, new Uri("https://example.com/milk.png"))]);
     var product = Product.Create(observation);
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
-    Product aggregate = (await _productRepository.GetByIdAsync(product.Id, TestContext.Current.CancellationToken))!;
-    var commands = new CommandCounter();
-    await using MainContext observed = _fixture.CreateContext(commands);
-    var repository = new PostgreSqlProductRepository(observed);
+    Guid originalSnapshotId = await _context.PriceSnapshots.Select(snapshot => snapshot.Id).SingleAsync(cancellationToken);
+    Product stale = (await _productRepository.GetByIdAsync(product.Id, cancellationToken))!;
+    Product current = (await _productRepository.GetByIdAsync(product.Id, cancellationToken))!;
+    ProductObservationParams confirmation = observation with { ObservedOn = observation.ObservedOn.AddDays(1) };
+    current.RegisterObservation(confirmation);
+    await _productRepository.SaveBatchAsync([current], cancellationToken);
 
-    await repository.SaveBatchAsync([aggregate], TestContext.Current.CancellationToken);
+    // Act
+    await _productRepository.SaveBatchAsync([stale], cancellationToken);
 
-    Assert.Equal(0, commands.Count);
+    // Assert
+    var stored = await _context.PriceSnapshots
+      .Select(snapshot => new { snapshot.Id, snapshot.ProductFormat.LastObservedOn })
+      .SingleAsync(cancellationToken);
+    Assert.Equal(new { Id = originalSnapshotId, LastObservedOn = confirmation.ObservedOn }, stored);
   }
 
   [Fact]
@@ -1867,8 +1880,10 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
       .SingleAsync(TestContext.Current.CancellationToken));
   }
 
-  [Fact]
-  public async Task HistoricalObservation_PreservesPurchaseSnapshotReference() {
+  [Theory]
+  [InlineData(2)]
+  [InlineData(4)]
+  public async Task HistoricalObservation_PreservesPurchaseSnapshotReference(decimal confirmedPrice) {
     // Arrange
     var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
     var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
@@ -1882,7 +1897,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     var product = Product.Create(observation);
     product.RegisterObservation(observation with {
       ObservedOn = firstDay.AddDays(4),
-      Formats = [format with { Price = 4m }]
+      Formats = [format with { Price = confirmedPrice }]
     });
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
     var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
@@ -2109,6 +2124,268 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
 
     // Assert
     Assert.Equal(3, await _context.PriceSnapshots.CountAsync(TestContext.Current.CancellationToken));
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task Repository_RestoresLatestConfirmationAfterUnchangedPrice(bool historicalLoad) {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay,
+      [new(1m, "l", 2m, new Uri("https://example.com/milk.png"))]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = historicalLoad
+      ? await _productRepository.GetBatchWithHistoryAsync([identity], firstDay, TestContext.Current.CancellationToken)
+      : await _productRepository.GetBatchAsync([identity], TestContext.Current.CancellationToken);
+
+    // Act
+    void action() => loaded[identity].RegisterObservation(observation with { ObservedOn = firstDay.AddDays(1) });
+
+    // Assert
+    Assert.Throws<EarlierPriceObservationException>(action);
+  }
+
+  [Fact]
+  public async Task HistoricalObservation_PersistsRecoveredChangeAndBaselineAtOriginalConfirmationDate() {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository.GetBatchWithHistoryAsync(
+      [identity], firstDay.AddDays(1), TestContext.Current.CancellationToken);
+
+    // Act
+    loaded[identity].RegisterHistoricalObservation(observation with {
+      ObservedOn = firstDay.AddDays(1),
+      Formats = [format with { Price = 3m }]
+    });
+    await _productRepository.SaveBatchAsync([loaded[identity]], TestContext.Current.CancellationToken);
+    var stored = await _context.PriceSnapshots.OrderBy(snapshot => snapshot.ObservedOn)
+      .Select(snapshot => new { snapshot.ObservedOn, snapshot.PriceAmount })
+      .ToArrayAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equivalent(new[] {
+      new { ObservedOn = firstDay, PriceAmount = 2m },
+      new { ObservedOn = firstDay.AddDays(1), PriceAmount = 3m },
+      new { ObservedOn = firstDay.AddDays(2), PriceAmount = 2m }
+    }, stored, strict: true);
+  }
+
+  [Fact]
+  public async Task HistoricalObservation_WithBaselinePreservesCurrentCatalogPrice() {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository.GetBatchWithHistoryAsync(
+      [identity], firstDay.AddDays(1), TestContext.Current.CancellationToken);
+    loaded[identity].RegisterHistoricalObservation(observation with {
+      ObservedOn = firstDay.AddDays(1),
+      Formats = [format with { Price = 3m }]
+    });
+    await _productRepository.SaveBatchAsync([loaded[identity]], TestContext.Current.CancellationToken);
+
+    // Act
+    PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
+      new GetMarketProductsFilter(null, [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(format.Price, result.Values.Single().Formats.Single().Price);
+  }
+
+  [Fact]
+  public async Task HistoricalObservation_WithBaselineRemainsIdempotentAfterRehydration() {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    ProductObservationParams recovered = observation with {
+      ObservedOn = firstDay.AddDays(1),
+      Formats = [format with { Price = 3m }]
+    };
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository.GetBatchWithHistoryAsync(
+      [identity], recovered.ObservedOn, TestContext.Current.CancellationToken);
+    loaded[identity].RegisterHistoricalObservation(recovered);
+    await _productRepository.SaveBatchAsync([loaded[identity]], TestContext.Current.CancellationToken);
+    Guid[] expectedIds = await _context.PriceSnapshots.OrderBy(snapshot => snapshot.Id)
+      .Select(snapshot => snapshot.Id).ToArrayAsync(TestContext.Current.CancellationToken);
+    loaded = await _productRepository.GetBatchWithHistoryAsync([identity], recovered.ObservedOn, TestContext.Current.CancellationToken);
+
+    // Act
+    loaded[identity].RegisterHistoricalObservation(recovered);
+    await _productRepository.SaveBatchAsync([loaded[identity]], TestContext.Current.CancellationToken);
+    Guid[] storedIds = await _context.PriceSnapshots.OrderBy(snapshot => snapshot.Id)
+      .Select(snapshot => snapshot.Id).ToArrayAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(expectedIds, storedIds);
+  }
+
+  [Fact]
+  public async Task SaveBatchAsync_RollsBackConfirmationDateAndBothHistoricalSnapshotsOnFailure() {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    Guid originalId = await ReadStoredSnapshotIdAsync(product);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository.GetBatchWithHistoryAsync(
+      [identity], firstDay.AddDays(1), TestContext.Current.CancellationToken);
+    Product aggregate = loaded[identity];
+    aggregate.RegisterHistoricalObservation(observation with {
+      ObservedOn = firstDay.AddDays(1),
+      Formats = [format with { Price = 3m }]
+    });
+    aggregate.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(3) });
+    var invalid = Product.Create(observation with { ProductName = "Bread", Formats = [format with { Price = 0m }] });
+
+    // Act
+    _ = await Record.ExceptionAsync(() => _productRepository.SaveBatchAsync([aggregate, invalid], TestContext.Current.CancellationToken));
+    var stored = await _context.PriceSnapshots.Select(snapshot => new {
+      snapshot.Id, snapshot.ProductFormat.LastObservedOn
+    }).ToArrayAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equivalent(new[] { new { Id = originalId, LastObservedOn = firstDay.AddDays(2) } }, stored, strict: true);
+  }
+
+  [Fact]
+  public async Task HistoricalObservation_WithBaselinePreservesShoppingListPrice() {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    var owner = new UserDbEntity {
+      Uid = Guid.CreateVersion7(), Username = Guid.CreateVersion7().ToString(),
+      EncryptedPassword = "hash", RoleId = UserRoleIds.Shopper
+    };
+    _context.AddRange(market, brand, owner);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    Guid formatId = await ReadStoredFormatIdAsync(product);
+    var list = new ShoppingListDbEntity {
+      Id = Guid.CreateVersion7(), Name = "Weekly",
+      Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = owner.Uid }],
+      Items = [new ShoppingItemDbEntity { Id = Guid.CreateVersion7(), ProductFormatId = formatId, Amount = 1 }]
+    };
+    _context.ShoppingLists.Add(list);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var identity = ProductIdentity.Create(market.Id, brand.Id, observation.ProductName);
+    IReadOnlyDictionary<ProductIdentity, Product> loaded = await _productRepository.GetBatchWithHistoryAsync(
+      [identity], firstDay.AddDays(1), TestContext.Current.CancellationToken);
+    loaded[identity].RegisterHistoricalObservation(observation with {
+      ObservedOn = firstDay.AddDays(1),
+      Formats = [format with { Price = 3m }]
+    });
+    await _productRepository.SaveBatchAsync([loaded[identity]], TestContext.Current.CancellationToken);
+    var shopping = new PostgreSqlShoppingListRepository(_context);
+
+    // Act
+    GetShoppingList.Response? result = await shopping.GetWithPricesAsync(owner.Uid, list.Id, TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(format.Price, result!.Items.Single().Format.Price.Amount);
+  }
+
+  [Fact]
+  public async Task LastObservedOnMigration_BackfillsLatestSnapshotAndPreservesExistingReferences() {
+    // Arrange
+    var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
+    var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
+    _context.AddRange(market, brand);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var firstDay = new DateOnly(2026, 7, 28);
+    var format = new ProductFormatObservationParams(1m, "l", 2m, new Uri("https://example.com/milk.png"));
+    var observation = new ProductObservationParams(market.Id, brand.Id, "Milk", firstDay, [format]);
+    var product = Product.Create(observation);
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(1), Formats = [format with { Price = 3m }] });
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(2) });
+    product.RegisterObservation(observation with { ObservedOn = firstDay.AddDays(3) });
+    await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
+    Guid formatId = await ReadStoredFormatIdAsync(product);
+    Guid initialId = await _context.PriceSnapshots.Where(snapshot => snapshot.ObservedOn == firstDay)
+      .Select(snapshot => snapshot.Id).SingleAsync(TestContext.Current.CancellationToken);
+    var purchaseItem = new PurchaseItemDbEntity { Id = Guid.CreateVersion7(), PriceSnapshotId = initialId, Amount = 1 };
+    var shoppingItem = new ShoppingItemDbEntity { Id = Guid.CreateVersion7(), ProductFormatId = formatId, Amount = 1 };
+    _context.Purchases.Add(new PurchaseDbEntity {
+      Id = Guid.CreateVersion7(), PurchasedAt = firstDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), Items = [purchaseItem]
+    });
+    _context.ShoppingLists.Add(new ShoppingListDbEntity { Id = Guid.CreateVersion7(), Name = "Weekly", Items = [shoppingItem] });
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var expectedSnapshots = await _context.PriceSnapshots.OrderBy(snapshot => snapshot.Id)
+      .Select(snapshot => new { snapshot.Id, snapshot.ObservedOn, snapshot.PriceAmount })
+      .ToArrayAsync(TestContext.Current.CancellationToken);
+    IMigrator migrator = _context.GetService<IMigrator>();
+
+    // Act
+    try {
+      await migrator.MigrateAsync("20261206193137_TrackObservationReplayResolution", TestContext.Current.CancellationToken);
+      await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+    } finally {
+      await migrator.MigrateAsync(cancellationToken: TestContext.Current.CancellationToken);
+    }
+    var snapshots = await _context.PriceSnapshots.OrderBy(snapshot => snapshot.Id)
+      .Select(snapshot => new { snapshot.Id, snapshot.ObservedOn, snapshot.PriceAmount })
+      .ToArrayAsync(TestContext.Current.CancellationToken);
+    DateOnly lastObservedOn = await _context.ProductFormats.Select(value => value.LastObservedOn)
+      .SingleAsync(TestContext.Current.CancellationToken);
+    Guid purchaseReference = await _context.PurchaseItems.Where(value => value.Id == purchaseItem.Id)
+      .Select(value => value.PriceSnapshotId).SingleAsync(TestContext.Current.CancellationToken);
+    Guid shoppingReference = await _context.ShoppingItems.Where(value => value.Id == shoppingItem.Id)
+      .Select(value => value.ProductFormatId).SingleAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equivalent(new {
+      LastObservedOn = firstDay.AddDays(2), Snapshots = expectedSnapshots,
+      PurchaseReference = initialId, ShoppingReference = formatId
+    }, new {
+      LastObservedOn = lastObservedOn, Snapshots = snapshots,
+      PurchaseReference = purchaseReference, ShoppingReference = shoppingReference
+    }, strict: true);
   }
 
   private sealed class CommandCounter : DbCommandInterceptor {

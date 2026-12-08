@@ -50,6 +50,128 @@ public sealed class PostgreSqlObservationQuarantineRepositoryTests : IAsyncLifet
   [Theory]
   [InlineData(false)]
   [InlineData(true)]
+  public async Task GetEarliestUnresolvedDateAsync_SelectsEarliestDateAcrossMarkets(
+    bool reverseOrder
+  ) {
+    // Arrange
+    var earlierDate = new DateOnly(2026, 7, 28);
+    var otherMarket = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Other market" };
+    _context.SuperMarkets.Add(otherMarket);
+    await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    var source = new RawProductObservation("Milk", "invalid", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, earlierDate,
+      [source], new InvalidObservationPriceException(source.PriceText));
+    var earlier = QuarantinedProductObservation.Create(failure with { MarketId = otherMarket.Id });
+    var later = QuarantinedProductObservation.Create(failure with { ObservedOn = earlierDate.AddDays(1) });
+    await _repository.SaveBatchAsync(reverseOrder ? [later, earlier] : [earlier, later], TestContext.Current.CancellationToken);
+
+    // Act
+    DateOnly? result = await _repository.GetEarliestUnresolvedDateAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(earlierDate, result);
+  }
+
+  [Fact]
+  public async Task GetEarliestUnresolvedDateAsync_ExcludesResolvedIncidents() {
+    // Arrange
+    var earlierDate = new DateOnly(2026, 7, 28);
+    var source = new RawProductObservation("Milk", "invalid", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, earlierDate,
+      [source], new InvalidObservationPriceException(source.PriceText));
+    QuarantinedProductObservation earlier = QuarantinedProductObservation.Create(failure)
+      .WithResolution(new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero));
+    var later = QuarantinedProductObservation.Create(failure with { ObservedOn = earlierDate.AddDays(1) });
+    await _repository.SaveBatchAsync([earlier, later], TestContext.Current.CancellationToken);
+
+    // Act
+    DateOnly? result = await _repository.GetEarliestUnresolvedDateAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(later.ObservedOn, result);
+  }
+
+  [Fact]
+  public async Task Replay_ResolvedEarlierDateDoesNotBlockLaterUnresolvedDate() {
+    // Arrange
+    var earlierDate = new DateOnly(2026, 7, 28);
+    var source = new RawProductObservation("Milk", "2", "Dairy", "Milk", "https://example.com/milk.png", "1 l");
+    var failure = new ProductObservationFailure(_market.Id, source.Category, earlierDate,
+      [source], new InvalidObservationPriceException(source.PriceText));
+    QuarantinedProductObservation earlier = QuarantinedProductObservation.Create(failure)
+      .WithResolution(new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero));
+    var later = QuarantinedProductObservation.Create(failure with { ObservedOn = earlierDate.AddDays(1) });
+    await _repository.SaveBatchAsync([earlier, later], TestContext.Current.CancellationToken);
+    IRawProductObservationProcessor processor = Substitute.For<IRawProductObservationProcessor>();
+    processor.Process(source).Returns(new ProcessedProductObservation("Milk", "Brand", 2m, 1m, "l", new Uri(source.ImageUrl)));
+    IBrandRepository brands = Substitute.For<IBrandRepository>();
+    brands.ResolveBrandsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+      .Returns(new Dictionary<string, Guid> { ["Brand"] = Guid.CreateVersion7() });
+    IProductRepository products = Substitute.For<IProductRepository>();
+    products.GetBatchWithHistoryAsync(Arg.Any<IReadOnlyCollection<ProductIdentity>>(), later.ObservedOn, Arg.Any<CancellationToken>())
+      .Returns(new Dictionary<ProductIdentity, Product>());
+    var handler = new ReplayFailedObservations.Handler(_repository, processor, brands, products, TimeProvider.System);
+
+    // Act
+    bool resolved = await handler.Handle(new(later.ObservedOn), TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.True(resolved);
+  }
+
+  [Fact]
+  public async Task GetEarliestUnresolvedDateAsync_PartiallyResolvedDayStillBlocksLaterDays() {
+    // Arrange
+    var earlierDate = new DateOnly(2026, 7, 28);
+    var source = new RawProductObservation("Milk", "invalid", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, earlierDate,
+      [source], new InvalidObservationPriceException(source.PriceText));
+    var first = QuarantinedProductObservation.Create(failure);
+    var remaining = QuarantinedProductObservation.Create(failure);
+    var later = QuarantinedProductObservation.Create(failure with { ObservedOn = earlierDate.AddDays(1) });
+    await _repository.SaveBatchAsync([first, remaining, later], TestContext.Current.CancellationToken);
+    await _repository.SaveBatchAsync([first.WithResolution(new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero))],
+      TestContext.Current.CancellationToken);
+    var handler = new ReplayFailedObservations.Handler(_repository, Substitute.For<IRawProductObservationProcessor>(),
+      Substitute.For<IBrandRepository>(), Substitute.For<IProductRepository>(), TimeProvider.System);
+
+    // Act
+    Task action() => handler.Handle(new(later.ObservedOn), TestContext.Current.CancellationToken);
+
+    // Assert
+    await Assert.ThrowsAsync<EarlierUnresolvedObservationsException>(action);
+  }
+
+  [Fact]
+  public async Task GetEarliestUnresolvedDateAsync_ReturnsNullWhenAllIncidentsAreResolved() {
+    // Arrange
+    var source = new RawProductObservation("Milk", "invalid", "Dairy", "Milk", "image", null);
+    var failure = new ProductObservationFailure(_market.Id, source.Category, new DateOnly(2026, 7, 28),
+      [source], new InvalidObservationPriceException(source.PriceText));
+    QuarantinedProductObservation resolved = QuarantinedProductObservation.Create(failure)
+      .WithResolution(new DateTimeOffset(2026, 8, 1, 0, 0, 0, TimeSpan.Zero));
+    await _repository.SaveBatchAsync([resolved], TestContext.Current.CancellationToken);
+
+    // Act
+    DateOnly? result = await _repository.GetEarliestUnresolvedDateAsync(TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Null(result);
+  }
+
+  [Fact]
+  public async Task GetEarliestUnresolvedDateAsync_ReturnsNullForEmptyQuarantine() {
+    // Act
+    DateOnly? result = await _repository.GetEarliestUnresolvedDateAsync(
+      TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Null(result);
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
   public async Task SaveBatchAsync_PreservesCompleteOriginalSources(bool grouped) {
     // Arrange
     var source = new RawProductObservation(

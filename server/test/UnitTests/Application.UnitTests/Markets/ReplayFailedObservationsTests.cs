@@ -36,6 +36,8 @@ public sealed class ReplayFailedObservationsTests {
       "original");
     _incidents.GetUnresolvedAsync(_observedOn, Arg.Any<CancellationToken>())
       .Returns([_incident]);
+    _incidents.GetEarliestUnresolvedDateAsync(Arg.Any<CancellationToken>())
+      .Returns(_observedOn);
     _processor.Process(_source).Returns(_processed);
     _clock.GetUtcNow().Returns(_replayTime);
     _brands.ResolveBrandsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
@@ -45,6 +47,36 @@ public sealed class ReplayFailedObservationsTests {
 
     _handler = new ReplayFailedObservations.Handler(
       _incidents, _processor, _brands, _products, _clock);
+  }
+
+  [Fact]
+  public async Task Handle_RejectsLaterDateWhileEarlierIncidentsRemainUnresolved() {
+    // Arrange
+    _incidents.GetEarliestUnresolvedDateAsync(Arg.Any<CancellationToken>())
+      .Returns(_observedOn.AddDays(-1));
+
+    // Act
+    Task action() => _handler.Handle(
+      new(_observedOn), TestContext.Current.CancellationToken);
+
+    // Assert
+    await Assert.ThrowsAsync<EarlierUnresolvedObservationsException>(action);
+  }
+
+  [Fact]
+  public async Task Handle_EmptyDateFailsWhenEarlierIncidentsRemainUnresolved() {
+    // Arrange
+    _incidents.GetUnresolvedAsync(_observedOn, Arg.Any<CancellationToken>())
+      .Returns([]);
+    _incidents.GetEarliestUnresolvedDateAsync(Arg.Any<CancellationToken>())
+      .Returns(_observedOn.AddDays(-1));
+
+    // Act
+    Task action() => _handler.Handle(
+      new(_observedOn), TestContext.Current.CancellationToken);
+
+    // Assert
+    await Assert.ThrowsAsync<EarlierUnresolvedObservationsException>(action);
   }
 
   [Fact]

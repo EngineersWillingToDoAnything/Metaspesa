@@ -18,6 +18,7 @@ public static class ProductFormatDbEntityTest {
       Quantity = 1000,
       UnitOfMeasure = "ml",
       ImageUrl = "https://example.com/milk.png",
+      LastObservedOn = snapshot.ObservedOn.AddDays(2),
       PriceSnapshots = [snapshot],
     };
     var expected = new ProductFormatPrimitives(
@@ -25,6 +26,7 @@ public static class ProductFormatDbEntityTest {
       entity.Quantity,
       entity.UnitOfMeasure,
       entity.ImageUrl,
+      entity.LastObservedOn,
       [new PriceSnapshotPrimitives(snapshot.Id, snapshot.PriceAmount, snapshot.ObservedOn)],
       [],
       null);

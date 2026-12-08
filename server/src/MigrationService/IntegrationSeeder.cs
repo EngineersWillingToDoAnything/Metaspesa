@@ -76,6 +76,7 @@ internal sealed class IntegrationSeeder(MainContext context) {
         Id = Uid.Create(),
         ProductId = product.Id, Quantity = fixture.Quantity,
         UnitOfMeasure = fixture.UnitOfMeasure, ImageUrl = "",
+        LastObservedOn = ObservedOn,
       };
       context.ProductFormats.Add(format);
       await context.SaveChangesAsync(cancellationToken);

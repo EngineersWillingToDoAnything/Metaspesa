@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Metaspesa.Application.Abstractions.Core;
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.Application.Abstractions.Markets.Errors;
 using Metaspesa.Domain.Markets;
 using Metaspesa.Domain.Markets.Errors;
 using Metaspesa.Domain.SharedKernel.Errors;
@@ -62,6 +63,7 @@ public static class ReplayFailedObservations {
     ) {
       ArgumentNullException.ThrowIfNull(command);
       _ = ObservationDate.Create(command.ObservedOn);
+      await EnsureDateMatchesEarliestFailureDateAsync(command.ObservedOn, cancellationToken);
 
       IReadOnlyCollection<QuarantinedProductObservation> incidents = await quarantineRepository
         .GetUnresolvedAsync(command.ObservedOn, cancellationToken);
@@ -91,6 +93,16 @@ public static class ReplayFailedObservations {
 
       await SaveIncidentsAsync(incidents, failures, cancellationToken);
       return failures.Count == 0;
+    }
+
+    private async Task EnsureDateMatchesEarliestFailureDateAsync(
+      DateOnly observedOn, CancellationToken cancellationToken
+    ) {
+      DateOnly? earliestUnresolvedDate = await quarantineRepository
+        .GetEarliestUnresolvedDateAsync(cancellationToken);
+      if (earliestUnresolvedDate.HasValue && observedOn > earliestUnresolvedDate.Value) {
+        throw new EarlierUnresolvedObservationsException(observedOn, earliestUnresolvedDate.Value);
+      }
     }
 
     private ProcessedObservations ProcessObservations(

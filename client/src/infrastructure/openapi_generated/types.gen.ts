@@ -731,6 +731,10 @@ export type ReplayFailedObservationsErrors = {
      */
     403: unknown;
     /**
+     * An earlier date has unresolved incidents. Includes requestedDate and earliestUnresolvedDate.
+     */
+    409: ProblemDetails;
+    /**
      * Some incidents remain rejected. Successful observations and all replay outcomes have been saved.
      */
     422: ProblemDetails;

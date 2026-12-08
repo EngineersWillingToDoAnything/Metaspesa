@@ -12,9 +12,10 @@ internal static class ReplayFailedObservationsEndpoint {
       .WithName("ReplayFailedObservations")
       .Produces(StatusCodes.Status200OK)
       .ProducesProblem(StatusCodes.Status400BadRequest)
-      .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
       .Produces(StatusCodes.Status401Unauthorized)
       .Produces(StatusCodes.Status403Forbidden)
+      .ProducesProblem(StatusCodes.Status409Conflict)
+      .ProducesProblem(StatusCodes.Status422UnprocessableEntity)
       .ProducesProblem(StatusCodes.Status500InternalServerError)
       .RequireAuthorization(policy => policy
         .RequireAuthenticatedUser()
@@ -36,13 +37,15 @@ internal static class ReplayFailedObservationsEndpoint {
   /// Replay completed with an empty response body, including when no incidents match.
   /// </response>
   /// <response code="400">Invalid observation date or request.</response>
-  /// <response code="422">
-  /// Some incidents remain rejected. Successful observations and all replay
-  /// outcomes have been saved.
-  /// </response>
   /// <response code="401">Authentication is required.</response>
   /// <response code="403">
   /// CatalogAdmin or an allowed session-cookie origin is required.
+  /// </response>
+  /// <response code="409">
+  /// An earlier date has unresolved incidents. Includes requestedDate and earliestUnresolvedDate.
+  /// </response>
+  /// <response code="422">
+  /// Some incidents remain rejected. Successful observations and all replay outcomes have been saved.
   /// </response>
   /// <response code="500">
   /// An unexpected processing or persistence failure occurred.
