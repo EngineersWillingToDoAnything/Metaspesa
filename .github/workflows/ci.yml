@@ -196,6 +196,7 @@ jobs:
           file: ${{ matrix.dockerfile }}
           build-contexts: |
             scraper_contract=./scraper/openapi
+            server_contract=./server/src/RestApi
           push: false
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}

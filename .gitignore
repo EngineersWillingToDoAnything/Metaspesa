@@ -54,8 +54,8 @@ bin/
 obj/
 server/src/Infrastructure/Scraping/Generated/
 
-# client generated protobuf files
-client/**/protos_generated/
+# client generated REST files
+client/**/openapi_generated/
 
 # python generated files
 __pycache__

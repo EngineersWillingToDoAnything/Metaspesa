@@ -38,8 +38,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# generated protobuf files
-src/infrastructure/protos_generated/
+# generated OpenAPI files
+src/infrastructure/openapi_generated/
 
 # tests
 test/

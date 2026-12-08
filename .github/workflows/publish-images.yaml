@@ -55,6 +55,7 @@ jobs:
           file: ${{ matrix.dockerfile }}
           build-contexts: |
             scraper_contract=./scraper/openapi
+            server_contract=./server/src/RestApi
           push: true
           tags: |
             ${{ matrix.image }}:${{ steps.version.outputs.VERSION }}
