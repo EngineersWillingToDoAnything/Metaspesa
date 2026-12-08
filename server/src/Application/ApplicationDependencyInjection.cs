@@ -30,6 +30,7 @@ public static class ApplicationDependencyInjection {
       services.AddScoped<GetMarketProducts.Handler>();
       services.AddScoped<GetMarkets.Handler>();
       services.AddScoped<ScrapeMarketProducts.Handler>();
+      services.AddScoped<ReplayFailedObservations.Handler>();
 
       return services;
     }

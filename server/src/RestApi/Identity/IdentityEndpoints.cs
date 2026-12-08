@@ -8,7 +8,8 @@ internal static class IdentityEndpoints {
   public static IEndpointRouteBuilder MapIdentityEndpoints(
     this IEndpointRouteBuilder endpoints
   ) {
-    RouteGroupBuilder auth = endpoints.MapGroup("/api/v1/auth");
+    RouteGroupBuilder auth = endpoints.MapGroup("/api/v1/auth")
+      .WithTags("Identity");
 
     auth.MapRegisterEndpoint();
     auth.MapCreateSessionEndpoint();

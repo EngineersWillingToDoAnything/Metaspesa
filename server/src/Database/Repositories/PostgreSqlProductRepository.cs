@@ -135,24 +135,11 @@ internal class PostgreSqlProductRepository(
     CancellationToken cancellationToken
   ) {
     ArgumentNullException.ThrowIfNull(identities);
-
     if (identities.Count == 0) {
       return new Dictionary<ProductIdentity, Product>();
     }
 
-    ProductIdentity[] keys = [.. identities.Distinct()];
-    Guid[] marketIds = [.. keys.Select(identity => identity.MarketId.Value)];
-    Guid[] brandIds = [.. keys.Select(identity => identity.BrandId.Value)];
-    string[] names = [.. keys.Select(identity => identity.Name.Value)];
-
-    List<ProductDbEntity> entities = await context.Products.FromSql($"""
-        SELECT product.* FROM market.products AS product
-        JOIN unnest({marketIds}, {brandIds}, {names}) AS requested(market_id, brand_id, name)
-          ON product.super_market_id = requested.market_id
-          AND product.brand_id = requested.brand_id
-          AND product.name = requested.name
-        """)
-      .AsNoTracking()
+    List<ProductDbEntity> entities = await QueryMatchingProducts(identities)
       .Include(product => product.Formats)
       .ThenInclude(format => format.PriceSnapshots
         .OrderByDescending(snapshot => snapshot.ObservedOn)
@@ -164,6 +151,50 @@ internal class PostgreSqlProductRepository(
     return entities.ToDictionary(
       entity => entity.ToAggregateIdentity(),
       entity => entity.ToAggregate());
+  }
+
+  public async Task<IReadOnlyDictionary<ProductIdentity, Product>> GetBatchWithHistoryAsync(
+    IReadOnlyCollection<ProductIdentity> identities,
+    DateOnly observedOn,
+    CancellationToken cancellationToken
+  ) {
+    ArgumentNullException.ThrowIfNull(identities);
+    if (identities.Count == 0) {
+      return new Dictionary<ProductIdentity, Product>();
+    }
+
+    List<ProductDbEntity> entities = await QueryMatchingProducts(identities)
+      .Include(product => product.Formats)
+      .ThenInclude(format => format.PriceSnapshots.Where(snapshot =>
+        snapshot.ObservedOn >= observedOn ||
+        snapshot.ObservedOn == context.PriceSnapshots.Where(preceding =>
+          preceding.ProductFormatId == snapshot.ProductFormatId &&
+          preceding.ObservedOn <= observedOn)
+          .Max(preceding => (DateOnly?)preceding.ObservedOn)))
+      .AsSplitQuery()
+      .ToListAsync(cancellationToken);
+
+    return entities.ToDictionary(
+      entity => entity.ToAggregateIdentity(),
+      entity => entity.ToAggregate(observedOn));
+  }
+
+  private IQueryable<ProductDbEntity> QueryMatchingProducts(
+    IReadOnlyCollection<ProductIdentity> identities
+  ) {
+    ProductIdentity[] keys = [.. identities.Distinct()];
+    Guid[] marketIds = [.. keys.Select(identity => identity.MarketId.Value)];
+    Guid[] brandIds = [.. keys.Select(identity => identity.BrandId.Value)];
+    string[] names = [.. keys.Select(identity => identity.Name.Value)];
+
+    return context.Products.FromSql($"""
+      SELECT product.* FROM market.products AS product
+      JOIN unnest({marketIds}, {brandIds}, {names}) AS requested(market_id, brand_id, name)
+        ON product.super_market_id = requested.market_id
+        AND product.brand_id = requested.brand_id
+        AND product.name = requested.name
+      """)
+    .AsNoTracking();
   }
 
   public async Task SaveBatchAsync(
@@ -178,26 +209,26 @@ internal class PostgreSqlProductRepository(
         "A batch cannot contain a Product more than once.", nameof(products));
     }
 
-    ProductPrimitives[] changed = [.. states.Where(product =>
-      !product.PendingFormatIds.IsEmpty || product.Formats.Any(format => !format.PendingSnapshots.IsEmpty))];
-    if (changed.Length == 0) {
+    if (states.Length == 0) {
       return;
     }
 
     await using IDbContextTransaction transaction = await context.Database
       .BeginTransactionAsync(cancellationToken);
-    Guid[] ids = [.. changed.Select(product => product.Id)];
-    Guid[] existingIds = await context.Products.AsNoTracking()
-      .Where(product => ids.Contains(product.Id))
-      .Select(product => product.Id)
-      .ToArrayAsync(cancellationToken);
-    HashSet<Guid> existing = [.. existingIds];
-
-    await InsertProductsAsync(
-      [.. changed.Where(product => !existing.Contains(product.Id))],
-      cancellationToken);
-    await InsertFormatsAsync(changed, cancellationToken);
-    await InsertSnapshotsAsync(changed, cancellationToken);
+    ProductPrimitives[] withNewFormats = [.. states.Where(product => !product.PendingFormatIds.IsEmpty)];
+    if (withNewFormats.Length > 0) {
+      Guid[] ids = [.. withNewFormats.Select(product => product.Id)];
+      HashSet<Guid> existing = await context.Products.AsNoTracking()
+        .Where(product => ids.Contains(product.Id))
+        .Select(product => product.Id)
+        .ToHashSetAsync(cancellationToken);
+      await InsertProductsAsync(
+        [.. withNewFormats.Where(product => !existing.Contains(product.Id))],
+        cancellationToken);
+      await InsertFormatsAsync(withNewFormats, cancellationToken);
+    }
+    await UpdateObservationDatesAsync(states, cancellationToken);
+    await InsertSnapshotsAsync(states, cancellationToken);
     await transaction.CommitAsync(cancellationToken);
   }
 
@@ -235,10 +266,28 @@ internal class PostgreSqlProductRepository(
     decimal[] quantities = [.. formats.Select(value => value.Format.Quantity)];
     string[] units = [.. formats.Select(value => value.Format.UnitOfMeasure)];
     string[] images = [.. formats.Select(value => value.Format.ImageUrl ?? string.Empty)];
+    DateOnly[] dates = [.. formats.Select(value => value.Format.LastObservedOn)];
 
     await context.Database.ExecuteSqlAsync($"""
-      INSERT INTO market.product_formats (id, product_id, quantity, unit_of_measure, image_url)
-      SELECT * FROM unnest({ids}, {productIds}, {quantities}, {units}, {images});
+      INSERT INTO market.product_formats (id, product_id, quantity, unit_of_measure, image_url, last_observed_on)
+      SELECT * FROM unnest({ids}, {productIds}, {quantities}, {units}, {images}, {dates});
+      """, cancellationToken);
+  }
+
+  private async Task UpdateObservationDatesAsync(
+    ProductPrimitives[] products, CancellationToken cancellationToken
+  ) {
+    ProductFormatPrimitives[] formats = [.. products.SelectMany(product =>
+      product.Formats.Where(format => !product.PendingFormatIds.Contains(format.Id)))];
+    if (formats.Length == 0) { return; }
+
+    Guid[] ids = [.. formats.Select(format => format.Id)];
+    DateOnly[] dates = [.. formats.Select(format => format.LastObservedOn)];
+    await context.Database.ExecuteSqlAsync($"""
+      UPDATE market.product_formats AS format
+      SET last_observed_on = incoming.observed_on
+      FROM unnest({ids}, {dates}) AS incoming(id, observed_on)
+      WHERE format.id = incoming.id AND format.last_observed_on < incoming.observed_on;
       """, cancellationToken);
   }
 

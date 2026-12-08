@@ -1,5 +1,4 @@
 using Metaspesa.Domain.Markets;
-using Metaspesa.Domain.SharedKernel;
 
 namespace Metaspesa.Database.Entities;
 
@@ -13,13 +12,13 @@ internal class ProductDbEntity {
   public BrandDbEntity Brand { get; set; } = null!;
   public ICollection<ProductFormatDbEntity> Formats { get; set; } = [];
 
-  public Product ToAggregate() {
+  public Product ToAggregate(DateOnly? historyFrom = null) {
     return Product.Rehydrate(new ProductPrimitives(
       Id,
       Name,
       BrandId,
       SuperMarketId,
-      [.. Formats.Select(format => format.ToPrimitives())],
+      [.. Formats.Select(format => format.ToPrimitives(historyFrom))],
       []
     ));
   }

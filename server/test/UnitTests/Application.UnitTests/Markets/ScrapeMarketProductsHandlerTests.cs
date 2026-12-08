@@ -1,7 +1,9 @@
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.Application.Abstractions.Markets.Errors;
 using Metaspesa.Application.Markets;
 using Metaspesa.Domain.Markets;
 using Metaspesa.Domain.Markets.Errors;
+using Metaspesa.Domain.SharedKernel.Errors;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
@@ -14,6 +16,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
   private readonly IBrandRepository _brands = Substitute.For<IBrandRepository>();
   private readonly IProductRepository _products = Substitute.For<IProductRepository>();
   private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
+  private readonly IObservationQuarantineRepository _failures = Substitute.For<IObservationQuarantineRepository>();
   private readonly DateOnly _observedOn = new(2026, 11, 22);
   private readonly Guid _marketId = Guid.CreateVersion7();
   private readonly Guid _brandId = Guid.CreateVersion7();
@@ -41,7 +44,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
     _processor.Process(_raw).Returns(_processed);
 
     _handler = new ScrapeMarketProducts.Handler(
-      _scraper, _processor, _markets, _brands, _products, _timeProvider);
+      _scraper, _processor, _markets, _brands, _products, _timeProvider, _failures);
   }
 
   [Fact]
@@ -133,7 +136,7 @@ public sealed class ScrapeMarketProductsHandlerTests {
   [InlineData(null)]
   [InlineData("")]
   [InlineData(" ")]
-  public async Task Handle_RejectsMissingBrandWithoutSavingCategory(
+  public async Task Handle_SkipsMissingBrandAndSavesValidProducts(
     string? brandName
   ) {
     // Arrange
@@ -145,27 +148,162 @@ public sealed class ScrapeMarketProductsHandlerTests {
       _command.PostalCode, Arg.Any<CancellationToken>())
       .Returns([_raw, unknown]);
 
-    // Act / Assert
-    await Assert.ThrowsAsync<InvalidBrandNameException>(() =>
-      _handler.Handle(_command, TestContext.Current.CancellationToken));
-    await _brands.DidNotReceive().ResolveBrandsAsync(
-      Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>());
-    await _products.DidNotReceive().SaveBatchAsync(
-      Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == unknown && batch.Single().ErrorCode == "Market.Brand.Name.Invalid"),
+      TestContext.Current.CancellationToken);
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 &&
+        batch.Single().IsNamed(_processed.Name)), TestContext.Current.CancellationToken);
   }
 
   [Fact]
-  public async Task Handle_RejectsRepeatedFormatsBeforeSavingCategory() {
+  public async Task Handle_QuarantinesRepeatedFormatsWithoutSavingProduct() {
     // Arrange
     _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
       _command.PostalCode, Arg.Any<CancellationToken>())
       .Returns([_raw, _raw]);
 
-    // Act / Assert
-    await Assert.ThrowsAsync<DuplicateObservedProductFormatException>(() =>
-      _handler.Handle(_command, TestContext.Current.CancellationToken));
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().ErrorCode == "Market.ProductObservation.DuplicateFormat" &&
+        batch.Single().Sources.Length == 2 && batch.Single().Sources.All(source => source == _raw)),
+      TestContext.Current.CancellationToken);
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task Handle_RejectsDuplicateGroupAndSavesUnrelatedProduct(bool reverseInput) {
+    // Arrange
+    RawProductObservation pack = _raw with { QuantityText = "2 L" };
+    RawProductObservation bread = _raw with { Name = "Bread" };
+    _processor.Process(pack).Returns(_processed with { Quantity = 2m });
+    _processor.Process(bread).Returns(_processed with { Name = bread.Name });
+    RawProductObservation[] observations = reverseInput
+      ? [bread, _raw, pack, _raw]
+      : [_raw, pack, _raw, bread];
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns(observations);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 && batch.Single().IsNamed(bread.Name)),
+      TestContext.Current.CancellationToken);
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().ErrorCode == "Market.ProductObservation.DuplicateFormat" &&
+        batch.Single().Sources.Length == 3 && batch.Single().Sources.Contains(pack) &&
+        batch.Single().Sources.Count(source => source == _raw) == 2),
+      TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_QuarantinesCreationFailureAndSavesOtherProducts() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid price" };
+    _processor.Process(invalid).Returns(_processed with { Name = invalid.Name, Price = -1m });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([invalid, _raw]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 && batch.Single().IsNamed(_processed.Name)),
+      TestContext.Current.CancellationToken);
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().ErrorCode == "Metaspesa.Domain.SharedKernel.Errors.InvalidMoneyAmountException" && batch.Single().Sources.Single() == invalid),
+      TestContext.Current.CancellationToken);
+  }
+
+  [Theory]
+  [InlineData(0)]
+  [InlineData(1)]
+  public async Task Handle_ExcludesExistingProductWhenLaterFormatRegistrationFails(int storedDaysLater) {
+    // Arrange
+    var existingFormat = new ProductFormatObservationParams(
+      _processed.Quantity, _processed.UnitOfMeasure, 1m, _processed.ImageUrl);
+    var existing = Product.Create(new ProductObservationParams(
+      _marketId, _brandId, _processed.Name, _observedOn.AddDays(storedDaysLater), [existingFormat]));
+    var identity = ProductIdentity.Create(_marketId, _brandId, _processed.Name);
+    _products.GetBatchAsync(Arg.Any<IReadOnlyCollection<ProductIdentity>>(), Arg.Any<CancellationToken>())
+      .Returns(new Dictionary<ProductIdentity, Product> { [identity] = existing });
+    RawProductObservation pack = _raw with { QuantityText = "2 L" };
+    RawProductObservation bread = _raw with { Name = "Bread" };
+    _processor.Process(pack).Returns(_processed with { Quantity = 2m });
+    _processor.Process(bread).Returns(_processed with { Name = bread.Name });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([pack, _raw, bread]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 &&
+        batch.Single().IsNamed(bread.Name) && !batch.Contains(existing)),
+      TestContext.Current.CancellationToken);
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.SequenceEqual(new[] { pack, _raw }) &&
+        (storedDaysLater == 0
+          ? batch.Single().ErrorCode == "Market.ProductObservation.ConflictingPrice"
+          : batch.Single().ErrorCode == "Market.ProductObservation.EarlierPrice")),
+      TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_SubmitsProcessingAndCreationFailuresInSameQuarantineBatch() {
+    // Arrange
+    RawProductObservation unprocessed = _raw with { Name = "Unparsed" };
+    RawProductObservation invalid = _raw with { Name = "Negative price" };
+    _processor.Process(unprocessed).Returns(_ => throw new InvalidObservationPriceException());
+    _processor.Process(invalid).Returns(_processed with { Name = invalid.Name, Price = -1m });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([unprocessed, invalid, _raw]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 2 &&
+        batch.Any(failure => failure.Sources.Single() == unprocessed && failure.ErrorCode == "Market.Observation.InvalidPrice") &&
+        batch.Any(failure => failure.Sources.Single() == invalid && failure.ErrorCode == "Metaspesa.Domain.SharedKernel.Errors.InvalidMoneyAmountException")),
+      TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_PropagatesProductLookupFailureWithoutQuarantine() {
+    // Arrange
+    var error = new InvalidOperationException("Product lookup unavailable");
+    _products.GetBatchAsync(Arg.Any<IReadOnlyCollection<ProductIdentity>>(), Arg.Any<CancellationToken>())
+      .ThrowsAsync(error);
+
+    // Act
+    InvalidOperationException result = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+
+    // Assert
+    Assert.Same(error, result);
+    await _failures.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
   }
 
   [Fact]
@@ -209,25 +347,247 @@ public sealed class ScrapeMarketProductsHandlerTests {
   }
 
   [Fact]
-  public async Task Handle_DoesNotSaveCategoryWithUnknownBrand() {
+  public async Task Handle_ReportsUnknownBrandWithoutSavingIt() {
     // Arrange
     _brands.ResolveBrandsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
       .Returns(new Dictionary<string, Guid>());
 
-    // Act / Assert
-    await Assert.ThrowsAsync<UnknownProductBrandException>(() =>
-      _handler.Handle(_command, TestContext.Current.CancellationToken));
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == _raw && batch.Single().ErrorCode == "Ingestion.UnknownBrand"),
+      TestContext.Current.CancellationToken);
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
   }
 
   [Fact]
-  public async Task Handle_DoesNotSaveCategoryWhenRawProcessingFails() {
+  public async Task Handle_PropagatesUnexpectedProcessingFailureWithoutReportingIt() {
     // Arrange
-    _processor.Process(_raw).Returns(_ => throw new FormatException("Unrecognized quantity"));
+    var error = new InvalidOperationException("Processor failed");
+    _processor.Process(_raw).Returns(_ => throw error);
+
+    // Act
+    InvalidOperationException result = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+
+    // Assert
+    Assert.Same(error, result);
+    await _failures.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
+    await _products.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task Handle_SavesValidProductsInOneBatchAroundProcessingFailure() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid", PriceText = "unknown" };
+    RawProductObservation last = _raw with { Name = "Bread" };
+    var error = new InvalidObservationPriceException(invalid.PriceText);
+    _processor.Process(invalid).Returns(_ => throw error);
+    _processor.Process(last).Returns(_processed with { Name = last.Name });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([_raw, invalid, last]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 2 &&
+        batch.Any(product => product.IsNamed(_processed.Name)) &&
+        batch.Any(product => product.IsNamed(last.Name))), TestContext.Current.CancellationToken);
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == invalid && batch.Single().ErrorMessage == error.Message && batch.Single().Diagnostics == error.ToString()),
+      TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_SavesCollectedFailuresInOneBatchAfterValidProducts() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid price", PriceText = "unknown" };
+    RawProductObservation unknown = _raw with { Name = "Unknown brand" };
+    _processor.Process(invalid).Returns(_ => throw new InvalidObservationPriceException(invalid.PriceText));
+    _processor.Process(unknown).Returns(_processed with { Name = unknown.Name, BrandName = "Missing" });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([_raw, invalid, unknown]);
+    CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
+    // Act
+    await _handler.Handle(_command, cancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 2 &&
+        batch.Any(failure => failure.Sources.Single() == invalid && failure.ErrorCode == "Market.Observation.InvalidPrice") &&
+        batch.Any(failure => failure.Sources.Single() == unknown && failure.ErrorCode == "Ingestion.UnknownBrand")),
+      cancellationToken);
+    Received.InOrder(() => {
+      _products.SaveBatchAsync(Arg.Any<IReadOnlyCollection<Product>>(), cancellationToken);
+      _failures.SaveBatchAsync(Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), cancellationToken);
+    });
+  }
+
+  [Fact]
+  public async Task Handle_StopsAfterQuarantineSaveFailsAndKeepsProductsSaved() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid" };
+    _processor.Process(invalid).Returns(_ => throw new InvalidObservationPriceException());
+    _scraper.GetCategoriesAsync(_command.MarketName, _command.PostalCode, Arg.Any<CancellationToken>())
+      .Returns([_raw.Category, "Later"]);
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([_raw, invalid]);
+    var error = new InvalidOperationException("Quarantine unavailable");
+    _failures.SaveBatchAsync(Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>())
+      .ThrowsAsync(error);
+
+    // Act
+    InvalidOperationException result = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+
+    // Assert
+    Assert.Same(error, result);
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1), TestContext.Current.CancellationToken);
+    await _scraper.DidNotReceive().GetCategoryProductsAsync(
+      _command.MarketName, "Later", _command.PostalCode, Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task Handle_DoesNotSaveQuarantineWhenProductBatchFails() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid" };
+    _processor.Process(invalid).Returns(_ => throw new InvalidObservationPriceException());
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([_raw, invalid]);
+    _products.SaveBatchAsync(Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>())
+      .ThrowsAsync(new InvalidOperationException("Catalogue unavailable"));
 
     // Act / Assert
-    await Assert.ThrowsAsync<FormatException>(() => _handler.Handle(_command, TestContext.Current.CancellationToken));
+    await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+    await _failures.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task Handle_SkipsSharedDomainFailureAndSavesValidProducts() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid quantity" };
+    var error = new InvalidQuantityAmountException(-1m);
+    _processor.Process(invalid).Returns(_ => throw error);
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([invalid, _raw]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == invalid && batch.Single().ErrorMessage == error.Message && batch.Single().Diagnostics == error.ToString()),
+      TestContext.Current.CancellationToken);
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 &&
+        batch.Single().IsNamed(_processed.Name)), TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_RetainsOriginalFailedFieldsWithoutNormalization() {
+    // Arrange
+    var invalid = new RawProductObservation(
+      "  Leche €  ", "  unknown € ", " Lácteos ", " Leche ", " /image ", null);
+    var error = new InvalidObservationPriceException();
+    _processor.Process(invalid).Returns(_ => throw error);
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([invalid]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        ReferenceEquals(batch.Single().Sources.Single(), invalid) && batch.Single().ErrorMessage == error.Message && batch.Single().Diagnostics == error.ToString() &&
+        batch.Single().MarketId == _marketId && batch.Single().Category == _raw.Category &&
+        batch.Single().ObservedOn == _observedOn), TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_SkipsUnknownBrandAndSavesOtherProducts() {
+    // Arrange
+    RawProductObservation unknown = _raw with { Name = "Unknown" };
+    _processor.Process(unknown).Returns(_processed with { Name = unknown.Name, BrandName = "Missing" });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([unknown, _raw]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1 &&
+        batch.Single().IsNamed(_processed.Name)), TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_SkipsInvalidProductNameAndSavesOtherProducts() {
+    // Arrange
+    RawProductObservation invalid = _raw with { Name = "Invalid" };
+    _processor.Process(invalid).Returns(_processed with { Name = " " });
+    _scraper.GetCategoryProductsAsync(_command.MarketName, _raw.Category,
+      _command.PostalCode, Arg.Any<CancellationToken>()).Returns([invalid, _raw]);
+
+    // Act
+    await _handler.Handle(_command, TestContext.Current.CancellationToken);
+
+    // Assert
+    await _failures.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<QuarantinedProductObservation>>(batch => batch.Count == 1 &&
+        batch.Single().Sources.Single() == invalid && batch.Single().ErrorCode == "Market.Product.Name.Invalid"),
+      TestContext.Current.CancellationToken);
+    await _products.Received(1).SaveBatchAsync(
+      Arg.Is<IReadOnlyCollection<Product>>(batch => batch.Count == 1), TestContext.Current.CancellationToken);
+  }
+
+  [Fact]
+  public async Task Handle_PropagatesProcessorCancellationWithoutReportingProductFailure() {
+    // Arrange
+    var error = new OperationCanceledException();
+    _processor.Process(_raw).Returns(_ => throw error);
+
+    // Act
+    OperationCanceledException result = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+
+    // Assert
+    Assert.Same(error, result);
+    await _failures.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
+    await _products.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
+  }
+
+  [Fact]
+  public async Task Handle_PropagatesBrandRepositoryFailureWithoutReportingProductFailure() {
+    // Arrange
+    var error = new InvalidOperationException("Database unavailable");
+    _brands.ResolveBrandsAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+      .ThrowsAsync(error);
+
+    // Act
+    InvalidOperationException result = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+      _handler.Handle(_command, TestContext.Current.CancellationToken));
+
+    // Assert
+    Assert.Same(error, result);
+    await _failures.DidNotReceive().SaveBatchAsync(
+      Arg.Any<IReadOnlyCollection<QuarantinedProductObservation>>(), Arg.Any<CancellationToken>());
     await _products.DidNotReceive().SaveBatchAsync(
       Arg.Any<IReadOnlyCollection<Product>>(), Arg.Any<CancellationToken>());
   }

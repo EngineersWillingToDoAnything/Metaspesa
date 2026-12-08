@@ -153,7 +153,7 @@ public class PersistenceSnapshotTests {
     // Arrange
     var database = Assembly.Load("Database");
     string repositoryName = $"Metaspesa.Database.Repositories.PostgreSql{aggregateType.Name}Repository";
-    string[] writeMethods = ["SaveAsync", "SaveBatchAsync", "InsertProductsAsync", "InsertFormatsAsync", "InsertSnapshotsAsync"];
+    string[] writeMethods = ["SaveAsync", "SaveBatchAsync", "InsertProductsAsync", "InsertFormatsAsync", "InsertSnapshotsAsync", "UpdateObservationDatesAsync"];
     string[] snapshotNames = [.. typeof(User).Assembly.GetTypes()
       .Where(type => type.Name.EndsWith("Primitives", StringComparison.Ordinal))
       .Select(DependencyAnalysis.TypeName)];

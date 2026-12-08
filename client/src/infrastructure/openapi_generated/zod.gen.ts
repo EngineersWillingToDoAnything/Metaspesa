@@ -157,6 +157,10 @@ export const zRenameShoppingListRequest = z.object({
     name: z.string()
 });
 
+export const zReplayFailedObservationsRequest = z.object({
+    observedOn: z.iso.date()
+});
+
 /**
  * One product format to add to a shopping list.
  */
@@ -304,6 +308,8 @@ export const zCreateBrandBody = zCreateBrandRequest;
  * Brand created with a server-generated ID.
  */
 export const zCreateBrandResponse2 = zCreateBrandResponse;
+
+export const zReplayFailedObservationsBody = zReplayFailedObservationsRequest;
 
 /**
  * Shopping list summaries; the collection can be empty.

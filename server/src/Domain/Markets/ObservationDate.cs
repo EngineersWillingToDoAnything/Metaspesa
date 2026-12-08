@@ -15,6 +15,10 @@ public readonly record struct ObservationDate(
 
   public int CompareTo(ObservationDate other) => Value.CompareTo(other.Value);
 
+  internal bool IsLaterThan(DateOnly rawObservedOn) {
+    return Value > rawObservedOn;
+  }
+
   public static bool operator <(ObservationDate left, ObservationDate right) => left.CompareTo(right) < 0;
   public static bool operator >(ObservationDate left, ObservationDate right) => left.CompareTo(right) > 0;
   public static bool operator <=(ObservationDate left, ObservationDate right) => left.CompareTo(right) <= 0;

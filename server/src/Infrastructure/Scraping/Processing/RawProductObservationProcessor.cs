@@ -1,5 +1,6 @@
 using System.Globalization;
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.Application.Abstractions.Markets.Errors;
 
 namespace Metaspesa.Infrastructure.Scraping.Processing;
 
@@ -21,8 +22,7 @@ internal sealed class RawProductObservationProcessor(
       nameCleaner.Clean(observation.Name));
 
     decimal price = ParsePrice(observation);
-    var image = new Uri(TextSanitizer.Sanitize(observation.ImageUrl),
-      UriKind.Absolute);
+    Uri image = ParseImage(observation);
 
     return new ProcessedProductObservation(
       brand.ProductName,
@@ -33,12 +33,28 @@ internal sealed class RawProductObservationProcessor(
       image);
   }
 
+  private static Uri ParseImage(RawProductObservation observation) {
+    string sanitizedUrl = TextSanitizer.Sanitize(observation.ImageUrl);
+    if (
+      Uri.TryCreate(sanitizedUrl, UriKind.Absolute, out Uri? image) &&
+      image.IsWellFormedOriginalString()
+    ) {
+      return image;
+    }
+
+    throw new InvalidObservationImageException(observation.ImageUrl);
+  }
+
   private static decimal ParsePrice(RawProductObservation observation) {
-    string priceText = observation.PriceText.Trim().TrimEnd('€').Trim();
-    decimal price = decimal.Parse(
-      priceText.Replace(',', '.'),
-      NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-      CultureInfo.InvariantCulture);
-    return price;
+    string priceText = observation.PriceText.Trim()
+      .TrimEnd('€')
+      .Trim()
+      .Replace(',', '.');
+
+    const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+    if (decimal.TryParse(priceText, Style, CultureInfo.InvariantCulture, out decimal price)) {
+      return price;
+    }
+    throw new InvalidObservationPriceException(observation.PriceText);
   }
 }

@@ -28,12 +28,13 @@ public static class ProductDbEntityTest {
         Quantity = format.Quantity,
         UnitOfMeasure = format.UnitOfMeasure,
         ImageUrl = format.ImageUrl!,
-        PriceSnapshots = [new PriceSnapshotDbEntity {
-          Id = format.LatestSnapshot.Id,
+        LastObservedOn = format.LastObservedOn,
+        PriceSnapshots = [.. format.History.Select(snapshot => new PriceSnapshotDbEntity {
+          Id = snapshot.Id,
           ProductFormatId = format.Id,
-          PriceAmount = format.LatestSnapshot.Price,
-          ObservedOn = format.LatestSnapshot.ObservedOn,
-        }],
+          PriceAmount = snapshot.Price,
+          ObservedOn = snapshot.ObservedOn,
+        })],
       })],
     };
 

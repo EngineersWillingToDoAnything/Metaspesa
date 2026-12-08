@@ -27,11 +27,14 @@ public class DomainModelBoundaryTests {
     Assert.Empty(violations);
   }
 
-  [Fact(DisplayName = "Product format snapshot contains only pending price observations as a collection")]
-  public void ProductFormatSnapshot_ContainsOnlyPendingSnapshotCollection() {
+  [Fact(DisplayName = "Product format snapshot separates loaded history from pending observations")]
+  public void ProductFormatSnapshot_ContainsHistoryAndPendingCollections() {
     // Arrange
     Type productFormatType = typeof(ProductFormatPrimitives);
-    string[] expectedCollections = [nameof(ProductFormatPrimitives.PendingSnapshots)];
+    string[] expectedCollections = [
+      nameof(ProductFormatPrimitives.History),
+      nameof(ProductFormatPrimitives.PendingSnapshots)
+    ];
 
     // Act
     string[] snapshotCollections = [.. productFormatType.GetProperties()
@@ -54,16 +57,17 @@ public class DomainModelBoundaryTests {
     Assert.DoesNotContain(typeof(ProductFormatId), referencedTypes);
   }
 
-  [Fact(DisplayName = "Product format snapshot contains its latest price observation")]
-  public void ProductFormatSnapshot_ContainsLatestSnapshot() {
+  [Fact(DisplayName = "Product format snapshot stores observations only in collections")]
+  public void ProductFormatSnapshot_DoesNotDuplicateLatestSnapshot() {
     // Arrange
     Type productFormatType = typeof(ProductFormatPrimitives);
 
     // Act
-    Type? snapshotType = productFormatType.GetProperty(nameof(ProductFormatPrimitives.LatestSnapshot))?.PropertyType;
+    PropertyInfo[] individualSnapshots = [.. productFormatType.GetProperties()
+      .Where(property => property.PropertyType == typeof(PriceSnapshotPrimitives))];
 
     // Assert
-    Assert.Equal(typeof(PriceSnapshotPrimitives), snapshotType);
+    Assert.Empty(individualSnapshots);
   }
 
   private static IEnumerable<Type> ReferencedTypes(Type type) {

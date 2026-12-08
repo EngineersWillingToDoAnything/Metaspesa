@@ -295,6 +295,10 @@ export type RenameShoppingListRequest = {
     name: string;
 };
 
+export type ReplayFailedObservationsRequest = {
+    observedOn: string;
+};
+
 /**
  * One product format to add to a shopping list.
  */
@@ -705,6 +709,49 @@ export type CreateBrandResponses = {
 };
 
 export type CreateBrandResponse2 = CreateBrandResponses[keyof CreateBrandResponses];
+
+export type ReplayFailedObservationsData = {
+    body: ReplayFailedObservationsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/markets/observations/replay';
+};
+
+export type ReplayFailedObservationsErrors = {
+    /**
+     * Invalid observation date or request.
+     */
+    400: ProblemDetails;
+    /**
+     * Authentication is required.
+     */
+    401: unknown;
+    /**
+     * CatalogAdmin or an allowed session-cookie origin is required.
+     */
+    403: unknown;
+    /**
+     * An earlier date has unresolved incidents. Includes requestedDate and earliestUnresolvedDate.
+     */
+    409: ProblemDetails;
+    /**
+     * Some incidents remain rejected. Successful observations and all replay outcomes have been saved.
+     */
+    422: ProblemDetails;
+    /**
+     * An unexpected processing or persistence failure occurred.
+     */
+    500: ProblemDetails;
+};
+
+export type ReplayFailedObservationsError = ReplayFailedObservationsErrors[keyof ReplayFailedObservationsErrors];
+
+export type ReplayFailedObservationsResponses = {
+    /**
+     * Replay completed with an empty response body, including when no incidents match.
+     */
+    200: unknown;
+};
 
 export type GetShoppingListsData = {
     body?: never;

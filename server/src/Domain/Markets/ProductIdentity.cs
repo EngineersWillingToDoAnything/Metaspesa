@@ -5,10 +5,10 @@ public readonly record struct ProductIdentity(
   BrandId BrandId,
   ProductName Name
 ) {
-  internal static ProductIdentity Create(ProductObservationParams observation) {
+  public static ProductIdentity Create(Guid marketId, Guid brandId, string name) {
     return new ProductIdentity(
-      MarketId.Create(observation.MarketId),
-      BrandId.Create(observation.BrandId),
-      ProductName.Create(observation.ProductName));
+      MarketId.Create(marketId),
+      BrandId.Create(brandId),
+      ProductName.Create(name));
   }
 };

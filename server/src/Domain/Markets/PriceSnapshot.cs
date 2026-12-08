@@ -41,6 +41,9 @@ public sealed class PriceSnapshot {
 
   public bool HasSamePrice(Money price) => _price == price;
 
+  internal PriceSnapshot DuplicateOn(ObservationDate observedOn) =>
+    Create(_price, observedOn);
+
   internal bool MatchesObservation(decimal price, DateOnly observedOn) =>
     _price.Amount == price && _observedOn.Value == observedOn;
 
@@ -49,7 +52,9 @@ public sealed class PriceSnapshot {
 
   public bool IsLaterThan(ObservationDate observedOn) => _observedOn > observedOn;
 
-  private bool WasObservedOn(ObservationDate observedOn) => _observedOn == observedOn;
+  internal bool WasObservedOn(ObservationDate observedOn) => _observedOn == observedOn;
+
+  internal int CompareChronologicallyTo(PriceSnapshot other) => _observedOn.CompareTo(other._observedOn);
 }
 
 public sealed record PriceSnapshotPrimitives(Guid Id, decimal Price, DateOnly ObservedOn);
