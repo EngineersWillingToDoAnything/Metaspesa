@@ -4,8 +4,8 @@
 services:
   grafana:
     environment:
-      GRAFANA_DB_PASSWORD: "${GRAFANA_DB_PASSWORD:?Set GRAFANA_DB_PASSWORD in root .env}"
-      POSTGRES_DB: "${POSTGRES_DB:?Set POSTGRES_DB in root .env}"
+      GRAFANA_DB_PASSWORD: "${GRAFANA_DB_PASSWORD:?Set GRAFANA_DB_PASSWORD in apps/.env}"
+      POSTGRES_DB: "${POSTGRES_DB:?Set POSTGRES_DB in apps/.env}"
     volumes:
       - ${METASPESA_TELEMETRY_DIR:-../telemetry}/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ${METASPESA_TELEMETRY_DIR:-../telemetry}/grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro

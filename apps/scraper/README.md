@@ -9,7 +9,7 @@ Compose runs this API; the server owns processing, persistence, and scheduling.
 
 ## Run locally
 
-Run these commands from `scraper/`, using Python from `.python-version` and a
+Run these commands from `apps/scraper/`, using Python from `.python-version` and a
 current version of uv.
 
 PowerShell:
@@ -56,7 +56,7 @@ curl.exe -i "http://localhost:8000/api/v1/markets/Alcampo/categories/Fruta%20%2F
 
 Both requests have no body. `market_name` identifies the retailer; the existing
 extractors support `Alcampo` and `Mercadona`. `postal_code` is required and must be
-nonempty. Supported markets are defined in `MarketWebScraperFactory`. Run from `scraper/` so the
+nonempty. Supported markets are defined in `MarketWebScraperFactory`. Run from `apps/scraper/` so the
 configuration file can be found.
 
 Category matching is case-sensitive. Each request selects the postal code and
@@ -117,7 +117,7 @@ array. Existing retailer retry and skip policies remain unchanged.
 
 ## Run the API in Docker
 
-From `scraper/`, with the environment variable set as above:
+From `apps/scraper/`, with the environment variable set as above:
 
 ```sh
 docker build -t metaspesa-scraper .
@@ -164,7 +164,7 @@ uv run python src/export_openapi.py
 uv run python src/export_openapi.py --check
 ```
 
-Run the focused adapter/handler unit tests and static checks from `scraper/`:
+Run the focused adapter/handler unit tests and static checks from `apps/scraper/`:
 
 ```sh
 uv run pytest test/api

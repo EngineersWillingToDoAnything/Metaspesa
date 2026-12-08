@@ -13,6 +13,9 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
+COPY --from=server_contract /openapi.yaml /server/src/RestApi/openapi.yaml
+RUN pnpm run generate-api
+
 RUN pnpm run build
 
 FROM node:26.13.1-alpine AS runner

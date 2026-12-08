@@ -52,6 +52,8 @@ services:
     build:
       context: ./client
       dockerfile: Dockerfile
+      additional_contexts:
+        server_contract: ./server/src/RestApi
       args:
         NEXT_PUBLIC_REST_API_URL: http://localhost:4001/api/v1
     ports:

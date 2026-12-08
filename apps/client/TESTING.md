@@ -23,12 +23,12 @@ Tests are split by cost and system boundary.
 Start required services from repository root against a fresh test database:
 
 ```powershell
-docker compose up -d db
-docker compose --profile tools run --rm -e SEED_PROFILE=integration migrations
-docker compose up -d server
+docker compose -f apps/compose.yaml up -d db
+docker compose -f apps/compose.yaml --profile tools run --rm -e SEED_PROFILE=integration migrations
+docker compose -f apps/compose.yaml up -d server
 ```
 
-Then run integration tests from `client/`:
+Then run integration tests from `apps/client/`:
 
 ```powershell
 $env:REST_API_URL = 'http://localhost:4001/api/v1'
@@ -36,7 +36,7 @@ pnpm run test:integration
 ```
 
 - E2E smoke: `pnpm run test:e2e`
-  - Stack: Playwright Chromium against Next.js plus real backend.
+  - Stack: Playwright Firefox against Next.js plus real backend.
   - Scope: page smoke, register/login, market search, product add modal when products exist, shopping navigation.
 
 - Visual: `pnpm run test:visual`
@@ -45,13 +45,13 @@ pnpm run test:integration
 
 E2E and visual specs live under `test/e2e` so every test type is grouped under one tree.
 
-For full-stack browser tests, run the app stack first, for example:
+For full-stack browser tests, run the app stack from the repository root.
 
 ```powershell
-docker compose -f ../compose.yaml -f ../compose.e2e.yaml up --build
+docker compose -f apps/compose.yaml up --build -d
 ```
 
-Then from `client/`, run Playwright with:
+Then run Playwright from `apps/client/`.
 
 ```powershell
 $env:PLAYWRIGHT_START_SERVER = 'false'
