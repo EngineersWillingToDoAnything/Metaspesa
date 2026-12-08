@@ -18,8 +18,6 @@ node_modules
 coverage
 playwright-report/
 test-results/
-client/playwright-report/
-client/test-results/
 
 # next.js
 .next/
@@ -52,10 +50,10 @@ next-env.d.ts
 # .NET generated files
 bin/
 obj/
-server/src/Infrastructure/Scraping/Generated/
+apps/server/**/Generated/
 
 # client generated REST files
-client/**/openapi_generated/
+apps/client/**/openapi_generated/
 
 # python generated files
 __pycache__
@@ -69,7 +67,7 @@ __pycache__
 .coverage
 
 # temporary product files
-scraper/data/
+apps/scraper/data/
 
 # docker secrets (local copies)
 secrets/

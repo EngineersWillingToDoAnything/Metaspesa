@@ -1,4 +1,4 @@
-# Optional application export; merge with root compose.yaml, never the LGTM stack.
+# Optional application export; merge with apps/compose.yaml.
 # Start observability first: it owns the external network consumed here.
 x-telemetry-environment: &telemetry-environment
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-https://alloy:4317}
@@ -30,7 +30,7 @@ services:
   db:
     # Needed only for the consumer-owned Grafana PostgreSQL datasource.
     volumes:
-      - ./telemetry/db/init:/docker-entrypoint-initdb.d
+      - ../telemetry/db/init:/docker-entrypoint-initdb.d
     networks:
       - default
       - telemetry
@@ -42,8 +42,8 @@ networks:
 
 secrets:
   telemetry_ca:
-    file: ${OBSERVABILITY_SECRETS_DIR:-./observability/secrets}/telemetry_ca.crt
+    file: ${OBSERVABILITY_SECRETS_DIR:-../observability/secrets}/telemetry_ca.crt
   telemetry_client_cert:
-    file: ${OBSERVABILITY_SECRETS_DIR:-./observability/secrets}/telemetry_client.crt
+    file: ${OBSERVABILITY_SECRETS_DIR:-../observability/secrets}/telemetry_client.crt
   telemetry_client_key:
-    file: ${OBSERVABILITY_SECRETS_DIR:-./observability/secrets}/telemetry_client.key
+    file: ${OBSERVABILITY_SECRETS_DIR:-../observability/secrets}/telemetry_client.key

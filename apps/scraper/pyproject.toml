@@ -2,7 +2,7 @@
 name = "scraper"
 version = "0.1.0"
 description = "HTTP API for extracting supermarket catalogue data."
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "beautifulsoup4>=4.15.0",

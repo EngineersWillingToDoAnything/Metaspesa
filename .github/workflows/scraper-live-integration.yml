@@ -2,7 +2,7 @@ name: Scraper live integration
 
 on:
   schedule:
-    - cron: "0 5 * * 1" # Mondays at 05:00 UTC
+    - cron: "0 5 * * 1"
   workflow_dispatch:
 
 concurrency:
@@ -28,29 +28,29 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          python-version-file: apps/scraper/.python-version
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-          cache-dependency-glob: scraper/uv.lock
+          cache-dependency-glob: apps/scraper/uv.lock
 
       - name: Install dependencies
         run: uv sync --frozen
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Cache Playwright browsers
         id: playwright-cache
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('scraper/uv.lock') }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/scraper/uv.lock') }}
 
       - name: Install Firefox and system dependencies
         run: uv run playwright install --with-deps firefox
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Test live retailers
         run: uv run pytest -m integration
-        working-directory: scraper
+        working-directory: apps/scraper

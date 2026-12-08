@@ -1,16 +1,16 @@
 # REST API contract
 
-`server/src/RestApi/openapi.yaml` is the source for client API generation. The
+`apps/server/src/RestApi/openapi.yaml` is the source for client API generation. The
 server build keeps it updated. Do not edit `openapi_generated/` by hand.
 
-Run `pnpm run generate-api` from `client/` after server contract changes. It
+Run `pnpm run generate-api` from `apps/client/` after server contract changes. It
 generates TypeScript types and Zod schemas from the server YAML.
 
 Docker generates these files during the client build. To build the client
 image directly, run this command from the repository root:
 
 ```sh
-docker build --build-context server_contract=./server/src/RestApi -f client/Dockerfile ./client
+docker build --build-context server_contract=./apps/server/src/RestApi -f apps/client/Dockerfile ./apps/client
 ```
 
 OpenAPI 3.1 cannot describe HTTP `QUERY` operations. Product-query request

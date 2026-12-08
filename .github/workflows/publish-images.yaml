@@ -13,23 +13,23 @@ jobs:
         include:
           - name: server
             image: gianluisdiana/metaspesa_server
-            context: ./server
-            dockerfile: ./server/src/RestApi/Dockerfile
+            context: ./apps/server
+            dockerfile: ./apps/server/src/RestApi/Dockerfile
 
           - name: migrations
             image: gianluisdiana/metaspesa_migrations
-            context: ./server
-            dockerfile: ./server/src/MigrationService/Dockerfile
+            context: ./apps/server
+            dockerfile: ./apps/server/src/MigrationService/Dockerfile
 
           - name: client
             image: gianluisdiana/metaspesa_client
-            context: ./client
-            dockerfile: ./client/Dockerfile
+            context: ./apps/client
+            dockerfile: ./apps/client/Dockerfile
 
           - name: scraper
             image: gianluisdiana/metaspesa_scraper
-            context: ./scraper
-            dockerfile: ./scraper/Dockerfile
+            context: ./apps/scraper
+            dockerfile: ./apps/scraper/Dockerfile
 
     steps:
       - name: Checkout
@@ -54,8 +54,8 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           build-contexts: |
-            scraper_contract=./scraper/openapi
-            server_contract=./server/src/RestApi
+            scraper_contract=./apps/scraper/openapi
+            server_contract=./apps/server/src/RestApi
           push: true
           tags: |
             ${{ matrix.image }}:${{ steps.version.outputs.VERSION }}

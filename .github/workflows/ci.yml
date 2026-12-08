@@ -25,9 +25,9 @@ jobs:
 
       - name: Validate application Compose models
         run: |
-          cp .env.example .env
-          docker compose --env-file .env.example config --quiet
-          docker compose --env-file .env.example -f compose.yaml -f telemetry/compose.yaml config --quiet
+          cp apps/.env.example apps/.env
+          docker compose --env-file apps/.env.example -f apps/compose.yaml config --quiet
+          docker compose --env-file apps/.env.example -f apps/compose.yaml -f telemetry/compose.yaml config --quiet
 
       - name: Validate Metaspesa recording rules
         run: docker run --rm --entrypoint /bin/promtool --volume "${GITHUB_WORKSPACE}/telemetry/mimir/rules:/rules:ro" prom/prometheus:v3.15.0 check rules /rules/anonymous/metaspesa.yaml
@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: server
+        working-directory: apps/server
 
     steps:
       - name: Check out repository
@@ -47,13 +47,13 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          global-json-file: server/global.json
+          global-json-file: apps/server/global.json
 
       - name: Cache NuGet packages
         uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('server/Directory.Packages.props', 'server/**/*.csproj', 'server/.config/dotnet-tools.json') }}
+          key: ${{ runner.os }}-nuget-${{ hashFiles('apps/server/Directory.Packages.props', 'apps/server/**/*.csproj', 'apps/server/.config/dotnet-tools.json') }}
           restore-keys: ${{ runner.os }}-nuget-
 
       - name: Generate scraper client
@@ -80,38 +80,38 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          package_json_file: client/package.json
+          package_json_file: apps/client/package.json
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: client/package.json
+          node-version-file: apps/client/package.json
           cache: pnpm
-          cache-dependency-path: client/pnpm-lock.yaml
+          cache-dependency-path: apps/client/pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        working-directory: client
+        working-directory: apps/client
 
       - name: Generate open API type
         run: pnpm run generate-api
-        working-directory: client
+        working-directory: apps/client
 
       - name: Check lint and formatting
         run: pnpm run lint
-        working-directory: client
+        working-directory: apps/client
 
       - name: Check types
         run: pnpm run typecheck
-        working-directory: client
+        working-directory: apps/client
 
       - name: Build production client
         run: pnpm run build
-        working-directory: client
+        working-directory: apps/client
 
       - name: Test client
         run: pnpm run test
-        working-directory: client
+        working-directory: apps/client
 
   scraper-quality:
     name: Scraper quality
@@ -125,37 +125,37 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version-file: scraper/.python-version
+          python-version-file: apps/scraper/.python-version
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-          cache-dependency-glob: scraper/uv.lock
+          cache-dependency-glob: apps/scraper/uv.lock
 
       - name: Install dependencies
         run: uv sync --frozen
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Check scraper OpenAPI contract
         run: uv run python src/export_openapi.py --check
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Check lint
         run: uv run ruff check src test
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Check formatting
         run: uv run ruff format --check src test
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Check types with Pyright
         run: uv run pyright src test
-        working-directory: scraper
+        working-directory: apps/scraper
 
       - name: Test scraper without live retailers
         run: uv run pytest -m "not integration"
-        working-directory: scraper
+        working-directory: apps/scraper
 
   docker-build:
     name: Docker build (${{ matrix.name }})
@@ -167,20 +167,20 @@ jobs:
       matrix:
         include:
           - name: server
-            context: ./server
-            dockerfile: ./server/src/RestApi/Dockerfile
+            context: ./apps/server
+            dockerfile: ./apps/server/src/RestApi/Dockerfile
 
           - name: migrations
-            context: ./server
-            dockerfile: ./server/src/MigrationService/Dockerfile
+            context: ./apps/server
+            dockerfile: ./apps/server/src/MigrationService/Dockerfile
 
           - name: client
-            context: ./client
-            dockerfile: ./client/Dockerfile
+            context: ./apps/client
+            dockerfile: ./apps/client/Dockerfile
 
           - name: scraper
-            context: ./scraper
-            dockerfile: ./scraper/Dockerfile
+            context: ./apps/scraper
+            dockerfile: ./apps/scraper/Dockerfile
 
     steps:
       - name: Check out repository
@@ -195,8 +195,8 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           build-contexts: |
-            scraper_contract=./scraper/openapi
-            server_contract=./server/src/RestApi
+            scraper_contract=./apps/scraper/openapi
+            server_contract=./apps/server/src/RestApi
           push: false
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
@@ -221,17 +221,17 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          package_json_file: client/package.json
+          package_json_file: apps/client/package.json
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: client/package.json
+          node-version-file: apps/client/package.json
           cache: pnpm
-          cache-dependency-path: client/pnpm-lock.yaml
+          cache-dependency-path: apps/client/pnpm-lock.yaml
 
       - name: Install client dependencies
-        working-directory: client
+        working-directory: apps/client
         run: |
           pnpm install --frozen-lockfile
           pnpm run generate-api
@@ -259,10 +259,10 @@ jobs:
       - name: Run migrations and seed integration fixtures
         run: |
           docker build \
-            --file server/src/MigrationService/Dockerfile \
-            --build-context scraper_contract=./scraper/openapi \
+            --file apps/server/src/MigrationService/Dockerfile \
+            --build-context scraper_contract=./apps/scraper/openapi \
             --tag metaspesa-migrations-ci \
-            server
+            apps/server
 
           docker run \
             --rm \
@@ -274,10 +274,10 @@ jobs:
       - name: Build API
         run: |
           docker build \
-            --file server/src/RestApi/Dockerfile \
-            --build-context scraper_contract=./scraper/openapi \
+            --file apps/server/src/RestApi/Dockerfile \
+            --build-context scraper_contract=./apps/scraper/openapi \
             --tag metaspesa-server-ci \
-            server
+            apps/server
 
       - name: Start APIs
         run: |
@@ -312,7 +312,7 @@ jobs:
           exit 1
 
       - name: Run client integration tests
-        working-directory: client
+        working-directory: apps/client
         env:
           REST_API_URL: http://localhost:4001/api/v1
         run: pnpm run test:integration

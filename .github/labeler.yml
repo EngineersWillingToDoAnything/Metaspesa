@@ -1,27 +1,27 @@
 component/client:
   - changed-files:
-      - any-glob-to-any-file: "client/**"
+      - any-glob-to-any-file: "apps/client/**"
 
 component/scraper:
   - changed-files:
-      - any-glob-to-any-file: "scraper/**"
+      - any-glob-to-any-file: "apps/scraper/**"
 
 component/server:
   - changed-files:
-      - any-glob-to-any-file: "server/**"
+      - any-glob-to-any-file: "apps/server/**"
 
 component/db:
   - changed-files:
       - any-glob-to-any-file:
-          - "server/src/Database/Entities/**"
-          - "server/src/Database/Configurations/**"
+          - "apps/server/src/Database/Entities/**"
+          - "apps/server/src/Database/Configurations/**"
           - "docs/schema.dbml"
 
 context/markets:
   - changed-files:
       - any-glob-to-any-file:
-          - "server/**/Markets/**"
+          - "apps/server/**/Markets/**"
 
 context/shopping:
   - changed-files:
-      - any-glob-to-any-file: "server/**/Shopping/**"
+      - any-glob-to-any-file: "apps/server/**/Shopping/**"
