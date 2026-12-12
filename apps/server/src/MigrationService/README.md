@@ -1,6 +1,6 @@
 # Integration seed
 
-Set `SEED_PROFILE=integration` when running MigrationService against an integration-test database. The service migrates first, then inserts the fixtures below in one transaction. An absent, empty, or other profile only runs migrations. A seed error fails the process.
+Set `SEED_PROFILE=integration` when running MigrationService against an integration-test database. The service migrates first, then inserts the fixtures below in one transaction. A seed error fails the process.
 
 | Market | Product | Brand | Format | Price (EUR) | Observed on |
 | --- | --- | --- | --- | ---: | --- |
@@ -9,3 +9,12 @@ Set `SEED_PROFILE=integration` when running MigrationService against an integrat
 | Integration Market B | Integration Pasta | Integration Brand | 1 kg | 3.40 | 2026-01-01 |
 
 Rerunning the seed preserves existing fixture rows. Tests should create their own users, shopping lists, and purchases.
+
+## Mercadona catalogue seed
+
+Set `SEED_PROFILE=mercadona` for the first private deployment. After migrations,
+the runner inserts Mercadona and the brands defined in the shipped server's
+`ProductProcessing:KnownBrands` settings. The seed preserves existing rows and
+runs in one transaction. Products and prices arrive through ingestion.
+
+An absent, empty, or unrecognized seed profile only runs migrations.
