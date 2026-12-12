@@ -1,0 +1,9 @@
+[Unit]
+Description=Pull the latest published Metaspesa images
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/metaspesa/pull-release.py
+TimeoutStartSec=30min

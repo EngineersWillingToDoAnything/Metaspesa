@@ -3,6 +3,9 @@ version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/apps/client"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
       - "component/client"
@@ -26,6 +29,9 @@ updates:
 
   - package-ecosystem: "uv"
     directory: "/apps/scraper"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
       - "component/scraper"
@@ -49,6 +55,9 @@ updates:
 
   - package-ecosystem: "nuget"
     directory: "/apps/server"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
       - "component/server"
@@ -67,6 +76,9 @@ updates:
 
   - package-ecosystem: "dotnet-sdk"
     directory: "/apps/server"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
       - "component/server"
@@ -78,6 +90,9 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
     schedule:
@@ -88,6 +103,9 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "docker"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
     directories:
@@ -103,6 +121,9 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: "docker-compose"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
     labels:
       - "dependencies"
     directories:

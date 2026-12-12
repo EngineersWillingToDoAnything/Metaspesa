@@ -8,7 +8,7 @@ x-private-service: &private-service
 services:
   server:
     <<: *private-service
-    image: gianluisdiana/metaspesa_rest_api:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    image: ${METASPESA_SERVER_IMAGE:-gianluisdiana/metaspesa_rest_api:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}}
     pull_policy: never
     environment:
       ASPNETCORE_ENVIRONMENT: Production
@@ -20,12 +20,12 @@ services:
     ports: !reset []
 
   migrations:
-    image: gianluisdiana/metaspesa_migrations:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    image: ${METASPESA_MIGRATIONS_IMAGE:-gianluisdiana/metaspesa_migrations:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}}
     pull_policy: never
 
   client:
     <<: *private-service
-    image: gianluisdiana/metaspesa_client:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    image: ${METASPESA_CLIENT_IMAGE:-gianluisdiana/metaspesa_client:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}}
     pull_policy: never
     build:
       args:
@@ -36,7 +36,7 @@ services:
 
   scraper:
     <<: *private-service
-    image: gianluisdiana/metaspesa_scraper:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    image: ${METASPESA_SCRAPER_IMAGE:-gianluisdiana/metaspesa_scraper:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}}
     pull_policy: never
 
   db:
