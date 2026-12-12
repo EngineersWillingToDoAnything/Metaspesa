@@ -104,7 +104,7 @@ jobs:
             gh pr merge "$PR_NUMBER" \
               --repo "$GITHUB_REPOSITORY" \
               --match-head-commit "$HEAD_SHA" \
-              --merge
+              --squash
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

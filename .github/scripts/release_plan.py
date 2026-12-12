@@ -40,7 +40,7 @@ def main():
     if ancestor.returncode != 0:
         parser.error("release baseline must be an ancestor of the target")
     result = subprocess.run(
-        ["git", "log", "--format=%B%x00", f"{args.base}..{args.target}"],
+        ["git", "log", "--no-merges", "--format=%B%x00", f"{args.base}..{args.target}"],
         cwd=args.repo,
         check=True,
         capture_output=True,
