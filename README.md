@@ -76,6 +76,57 @@ http://localhost:3000 and the API at http://localhost:4001.
 docker compose -f apps/compose.yaml down
 ```
 
+## Manual private deployment
+
+Use the private Compose overlay with Tailscale Serve on the deployment host.
+Use Docker Engine 28 or newer on that host for
+[loopback port isolation](https://docs.docker.com/engine/network/port-publishing/)
+and Compose 2.24.4 or newer. Keep the existing local Compose commands for development.
+
+On an amd64 Linux builder or a Windows Docker Desktop Linux engine, copy
+`apps/.env.example` to `apps/.env` if needed for Compose to load the build
+configuration. From the repository root, run the following in a POSIX shell
+(use environment variables of the same names in PowerShell).
+
+```sh
+export METASPESA_VERSION="ideapad-$(git rev-parse --short HEAD)"
+export METASPESA_ORIGIN=https://ideapad.example.ts.net
+docker compose -f apps/compose.yaml -f apps/compose.private.yaml --profile tools build
+docker save -o metaspesa-images.tar \
+  "gianluisdiana/metaspesa_rest_api:$METASPESA_VERSION" \
+  "gianluisdiana/metaspesa_migrations:$METASPESA_VERSION" \
+  "gianluisdiana/metaspesa_client:$METASPESA_VERSION" \
+  "gianluisdiana/metaspesa_scraper:$METASPESA_VERSION"
+```
+
+Copy the archive and the Compose and proxy configuration to the host. Create
+the host's own `apps/.env` and JWT signing key using the local setup instructions
+above. In `apps/.env` set `METASPESA_VERSION` to the archive's tag,
+`METASPESA_ORIGIN` to the exact Tailscale HTTPS origin without a trailing slash,
+and `MARKET_SCRAPING_ENABLED=false` for the first boot. Keep the env file and
+JWT key readable only by the operator. Use a fresh tag for each distinct build.
+
+From the deployed checkout, run:
+
+```sh
+sudo docker load -i metaspesa-images.tar
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --wait db
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-build migrations
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --no-build --wait
+sudo tailscale serve --bg http://127.0.0.1:8088
+```
+
+Before inviting guests, configure [Tailscale grants](https://tailscale.com/docs/features/access-control/grants)
+for the host. Permit TCP 443 from the invited identities and TCP 22 only from the
+operator. Check for broad rules that would also grant access, and verify operator
+SSH before inviting guests. Keep Funnel disabled.
+
+Verify that Compose publishes only `127.0.0.1:8088`. From a phone on cellular,
+open the private HTTPS address, sign in, and save and reload a shopping-list edit.
+Verify that the guest cannot reach SSH or the raw application ports. Disconnect
+Tailscale and verify the app is unreachable. Reconnect and verify that revoking
+the guest's Tailscale access blocks app requests even with an existing session.
+
 ## Server scraper HTTP client
 
 Compose starts the [scraper API](apps/scraper/README.md) alongside the server.
