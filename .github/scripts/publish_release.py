@@ -81,7 +81,8 @@ def main():
     if len(drafts) > 1:
         raise RuntimeError("multiple drafts exist for this commit")
     if drafts:
-        tag = drafts[0]["tag_name"]
+        draft = drafts[0]
+        tag = draft["tag_name"]
         if required_version(tag) <= required_version(base):
             raise RuntimeError("draft is older than the latest release")
         for release in known:
@@ -118,39 +119,33 @@ def main():
             if version(existing):
                 command.extend(["--reserved", existing])
         tag = "v" + json.loads(run(*command).stdout)["version"]
-        run(
-            "gh",
-            "release",
-            "create",
-            tag,
-            "--draft",
-            "--target",
-            target,
-            "--title",
-            tag,
-            "--notes",
-            marker,
+        draft = json.loads(
+            run(
+                "gh",
+                "api",
+                "--method",
+                "POST",
+                f"repos/{repository}/releases",
+                "--raw-field",
+                f"tag_name={tag}",
+                "--raw-field",
+                f"target_commitish={target}",
+                "--raw-field",
+                f"name={tag}",
+                "--raw-field",
+                f"body={marker}",
+                "--field",
+                "draft=true",
+            ).stdout
         )
 
-    pages = json.loads(
-        run(
-            "gh",
-            "api",
-            "--paginate",
-            "--slurp",
-            f"repos/{repository}/releases?per_page=100",
-        ).stdout
-    )
-    matches = [
-        release
-        for page in pages
-        for release in page
-        if release["tag_name"] == tag and release["draft"]
-    ]
-    if len(matches) != 1 or matches[0].get("body") != marker:
-        raise RuntimeError("could not find the matching release draft")
-    release = matches[0]
-    assets = {asset["name"] for asset in release["assets"]}
+    if (
+        draft.get("tag_name") != tag
+        or draft.get("body") != marker
+        or draft.get("draft") is not True
+    ):
+        raise RuntimeError("GitHub returned an unexpected release draft")
+    assets = {asset["name"] for asset in draft["assets"]}
     images = {}
     with tempfile.TemporaryDirectory() as temporary:
         for name, (image_name, context, dockerfile) in IMAGES.items():
