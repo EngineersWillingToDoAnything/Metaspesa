@@ -2,7 +2,7 @@ from typing import override
 
 from opentelemetry import trace
 
-from infrastructure.web_driver import Selector, WebDriver
+from infrastructure.web_driver import NavigationWait, Selector, WebDriver
 
 
 class InstrumentedPlaywrightDriver(WebDriver):
@@ -11,11 +11,11 @@ class InstrumentedPlaywrightDriver(WebDriver):
         self.__tracer = trace.get_tracer("playwright")
 
     @override
-    async def get(self, url: str) -> None:
+    async def get(self, url: str, *, wait_until: NavigationWait = "load") -> None:
         with self.__tracer.start_as_current_span(
             "playwright.get", attributes={"url": url}
         ):
-            await self.__driver.get(url)
+            await self.__driver.get(url, wait_until=wait_until)
 
     @override
     async def refresh(self) -> None:

@@ -25,10 +25,7 @@ public static class ServiceDefaultExtensions {
 
     builder.Services.AddServiceDiscovery();
 
-    builder.Services.ConfigureHttpClientDefaults(http => {
-      http.AddStandardResilienceHandler();
-      http.AddServiceDiscovery();
-    });
+    builder.Services.ConfigureHttpClientDefaults(http => http.AddServiceDiscovery());
 
     return builder;
   }
