@@ -23,19 +23,16 @@ class PublishReleaseTests(unittest.TestCase):
             "body": f"Release commit: {TARGET}",
             "assets": [],
         }
-        listing = 0
 
         def fake_run(
             command: list[str] | tuple[str, ...], **kwargs: Any
         ) -> subprocess.CompletedProcess[str]:
-            nonlocal listing
             command = list(command)
             calls.append(command)
             if command[:3] == ["gh", "api", "--paginate"]:
-                listing += 1
-                return subprocess.CompletedProcess(
-                    command, 0, json.dumps([[] if listing == 1 else [draft]]), ""
-                )
+                return subprocess.CompletedProcess(command, 0, "[[]]", "")
+            if command[:4] == ["gh", "api", "--method", "POST"]:
+                return subprocess.CompletedProcess(command, 0, json.dumps(draft), "")
             if command[:2] == ["git", "rev-parse"]:
                 return subprocess.CompletedProcess(command, 0, "b" * 40, "")
             if len(command) > 1 and command[1].endswith("release_plan.py"):
