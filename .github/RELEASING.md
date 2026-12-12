@@ -8,7 +8,7 @@ The workflow reruns CI against the merged commit, then publishes four amd64 imag
 
 ## Repository setup
 
-After this workflow reaches `main`, add `Conventional PR title` and `Release planning` to the required checks and restrict the existing main branch ruleset to squash merges. Enable immutable releases in the repository settings before publishing, so published manifests and release tags cannot be changed.
+After this workflow reaches `main`, add `Conventional PR title` and `Release planning` to the required checks and restrict the existing main branch ruleset to squash merges. Add a commit-message rule requiring the same Conventional Commit types: a merger can edit the squash commit message after the PR title has passed its check. Enable immutable releases in the repository settings before publishing, so published manifests and release tags cannot be changed.
 
 ## Pull a release on the IdeaPad
 
