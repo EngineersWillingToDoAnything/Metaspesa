@@ -9,10 +9,12 @@ using Metaspesa.Infrastructure.Scraping.Processing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Kiota.Abstractions.Authentication;
 using Microsoft.Kiota.Http.HttpClientLibrary;
+using Polly;
 
 namespace Metaspesa.Infrastructure;
 
@@ -44,21 +46,45 @@ public static class InfrastructureDependencyInjection {
         "ScraperApi:BaseAddress must be an absolute HTTP or HTTPS URI")
       .Validate(options => !string.IsNullOrWhiteSpace(options.TokenSecretName),
         "ScraperApi:TokenSecretName must be provided")
-      .Validate(options => options.TimeoutSeconds > 0,
-        "ScraperApi:TimeoutSeconds must be greater than zero");
+      .Validate(options => options.TimeoutSeconds is > 0 and <= 43200,
+        "ScraperApi:TimeoutSeconds must be between 1 and 43200 seconds")
+      .Validate(options => options.MaxAttempts > 0,
+        "ScraperApi:MaxAttempts must be greater than zero")
+      .Validate(options => options.TotalTimeoutSeconds <= TimeSpan.FromDays(1).TotalSeconds,
+        "ScraperApi:TimeoutSeconds and MaxAttempts must fit within a 24-hour total timeout");
 
     services.AddTransient<ScraperAuthenticationHandler>();
-    services.AddHttpClient("ScraperApi", (provider, client) => {
-      ScraperApiOptions options = provider.GetRequiredService<IOptions<ScraperApiOptions>>().Value;
-      client.BaseAddress = options.BaseAddress;
-      client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
-    }).AddHttpMessageHandler<ScraperAuthenticationHandler>()
+    IHttpClientBuilder scraperClient = services.AddHttpClient("ScraperApi")
       .AddTypedClient(client => new HttpClientRequestAdapter(
           new AnonymousAuthenticationProvider(),
           parseNodeFactory: new ScraperJsonParseNodeFactory(),
           httpClient: client
         ) {
         BaseUrl = client.BaseAddress!.AbsoluteUri.TrimEnd('/'),
+      });
+
+    scraperClient.AddStandardResilienceHandler()
+      .Configure((resilience, provider) => {
+        ScraperApiOptions options = provider.GetRequiredService<IOptions<ScraperApiOptions>>().Value;
+        var timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+        resilience.AttemptTimeout.Timeout = timeout;
+        resilience.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(options.TotalTimeoutSeconds);
+        resilience.Retry.MaxDelay = TimeSpan.FromSeconds(ScraperApiOptions.MaximumRetryDelaySeconds);
+        if (options.MaxAttempts == 1) {
+          resilience.Retry.ShouldHandle = static _ => PredicateResult.False();
+        } else {
+          resilience.Retry.MaxRetryAttempts = options.MaxAttempts - 1;
+        }
+        if (resilience.CircuitBreaker.SamplingDuration < timeout * 2) {
+          resilience.CircuitBreaker.SamplingDuration = timeout * 2;
+        }
+      });
+
+    scraperClient.AddHttpMessageHandler<ScraperAuthenticationHandler>()
+      .ConfigureHttpClient((provider, client) => {
+        ScraperApiOptions options = provider.GetRequiredService<IOptions<ScraperApiOptions>>().Value;
+        client.BaseAddress = options.BaseAddress;
+        client.Timeout = TimeSpan.FromSeconds(options.TotalTimeoutSeconds);
       });
 
     services.AddScoped(provider => new ScraperApiClient(
@@ -90,10 +116,9 @@ public static class InfrastructureDependencyInjection {
     services.AddOptionsWithValidateOnStart<MarketScrapingOptions>()
       .BindConfiguration("MarketScraping")
       .PostConfigure<IConfiguration>((settings, configuration) => {
-        IConfigurationSection markets = configuration.GetSection("MarketScraping:Markets");
-        settings.Markets = markets.Value is string names
-          ? names.Split(',', StringSplitOptions.TrimEntries)
-          : markets.Get<string[]>() ?? settings.Markets;
+        if (configuration["MarketScraping:Markets"] is string markets) {
+          settings.Markets = markets.Split(',', StringSplitOptions.TrimEntries);
+        }
       })
       .Validate(settings => !settings.Enabled ||
         settings.Markets.Length > 0 && settings.Markets.All(

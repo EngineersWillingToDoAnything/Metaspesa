@@ -7,6 +7,7 @@ using Metaspesa.Infrastructure.Scraping;
 using Metaspesa.Infrastructure.Scraping.Generated;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Microsoft.Kiota.Abstractions;
 using Microsoft.Kiota.Abstractions.Authentication;
@@ -162,6 +163,57 @@ public sealed class HttpMarketScraperTests {
 
     // Assert
     Assert.Empty(products);
+  }
+
+  [Theory]
+  [InlineData("1", 1, 20)]
+  [InlineData("3", 3, 80)]
+  public async Task DependencyInjection_RetriesServiceUnavailableWithinConfiguredLimits(
+    string maxAttempts, int expectedAttempts, int expectedTotalSeconds
+  ) {
+    // Arrange
+    IConfiguration configuration = new ConfigurationBuilder()
+      .AddInMemoryCollection(new Dictionary<string, string?> {
+        ["ScraperApi:TimeoutSeconds"] = "20",
+        ["ScraperApi:MaxAttempts"] = maxAttempts,
+      })
+      .Build();
+    using var handler = new StubHttpHandler((_, _) => Task.FromResult(
+      JsonResponse("{}", HttpStatusCode.ServiceUnavailable)));
+    var services = new ServiceCollection();
+    services.AddLogging();
+    services.AddSingleton(configuration);
+    services.AddInfrastructure();
+    ISecretVault vault = Substitute.For<ISecretVault>();
+    vault.ReadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns("scraper-token");
+    services.AddSingleton(vault);
+    services.ConfigureHttpClientDefaults(builder =>
+      builder.ConfigurePrimaryHttpMessageHandler(() => handler));
+    var attemptTimeouts = new List<TimeSpan>();
+    TimeSpan totalTimeout = TimeSpan.Zero;
+    services.PostConfigureAll<HttpStandardResilienceOptions>(options => {
+      options.Retry.DelayGenerator = static _ => ValueTask.FromResult<TimeSpan?>(TimeSpan.Zero);
+      options.TotalRequestTimeout.TimeoutGenerator = _ => {
+        totalTimeout = options.TotalRequestTimeout.Timeout;
+        return ValueTask.FromResult(totalTimeout);
+      };
+      options.AttemptTimeout.TimeoutGenerator = _ => {
+        attemptTimeouts.Add(options.AttemptTimeout.Timeout);
+        return ValueTask.FromResult(options.AttemptTimeout.Timeout);
+      };
+    });
+    await using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+    using HttpClient client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("ScraperApi");
+
+    // Act
+    using HttpResponseMessage response = await client.GetAsync(
+      new Uri("api/v1/markets/Alcampo/categories", UriKind.Relative),
+      TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal(Enumerable.Repeat(TimeSpan.FromSeconds(20), expectedAttempts), attemptTimeouts);
+    var expectedTotal = TimeSpan.FromSeconds(expectedTotalSeconds);
+    Assert.Equal((expectedTotal, expectedTotal), (totalTimeout, client.Timeout));
   }
 
   [Theory]
@@ -409,6 +461,8 @@ public sealed class HttpMarketScraperTests {
   [InlineData("ScraperApi:BaseAddress", "ftp://scraper.example/")]
   [InlineData("ScraperApi:TokenSecretName", " ")]
   [InlineData("ScraperApi:TimeoutSeconds", "0")]
+  [InlineData("ScraperApi:MaxAttempts", "0")]
+  [InlineData("ScraperApi:MaxAttempts", "350")]
   public void DependencyInjection_RejectsInvalidConfiguration(
     string key, string value
   ) {
