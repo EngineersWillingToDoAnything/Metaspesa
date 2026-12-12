@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Run this installer with sudo." >&2
+  exit 1
+fi
+
+source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+install -d -m 755 /usr/local/lib/metaspesa
+install -m 644 "$source_dir/pull-release.py" /usr/local/lib/metaspesa/pull-release.py
+install -m 644 "$source_dir/metaspesa-image-pull.service" /etc/systemd/system/metaspesa-image-pull.service
+install -m 644 "$source_dir/metaspesa-image-pull.timer" /etc/systemd/system/metaspesa-image-pull.timer
+systemctl daemon-reload
+systemctl enable --now metaspesa-image-pull.timer
+systemctl start metaspesa-image-pull.service
+systemctl status --no-pager metaspesa-image-pull.timer

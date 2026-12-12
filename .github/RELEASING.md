@@ -12,6 +12,8 @@ After this workflow reaches `main`, add `Conventional PR title` and `Release pla
 
 ## Pull a release on the IdeaPad
 
+The `metaspesa-image-pull.timer` checks for the latest published release every five minutes and after boot. It pulls all four images by digest and records the completed manifest at `/var/lib/metaspesa-release-pull/manifest.json`. Pulling does not switch or restart running services. To install it on a host, run `sudo sh ops/ideapad/install-image-pull.sh` from the checkout. Check its result with `systemctl status metaspesa-image-pull.timer` and `journalctl -u metaspesa-image-pull.service`.
+
 Download `manifest.json` from the published GitHub release. The following commands pin the four application images in the private Compose overlay; retain the manifest with the deployment configuration for recovery.
 
 ```bash

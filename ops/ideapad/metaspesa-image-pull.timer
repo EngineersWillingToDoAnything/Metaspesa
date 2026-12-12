@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for Metaspesa release images
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+Unit=metaspesa-image-pull.service
+
+[Install]
+WantedBy=timers.target

@@ -30,6 +30,8 @@ jobs:
           ref: ${{ inputs.target_sha || github.sha }}
       - name: Test release planning
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Test IdeaPad image pulling
+        run: python3 -m unittest discover -s ops/ideapad -p 'test_*.py'
 
   telemetry-validation:
     name: Metaspesa telemetry
