@@ -34,7 +34,7 @@ internal sealed partial class DomainEventDispatcher(
     } catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) {
       throw;
     } catch (Exception exception) {
-      LogDispatchFailure(exception, domainEvent);
+      LogDispatchFailure(exception, domainEvent.ToString());
     }
   }
 
@@ -52,16 +52,16 @@ internal sealed partial class DomainEventDispatcher(
     } catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) {
       throw;
     } catch (Exception exception) {
-      LogHandlerFailure(exception, handler.GetType().Name, domainEvent);
+      LogHandlerFailure(exception, handler.GetType().Name, domainEvent.ToString());
     }
   }
 
   [LoggerMessage(Level = LogLevel.Error,
     Message = "Handler {HandlerType} failed processing {DomainEvent}")]
   private partial void LogHandlerFailure(
-    Exception exception, string handlerType, IDomainEvent domainEvent);
+    Exception exception, string handlerType, string? domainEvent);
 
   [LoggerMessage(Level = LogLevel.Error,
     Message = "Dispatch failed for {DomainEvent}")]
-  private partial void LogDispatchFailure(Exception exception, IDomainEvent domainEvent);
+  private partial void LogDispatchFailure(Exception exception, string? domainEvent);
 }

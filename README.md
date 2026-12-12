@@ -67,8 +67,10 @@ Set `SCRAPER_API_TOKEN` to a shared random token and
 `MARKET_SCRAPING_ENABLED=true` in `apps/.env`, then recreate the server and scraper.
 The server ingests at startup and daily. Configure `MarketScraping:Interval`,
 `:Markets`, and `:PostalCode` in server settings to change this schedule.
-`ProductProcessing` holds brand names and aliases. Missing brands fail the current
-market run; earlier categories remain saved and the worker logs the failure.
+Set `MarketScraping__Markets` to a comma-separated list to replace the entire
+configured market list from the environment.
+`ProductProcessing` holds brand names and aliases. Ingestion quarantines
+observations whose brands cannot be resolved and continues with the remaining products.
 The API waits for a healthy database and scraper. Open the client at
 http://localhost:3000 and the API at http://localhost:4001.
 
@@ -111,7 +113,7 @@ From the deployed checkout, run:
 ```sh
 sudo docker load -i metaspesa-images.tar &&
 sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --wait db &&
-sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-deps --pull never migrations &&
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-deps --pull never -e SEED_PROFILE=mercadona migrations &&
 sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --no-build --wait
 ```
 
@@ -136,6 +138,63 @@ Verify that the guest cannot reach SSH or the raw application ports. Disconnect
 Tailscale and verify the app is unreachable. Reconnect and verify that revoking
 the guest's Tailscale access blocks app requests even with an existing session.
 
+### First Mercadona scrape
+
+The `mercadona` seed profile adds the market and the brand names recognized by
+the shipped product processor. It is safe to run again. Set a shared random
+`SCRAPER_API_TOKEN` and change `MARKET_SCRAPING_ENABLED` to `true` in `apps/.env`.
+The private overlay selects only Mercadona for postal code `38320`. The server
+scrapes on startup and once every 24 hours.
+
+From the deployed checkout on the IdeaPad, use a POSIX shell. Before restarting
+the server, sign in from a phone and open the shopping list. Start recording
+container resource usage and host swap activity in separate SSH sessions.
+
+```sh
+sudo docker stats --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}' | tee mercadona-docker-stats.log
+```
+
+```sh
+vmstat -w -t 5 | tee mercadona-vmstat.log
+```
+
+```sh
+sudo docker events --filter type=container --filter label=com.docker.compose.project=metaspesa-private \
+  --filter event=start --filter event=die --filter event=oom --filter event=restart | tee mercadona-container-events.log
+```
+
+In the deployment session, record the starting state and start the scrape.
+
+```sh
+private_compose() {
+  sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml "$@"
+}
+container_state() {
+  sudo docker inspect --format '{{.Name}} {{.Id}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' $(private_compose ps -aq)
+}
+container_state
+free -h
+scrape_started_at=$(date -Is)
+private_compose up -d --no-build --wait scraper server
+private_compose logs -f --since "$scrape_started_at" server scraper
+```
+
+Between the server's `Scraping market 'Mercadona' at postal code '38320'` and
+`Finished scraping market 'Mercadona'` messages, save a shopping-list edit from
+a phone through the private HTTPS origin. Reload the page to confirm the edit
+persisted. After the run, open the Mercadona catalogue and verify prices appear.
+
+After the completion message, stop following the logs and record the ending
+state in the same deployment session. Stop the resource monitors after capturing
+the final samples.
+
+```sh
+scrape_finished_at=$(date -Is)
+container_state
+free -h
+sudo journalctl -k --since "$scrape_started_at" --until "$scrape_finished_at" --grep='oom-kill|Out of memory|Killed process'
+```
+
 ## Server scraper HTTP client
 
 Compose starts the [scraper API](apps/scraper/README.md) alongside the server.
@@ -144,7 +203,8 @@ Server configuration:
 
 - `ScraperApi__BaseAddress`: default `http://localhost:8000/`.
 - `ScraperApi__Token`: fallback when `/run/secrets/scraper_api_token` is absent.
-- `ScraperApi__TimeoutSeconds`: default 300.
+- `ScraperApi__TimeoutSeconds`: 60 per attempt by default and 300 in the private overlay.
+- `ScraperApi__MaxAttempts`: three attempts by default, including the first request.
 
 Use the same token on both services. Kiota generates the client during server
 builds through `apps/server/Directory.Build.targets`.
