@@ -9,6 +9,7 @@ services:
   server:
     <<: *private-service
     image: gianluisdiana/metaspesa_rest_api:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    pull_policy: never
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       BrowserSecurity__AllowedOrigins__0: ${METASPESA_ORIGIN:?Set METASPESA_ORIGIN to the private HTTPS origin}
@@ -16,27 +17,30 @@ services:
 
   migrations:
     image: gianluisdiana/metaspesa_migrations:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    pull_policy: never
 
   client:
     <<: *private-service
     image: gianluisdiana/metaspesa_client:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    pull_policy: never
     build:
       args:
         NEXT_PUBLIC_REST_API_URL: /api/v1
     environment:
-      NEXT_PUBLIC_REST_API_URL: /api/v1
+      NEXT_PUBLIC_REST_API_URL: !reset null
     ports: !reset []
 
   scraper:
     <<: *private-service
     image: gianluisdiana/metaspesa_scraper:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}
+    pull_policy: never
 
   db:
     <<: *private-service
 
   proxy:
     <<: *private-service
-    image: nginx:1.28.0-alpine
+    image: nginx:1.28.3-alpine
     ports:
       - "127.0.0.1:8088:8080"
     volumes:

@@ -90,13 +90,13 @@ configuration. From the repository root, run the following in a POSIX shell
 
 ```sh
 export METASPESA_VERSION="ideapad-$(git rev-parse --short HEAD)"
-export METASPESA_ORIGIN=https://ideapad.example.ts.net
-docker compose -f apps/compose.yaml -f apps/compose.private.yaml --profile tools build
-docker save -o metaspesa-images.tar \
-  "gianluisdiana/metaspesa_rest_api:$METASPESA_VERSION" \
-  "gianluisdiana/metaspesa_migrations:$METASPESA_VERSION" \
-  "gianluisdiana/metaspesa_client:$METASPESA_VERSION" \
-  "gianluisdiana/metaspesa_scraper:$METASPESA_VERSION"
+export METASPESA_ORIGIN=https://ideapad.example.ts.net # Placeholder for build-time Compose interpolation
+docker compose -f apps/compose.yaml -f apps/compose.private.yaml --profile tools build &&
+  docker save -o metaspesa-images.tar \
+    "gianluisdiana/metaspesa_rest_api:$METASPESA_VERSION" \
+    "gianluisdiana/metaspesa_migrations:$METASPESA_VERSION" \
+    "gianluisdiana/metaspesa_client:$METASPESA_VERSION" \
+    "gianluisdiana/metaspesa_scraper:$METASPESA_VERSION"
 ```
 
 Copy the archive and the Compose and proxy configuration to the host. Create
@@ -109,17 +109,26 @@ JWT key readable only by the operator. Use a fresh tag for each distinct build.
 From the deployed checkout, run:
 
 ```sh
-sudo docker load -i metaspesa-images.tar
-sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --wait db
-sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-build migrations
+sudo docker load -i metaspesa-images.tar &&
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --wait db &&
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-deps --pull never migrations &&
 sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --no-build --wait
-sudo tailscale serve --bg http://127.0.0.1:8088
 ```
 
-Before inviting guests, configure [Tailscale grants](https://tailscale.com/docs/features/access-control/grants)
+Before starting Serve, enable HTTPS certificates on the tailnet and configure
+[Tailscale grants](https://tailscale.com/docs/features/access-control/grants)
 for the host. Permit TCP 443 from the invited identities and TCP 22 only from the
-operator. Check for broad rules that would also grant access, and verify operator
-SSH before inviting guests. Keep Funnel disabled.
+operator. Check for broad rules that would also grant access. Use key-only OpenSSH
+and restrict TCP 22 on non-Tailscale host interfaces using the host firewall.
+Verify operator SSH from a second session before inviting guests. Keep Funnel disabled.
+
+Check the app and API through the proxy before enabling Serve.
+
+```sh
+curl -fsS http://127.0.0.1:8088/ -o /dev/null &&
+curl -fsS http://127.0.0.1:8088/api/v1/markets -o /dev/null &&
+sudo tailscale serve --bg http://127.0.0.1:8088
+```
 
 Verify that Compose publishes only `127.0.0.1:8088`. From a phone on cellular,
 open the private HTTPS address, sign in, and save and reload a shopping-list edit.
