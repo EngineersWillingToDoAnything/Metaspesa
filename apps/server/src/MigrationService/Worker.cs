@@ -24,8 +24,12 @@ internal class Worker(
       await strategy.ExecuteAsync(async () =>
         await dbContext.Database.MigrateAsync(stoppingToken));
 
-      if (SeedProfile.IsIntegration(configuration["SEED_PROFILE"])) {
+      string? seedProfile = configuration["SEED_PROFILE"];
+      if (SeedProfile.IsIntegration(seedProfile)) {
         await scope.ServiceProvider.GetRequiredService<IntegrationSeeder>()
+          .SeedAsync(stoppingToken);
+      } else if (SeedProfile.IsMercadona(seedProfile)) {
+        await scope.ServiceProvider.GetRequiredService<MercadonaSeeder>()
           .SeedAsync(stoppingToken);
       }
     } catch (Exception ex) {

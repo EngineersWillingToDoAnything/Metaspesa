@@ -4,7 +4,7 @@ from typing import override
 
 from playwright.async_api import Browser, Page, Playwright, async_playwright
 
-from infrastructure.web_driver import Selector, WebDriver
+from infrastructure.web_driver import NavigationWait, Selector, WebDriver
 
 
 class PlaywrightDriver(WebDriver):
@@ -21,8 +21,8 @@ class PlaywrightDriver(WebDriver):
         return cls(playwright, browser, page)
 
     @override
-    async def get(self, url: str) -> None:
-        await self.__page.goto(url)
+    async def get(self, url: str, *, wait_until: NavigationWait = "load") -> None:
+        await self.__page.goto(url, wait_until=wait_until)
 
     @override
     async def refresh(self) -> None:

@@ -12,7 +12,7 @@ jobs:
       matrix:
         include:
           - name: server
-            image: gianluisdiana/metaspesa_server
+            image: gianluisdiana/metaspesa_rest_api
             context: ./apps/server
             dockerfile: ./apps/server/src/RestApi/Dockerfile
 

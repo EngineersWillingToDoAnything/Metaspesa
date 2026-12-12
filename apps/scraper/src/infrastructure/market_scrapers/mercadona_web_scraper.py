@@ -44,7 +44,7 @@ class MercadonaWebScraper(MarketWebScraper):
 
     @override
     async def set_location(self, postal_code: str) -> None:
-        await self.__driver.get(self.__url)
+        await self.__driver.get(self.__url, wait_until="domcontentloaded")
 
         await self.__driver.wait_and_click(self.__selectors["reject_cookies_button"])
 
@@ -136,7 +136,7 @@ class MercadonaWebScraper(MarketWebScraper):
         return products or []
 
     async def __scrape_subcategory(self, subcategory: Subcategory) -> list[Product]:
-        await self.__driver.get(subcategory.url)
+        await self.__driver.get(subcategory.url, wait_until="domcontentloaded")
         products = await self.__get_products()
 
         self.__logger.info(

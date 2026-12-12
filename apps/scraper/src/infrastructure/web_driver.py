@@ -2,6 +2,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Literal
 
+type NavigationWait = Literal["load", "domcontentloaded"]
+
 
 @dataclass
 class Selector:
@@ -11,7 +13,7 @@ class Selector:
 
 class WebDriver(ABC):
     @abstractmethod
-    async def get(self, url: str) -> None: ...
+    async def get(self, url: str, *, wait_until: NavigationWait = "load") -> None: ...
 
     @abstractmethod
     async def refresh(self) -> None: ...
