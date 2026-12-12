@@ -228,7 +228,7 @@ jobs:
             server_contract=./apps/server/src/RestApi
           push: false
           cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-to: ${{ github.event_name != 'pull_request_target' && format('type=gha,mode=max,scope={0}', matrix.name) || '' }}
 
   client-server-integration:
     name: Client <-> server integration
