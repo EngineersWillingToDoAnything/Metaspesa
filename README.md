@@ -67,8 +67,10 @@ Set `SCRAPER_API_TOKEN` to a shared random token and
 `MARKET_SCRAPING_ENABLED=true` in `apps/.env`, then recreate the server and scraper.
 The server ingests at startup and daily. Configure `MarketScraping:Interval`,
 `:Markets`, and `:PostalCode` in server settings to change this schedule.
-`ProductProcessing` holds brand names and aliases. Missing brands fail the current
-market run; earlier categories remain saved and the worker logs the failure.
+Set `MarketScraping__Markets` to a comma-separated list to replace the entire
+configured market list from the environment.
+`ProductProcessing` holds brand names and aliases. Ingestion quarantines
+observations whose brands cannot be resolved and continues with the remaining products.
 The API waits for a healthy database and scraper. Open the client at
 http://localhost:3000 and the API at http://localhost:4001.
 
@@ -111,7 +113,7 @@ From the deployed checkout, run:
 ```sh
 sudo docker load -i metaspesa-images.tar &&
 sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --wait db &&
-sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-deps --pull never migrations &&
+sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml run --rm --no-deps --pull never -e SEED_PROFILE=mercadona migrations &&
 sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml up -d --no-build --wait
 ```
 
@@ -135,6 +137,44 @@ open the private HTTPS address, sign in, and save and reload a shopping-list edi
 Verify that the guest cannot reach SSH or the raw application ports. Disconnect
 Tailscale and verify the app is unreachable. Reconnect and verify that revoking
 the guest's Tailscale access blocks app requests even with an existing session.
+
+### First Mercadona scrape
+
+The `mercadona` seed profile adds the market and the brand names recognized by
+the shipped product processor. It is safe to run again. Set a shared random
+`SCRAPER_API_TOKEN` and change `MARKET_SCRAPING_ENABLED` to `true` in `apps/.env`.
+The private overlay selects only Mercadona for postal code `38320`. The server
+scrapes on startup and once every 24 hours.
+
+From the deployed checkout on the IdeaPad, use a POSIX shell.
+
+```sh
+private_compose() {
+  sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml "$@"
+}
+private_compose up -d --no-build --wait scraper server
+private_compose logs -f --since 5m server scraper
+```
+
+Between the server's `Scraping market 'Mercadona' at postal code '38320'` and
+`Finished scraping market 'Mercadona'` messages, save a shopping-list edit from
+a phone through the private HTTPS origin. Reload the page to confirm the edit
+persisted. After the run, open the Mercadona catalogue and verify prices appear.
+
+Record resource usage during the scrape in a second SSH session.
+
+```sh
+sudo docker stats --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}'
+```
+
+Capture host memory and swap activity with `free -h` and `vmstat 5`. Record
+container state before and after the run with the following command and check
+the kernel journal for OOM kills during the same time window.
+
+```sh
+sudo docker inspect --format '{{.Name}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' $(private_compose ps -aq)
+sudo journalctl -k --since '30 minutes ago' --grep='oom-kill|Out of memory|Killed process'
+```
 
 ## Server scraper HTTP client
 

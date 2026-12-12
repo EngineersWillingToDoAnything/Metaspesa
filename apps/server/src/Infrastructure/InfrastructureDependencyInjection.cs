@@ -7,6 +7,7 @@ using Metaspesa.Infrastructure.Scraping;
 using Metaspesa.Infrastructure.Scraping.Generated;
 using Metaspesa.Infrastructure.Scraping.Processing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -88,6 +89,12 @@ public static class InfrastructureDependencyInjection {
 
     services.AddOptionsWithValidateOnStart<MarketScrapingOptions>()
       .BindConfiguration("MarketScraping")
+      .PostConfigure<IConfiguration>((settings, configuration) => {
+        IConfigurationSection markets = configuration.GetSection("MarketScraping:Markets");
+        settings.Markets = markets.Value is string names
+          ? names.Split(',', StringSplitOptions.TrimEntries)
+          : markets.Get<string[]>() ?? settings.Markets;
+      })
       .Validate(settings => !settings.Enabled ||
         settings.Markets.Length > 0 && settings.Markets.All(
           market => !string.IsNullOrWhiteSpace(market)),
