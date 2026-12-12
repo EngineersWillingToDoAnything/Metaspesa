@@ -158,6 +158,11 @@ sudo docker stats --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}} {{.BlockIO}}' |
 vmstat -w -t 5 | tee mercadona-vmstat.log
 ```
 
+```sh
+sudo docker events --filter type=container --filter label=com.docker.compose.project=metaspesa-private \
+  --filter event=start --filter event=die --filter event=oom --filter event=restart | tee mercadona-container-events.log
+```
+
 In the deployment session, record the starting state and start the scrape.
 
 ```sh
@@ -165,7 +170,7 @@ private_compose() {
   sudo docker compose --env-file apps/.env -f apps/compose.yaml -f apps/compose.private.yaml "$@"
 }
 container_state() {
-  sudo docker inspect --format '{{.Name}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' $(private_compose ps -aq)
+  sudo docker inspect --format '{{.Name}} {{.Id}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' $(private_compose ps -aq)
 }
 container_state
 free -h
@@ -187,7 +192,6 @@ the final samples.
 scrape_finished_at=$(date -Is)
 container_state
 free -h
-sudo docker events --since "$scrape_started_at" --until "$scrape_finished_at" --filter type=container --filter event=oom --filter event=restart
 sudo journalctl -k --since "$scrape_started_at" --until "$scrape_finished_at" --grep='oom-kill|Out of memory|Killed process'
 ```
 
