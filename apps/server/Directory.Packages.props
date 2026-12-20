@@ -27,5 +27,6 @@
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 </Project>
