@@ -15,12 +15,15 @@ starting the API or seeding data.
 Version 1 accepts one YAML document with a `useCase` name and a `params`
 mapping. The `migrate` command requires an empty mapping. Applied migration
 IDs must match the beginning of the release's ordered list.
-The console applies all remaining migrations and
-prints their IDs, or reports that no migrations are pending.
+The console applies all remaining migrations and verifies that the final
+history matches this release. At Information level, EF Core logs the
+migration IDs or reports that no migrations are pending. Higher log
+thresholds can suppress those messages. Use the exit code to check success.
 
-Exit code 0 permits rollout. A job or connection configuration error exits
-with 2. Invalid history or migration failure exits with 1. On any nonzero
-exit, block rollout and inspect stderr and database history before retrying.
+Exit code 0 means the history matched at the final check. A job or
+connection configuration error exits with 2. Invalid history or migration
+failure exits with 1. On any nonzero exit, block rollout and inspect
+stderr and database history before retrying.
 
 ## Adding a command
 

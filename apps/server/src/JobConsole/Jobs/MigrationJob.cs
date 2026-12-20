@@ -19,6 +19,7 @@ internal sealed partial class MigrationJob(
     try {
       await history.ValidateAsync();
       await database.Database.MigrateAsync();
+      await history.VerifyCompleteAsync();
       LogCompleted();
     } catch (PostgresException ex) {
       throw new InvalidOperationException(
@@ -26,7 +27,9 @@ internal sealed partial class MigrationJob(
     } catch (Exception ex) when (ex is NpgsqlException or TimeoutException) {
       throw new InvalidOperationException(
         "Migration failed. Check database connectivity and credentials.", ex);
-    } catch (ArgumentException ex) {
+    } catch (Exception ex) when (
+      ex is ArgumentException or NotSupportedException
+    ) {
       throw new InvalidDataException(
         "Invalid POSTGRES_CONNECTION_STRING.", ex);
     }
