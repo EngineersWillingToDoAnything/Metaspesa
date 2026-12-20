@@ -76,6 +76,7 @@ public class PackageDependencyTests {
   [InlineData("Database")]
   [InlineData("Infrastructure")]
   [InlineData("RestApi")]
+  [InlineData("JobConsole")]
   [InlineData("MigrationService")]
   [InlineData("ServiceDefaults")]
   public void ProductionProject_InheritsTheSonarAnalyzer(string project) {

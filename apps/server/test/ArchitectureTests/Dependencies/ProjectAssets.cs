@@ -9,6 +9,7 @@ internal static class ProjectAssets {
     "Database",
     "Infrastructure",
     "RestApi",
+    "JobConsole",
     "MigrationService",
     "ServiceDefaults",
   ];

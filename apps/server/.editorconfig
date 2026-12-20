@@ -266,7 +266,7 @@ dotnet_diagnostic.IDE0053.severity = silent
 
 # Roslyn requires a final newline after top-level statements. Without this
 # override, dotnet format both inserts and removes it, failing verification.
-[src/{MigrationService,RestApi}/Program.cs]
+[src/{JobConsole,MigrationService,RestApi}/Program.cs]
 insert_final_newline = true
 
 [src/Infrastructure/Scraping/Generated/**/*.cs]

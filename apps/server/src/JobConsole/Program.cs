@@ -8,6 +8,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 HostApplicationBuilder builder = Host.CreateApplicationBuilder();
+builder.Logging.ClearProviders();
 builder.ConfigureOpenTelemetry("metaspesa-job-console");
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Error);
 builder.Logging.AddFilter(DbLoggerCategory.Database.Command.Name, LogLevel.Warning);

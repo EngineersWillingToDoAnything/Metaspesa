@@ -19,12 +19,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Application\Application.csproj" />
     <ProjectReference Include="..\..\src\Domain\Domain.csproj" />
+    <ProjectReference Include="..\..\src\JobConsole\JobConsole.csproj" />
     <ProjectReference Include="..\..\src\MigrationService\MigrationService.csproj" />
     <ProjectReference Include="..\..\src\RestApi\RestApi.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <_DependencyProject Include="Domain;Application;Database;Infrastructure;RestApi;MigrationService;ServiceDefaults" />
+    <_DependencyProject Include="Domain;Application;Database;Infrastructure;RestApi;JobConsole;MigrationService;ServiceDefaults" />
   </ItemGroup>
 
   <!-- Restored assets contain evaluated references, including Directory.Build.props imports. -->
