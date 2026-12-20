@@ -16,7 +16,7 @@ dependencies = [
     "playwright>=1.66.0",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.5",
-    "uvicorn>=0.57.0",
+    "uvicorn>=0.58.0",
 ]
 
 [dependency-groups]
