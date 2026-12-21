@@ -4,8 +4,10 @@ flush table inet metaspesa
 table inet metaspesa {
     chain ingress {
         type filter hook prerouting priority -110; policy accept;
-        iifname { "lo", "cni0" } accept
+        iifname "lo" accept
         ct state established,related accept
+        iifname != "tailscale0" fib daddr type local tcp dport 22 drop
+        iifname "cni0" accept
         ip daddr { 10.42.0.0/16, 10.43.0.0/16 } drop
         fib daddr type local tcp dport { 2379, 2380, 6443, 6444, 8089, 10250, 10256 } drop
         fib daddr type local udp dport 8472 drop

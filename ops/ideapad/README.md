@@ -4,7 +4,7 @@ Use this once on a fresh single-node Debian host. Keep the existing Compose volu
 
 ## Prepare the host
 
-Use a tailnet with MagicDNS and HTTPS enabled. Give named guests only TCP 443 on the IdeaPad tag and the operator TCP 443 and TCP 22. Remove overlapping broad grants. Restrict key-based SSH to the tailnet in the host firewall or sshd configuration. Keep Funnel and router forwarding off. Verify operator access before closing a local console.
+Use a tailnet with MagicDNS and HTTPS enabled. Give named guests only TCP 443 on the IdeaPad tag and the operator TCP 443 and TCP 22. Remove overlapping broad grants. Verify key-based SSH over Tailscale before installing. The installer blocks new remote SSH connections outside tailscale0. Keep a local console available until you verify a second SSH connection. Keep Funnel and router forwarding off.
 
 Check AC power, network recovery and lid-close settings. Check free memory and disk with `free -h` and `df -h /`. Stop the old Compose project without removing volumes if both stacks would exceed capacity. Arrange a maintenance window before switching users to the empty database.
 

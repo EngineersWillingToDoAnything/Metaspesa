@@ -22,5 +22,8 @@ EOF
 
 sh "$installer" server --disable traefik --disable servicelb --disable metrics-server \
     --secrets-encryption --kubelet-arg=fail-swap-on=false
-k3s kubectl wait --for=condition=Ready node --all --timeout=5m
+node="node/$(hostname | tr '[:upper:]' '[:lower:]')"
+k3s kubectl wait --for=create "$node" --timeout=5m
+k3s kubectl wait --for=condition=Ready "$node" --timeout=5m
+k3s kubectl -n kube-system wait --for=create deployment/local-path-provisioner --timeout=5m
 k3s kubectl -n kube-system rollout status deployment/local-path-provisioner --timeout=5m
