@@ -8,7 +8,17 @@ Use a tailnet with MagicDNS and HTTPS enabled. Give named guests only TCP 443 on
 
 Check AC power, network recovery and lid-close settings. Check free memory and disk with `free -h` and `df -h /`. Stop the old Compose project without removing volumes if both stacks would exceed capacity. Arrange a maintenance window before switching users to the empty database.
 
-Run from this directory on the IdeaPad with curl, nftables and Python 3 installed.
+### Operator handoff
+
+The agent can stage the installer and release assets over SSH and check the app over HTTPS. The operator runs privileged commands from a terminal they control. Open an interactive session from your workstation using the host key you already verified.
+
+```sh
+ssh -t -o StrictHostKeyChecking=yes ideapad-server
+```
+
+Enter the sudo password only when that terminal prompts you. Share command results with the agent and redact secrets.
+
+On the IdeaPad, change into the staged installer directory. Run the following with curl, nftables and Python 3 installed.
 
 ```sh
 sudo sh install-k3s.sh

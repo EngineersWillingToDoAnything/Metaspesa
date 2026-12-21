@@ -16,6 +16,8 @@ The `metaspesa-image-pull.timer` checks for the latest published release every f
 
 ## K3s release contract
 
+For the first manual deployment and the operator handoff, follow the [IdeaPad K3s runbook](../ops/ideapad/README.md).
+
 Configure Docker Hub credentials with push access to the four repositories under `gianluisdiana`. The manifest maps `server`, `client`, `scraper` and `console` to digest references for `metaspesa_rest_api`, `metaspesa_client`, `metaspesa_scraper` and `metaspesa_console`. Its `version` omits the tag's leading `v` and `commit` is the verified merge SHA.
 
 Use only published immutable releases with both assets. Replace the example tag with the selected release and download into an empty directory.
