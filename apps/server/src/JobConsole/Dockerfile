@@ -1,0 +1,11 @@
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS builder
+
+WORKDIR /server
+COPY . .
+COPY --from=scraper_contract /v1.json /scraper/openapi/v1.json
+RUN dotnet publish src/JobConsole -o /app/publish -c Release
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
+WORKDIR /app
+COPY --from=builder /app/publish .
+ENTRYPOINT ["dotnet", "JobConsole.dll"]

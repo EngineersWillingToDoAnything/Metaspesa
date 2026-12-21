@@ -14,14 +14,17 @@ After this workflow reaches `main`, add `Conventional PR title` and `Release pla
 
 The `metaspesa-image-pull.timer` checks for the latest published release every five minutes and after boot. It pulls all four images by digest and records the completed manifest at `/var/lib/metaspesa-release-pull/manifest.json`. Pulling does not switch or restart running services. To install it on a host, run `sudo sh ops/ideapad/install-image-pull.sh` from the checkout. Check its result with `systemctl status metaspesa-image-pull.timer` and `journalctl -u metaspesa-image-pull.service`.
 
-Download `manifest.json` from the published GitHub release. The following commands pin the four application images in the private Compose overlay; retain the manifest with the deployment configuration for recovery.
+## K3s release contract
 
-```bash
-export METASPESA_SERVER_IMAGE="$(jq -r '.images.server' manifest.json)"
-export METASPESA_CLIENT_IMAGE="$(jq -r '.images.client' manifest.json)"
-export METASPESA_SCRAPER_IMAGE="$(jq -r '.images.scraper' manifest.json)"
-export METASPESA_MIGRATIONS_IMAGE="$(jq -r '.images.migrations' manifest.json)"
-docker compose --env-file .env -f compose.yaml -f compose.private.yaml --profile tools pull server client scraper migrations
+Configure Docker Hub credentials with push access to the four repositories under `gianluisdiana`. The manifest maps `server`, `client`, `scraper` and `console` to digest references for `metaspesa_rest_api`, `metaspesa_client`, `metaspesa_scraper` and `metaspesa_console`. Its `version` omits the tag's leading `v` and `commit` is the verified merge SHA.
+
+Use only published immutable releases with both assets. Replace the example tag with the selected release and download into an empty directory.
+
+```sh
+gh release download v0.1.1 --repo EngineersWillingToDoAnything/Metaspesa \
+  --pattern manifest.json --pattern migrate.yaml
 ```
 
-Run the command from the `apps` directory with the private deployment environment configured. Deployment, backups, and migration approval remain governed by issue #258.
+Mount the release's `migrate.yaml` read-only at `/jobs/migrate.yaml` and pass that path as the sole argument to the `images.console` image. Supply `POSTGRES_CONNECTION_STRING` from a Kubernetes Secret. The console replaces the Compose migration service in K3s releases. A failed upload leaves the release in draft. A retry checks any existing YAML against the verified checkout before publishing.
+
+The client uses `/api/v1` on the private HTTPS origin. Route that path to the API. At runtime set the API's `BrowserSecurity__AllowedOrigins__0` to the exact HTTPS origin and `ASPNETCORE_ENVIRONMENT=Production`. Set the client's server-side `REST_API_URL` to the internal API service URL including `/api/v1`.

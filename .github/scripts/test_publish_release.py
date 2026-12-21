@@ -47,7 +47,11 @@ class PublishReleaseTests(unittest.TestCase):
                 )
             if command[:3] == ["gh", "release", "upload"]:
                 path = Path(command[-1])
-                assets[path.name] = json.loads(path.read_text())
+                assets[path.name] = (
+                    path.read_bytes()
+                    if path.suffix == ".yaml"
+                    else json.loads(path.read_text())
+                )
             return subprocess.CompletedProcess(command, 0, "", "")
 
         with (
@@ -65,14 +69,35 @@ class PublishReleaseTests(unittest.TestCase):
             set(assets),
             {
                 "server.json",
-                "migrations.json",
+                "console.json",
+                "migrate.yaml",
                 "client.json",
                 "scraper.json",
                 "manifest.json",
             },
         )
-        self.assertEqual(assets["manifest.json"]["commit"], TARGET)
-        self.assertEqual(len(assets["manifest.json"]["images"]), 4)
+        self.assertEqual(
+            assets["migrate.yaml"], Path("apps/server/jobs/migrate.yaml").read_bytes()
+        )
+        self.assertEqual(
+            assets["manifest.json"],
+            {
+                "version": "0.1.1",
+                "commit": TARGET,
+                "images": {
+                    "server": f"gianluisdiana/metaspesa_rest_api@{digest}",
+                    "client": f"gianluisdiana/metaspesa_client@{digest}",
+                    "scraper": f"gianluisdiana/metaspesa_scraper@{digest}",
+                    "console": f"gianluisdiana/metaspesa_console@{digest}",
+                },
+            },
+        )
+        builds = [c for c in calls if c[:3] == ["docker", "buildx", "build"]]
+        self.assertTrue(
+            any("apps/server/src/JobConsole/Dockerfile" in c for c in builds)
+        )
+        client = next(c for c in builds if "apps/client/Dockerfile" in c)
+        self.assertIn("NEXT_PUBLIC_REST_API_URL=/api/v1", client)
         self.assertEqual(calls[-1][:3], ["gh", "release", "edit"])
 
     def test_older_draft_cannot_publish_after_newer_draft_reserves_a_version(self):
@@ -109,11 +134,17 @@ class PublishReleaseTests(unittest.TestCase):
             runpy.run_path(str(SCRIPT), run_name="__main__")
 
     def test_retry_reuses_recorded_digests_before_publishing_manifest(self):
+        self.run_retry()
+
+    def test_retry_keeps_mismatched_job_in_draft(self):
+        self.run_retry(stale_job=True)
+
+    def run_retry(self, stale_job: bool = False):
         calls: list[list[str]] = []
         digest = "sha256:" + "1" * 64
         images = {
             "server": "metaspesa_rest_api",
-            "migrations": "metaspesa_migrations",
+            "console": "metaspesa_console",
             "client": "metaspesa_client",
             "scraper": "metaspesa_scraper",
         }
@@ -124,6 +155,8 @@ class PublishReleaseTests(unittest.TestCase):
             "body": f"Release commit: {TARGET}",
             "assets": [{"name": f"{name}.json"} for name in images],
         }
+        if stale_job:
+            draft["assets"].append({"name": "migrate.yaml"})
 
         def fake_run(
             command: list[str] | tuple[str, ...], **kwargs: Any
@@ -139,6 +172,9 @@ class PublishReleaseTests(unittest.TestCase):
             if command[:3] == ["gh", "release", "download"]:
                 name = command[command.index("--pattern") + 1]
                 directory = Path(command[command.index("--dir") + 1])
+                if name == "migrate.yaml":
+                    (directory / name).write_text("version: 0")
+                    return subprocess.CompletedProcess(command, 0, "", "")
                 image = images[name.removesuffix(".json")]
                 (directory / name).write_text(
                     json.dumps(
@@ -158,6 +194,11 @@ class PublishReleaseTests(unittest.TestCase):
             ),
             patch("subprocess.run", side_effect=fake_run),
         ):
+            if stale_job:
+                with self.assertRaisesRegex(RuntimeError, "migrate.yaml"):
+                    runpy.run_path(str(SCRIPT), run_name="__main__")
+                self.assertFalse(any(c[:3] == ["gh", "release", "edit"] for c in calls))
+                return
             runpy.run_path(str(SCRIPT), run_name="__main__")
         self.assertEqual(
             sum(

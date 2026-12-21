@@ -14,10 +14,10 @@ IMAGES = {
         "apps/server",
         "apps/server/src/RestApi/Dockerfile",
     ),
-    "migrations": (
-        "metaspesa_migrations",
+    "console": (
+        "metaspesa_console",
         "apps/server",
-        "apps/server/src/MigrationService/Dockerfile",
+        "apps/server/src/JobConsole/Dockerfile",
     ),
     "client": ("metaspesa_client", "apps/client", "apps/client/Dockerfile"),
     "scraper": ("metaspesa_scraper", "apps/scraper", "apps/scraper/Dockerfile"),
@@ -218,6 +218,24 @@ def main():
                 receipt.write_text(json.dumps(record))
                 run("gh", "release", "upload", tag, str(receipt))
             images[name] = f"{image}@{record['digest']}"
+        job = Path("apps/server/jobs/migrate.yaml")
+        if job.name in assets:
+            run(
+                "gh",
+                "release",
+                "download",
+                tag,
+                "--pattern",
+                job.name,
+                "--dir",
+                temporary,
+            )
+            if (Path(temporary) / job.name).read_bytes() != job.read_bytes():
+                raise RuntimeError(
+                    "existing migrate.yaml does not match the release commit"
+                )
+        else:
+            run("gh", "release", "upload", tag, str(job))
         manifest = Path(temporary) / "manifest.json"
         expected: dict[str, object] = {
             "version": tag[1:],
