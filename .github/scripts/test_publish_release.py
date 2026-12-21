@@ -9,13 +9,22 @@ from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name("publish_release.py")
 TARGET = "a" * 40
+REPOSITORIES = {
+    "server": "metaspesa_rest_api",
+    "console": "metaspesa_console",
+    "client": "metaspesa_client",
+    "scraper": "metaspesa_scraper",
+}
 
 
 class PublishReleaseTests(unittest.TestCase):
     def test_new_release_publishes_manifest_only_after_all_images(self):
         calls: list[list[str]] = []
         assets: dict[str, Any] = {}
-        digest = "sha256:" + "2" * 64
+        digests = {
+            repo: "sha256:" + str(i) * 64
+            for i, repo in enumerate(REPOSITORIES.values())
+        }
         draft: dict[str, Any] = {
             "tag_name": "v0.1.1",
             "draft": True,
@@ -42,6 +51,10 @@ class PublishReleaseTests(unittest.TestCase):
             if command[:4] == ["docker", "buildx", "imagetools", "inspect"]:
                 return subprocess.CompletedProcess(command, 1, "", "image not found")
             if command[:3] == ["docker", "buildx", "build"]:
+                tag = command[command.index("--tag") + 1]
+                digest = digests[
+                    tag.removeprefix("gianluisdiana/").removesuffix(":0.1.1")
+                ]
                 Path(command[command.index("--metadata-file") + 1]).write_text(
                     json.dumps({"containerimage.digest": digest})
                 )
@@ -63,9 +76,6 @@ class PublishReleaseTests(unittest.TestCase):
         ):
             runpy.run_path(str(SCRIPT), run_name="__main__")
         self.assertEqual(
-            len([c for c in calls if c[:3] == ["docker", "buildx", "build"]]), 4
-        )
-        self.assertEqual(
             set(assets),
             {
                 "server.json",
@@ -85,14 +95,13 @@ class PublishReleaseTests(unittest.TestCase):
                 "version": "0.1.1",
                 "commit": TARGET,
                 "images": {
-                    "server": f"gianluisdiana/metaspesa_rest_api@{digest}",
-                    "client": f"gianluisdiana/metaspesa_client@{digest}",
-                    "scraper": f"gianluisdiana/metaspesa_scraper@{digest}",
-                    "console": f"gianluisdiana/metaspesa_console@{digest}",
+                    name: f"gianluisdiana/{repo}@{digests[repo]}"
+                    for name, repo in REPOSITORIES.items()
                 },
             },
         )
         builds = [c for c in calls if c[:3] == ["docker", "buildx", "build"]]
+        self.assertEqual(len(builds), 4)
         self.assertTrue(
             any("apps/server/src/JobConsole/Dockerfile" in c for c in builds)
         )
@@ -142,18 +151,12 @@ class PublishReleaseTests(unittest.TestCase):
     def run_retry(self, stale_job: bool = False):
         calls: list[list[str]] = []
         digest = "sha256:" + "1" * 64
-        images = {
-            "server": "metaspesa_rest_api",
-            "console": "metaspesa_console",
-            "client": "metaspesa_client",
-            "scraper": "metaspesa_scraper",
-        }
         draft: dict[str, Any] = {
             "tag_name": "v0.1.1",
             "draft": True,
             "prerelease": False,
             "body": f"Release commit: {TARGET}",
-            "assets": [{"name": f"{name}.json"} for name in images],
+            "assets": [{"name": f"{name}.json"} for name in REPOSITORIES],
         }
         if stale_job:
             draft["assets"].append({"name": "migrate.yaml"})
@@ -175,7 +178,7 @@ class PublishReleaseTests(unittest.TestCase):
                 if name == "migrate.yaml":
                     (directory / name).write_text("version: 0")
                     return subprocess.CompletedProcess(command, 0, "", "")
-                image = images[name.removesuffix(".json")]
+                image = REPOSITORIES[name.removesuffix(".json")]
                 (directory / name).write_text(
                     json.dumps(
                         {

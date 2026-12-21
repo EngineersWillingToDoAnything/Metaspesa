@@ -59,20 +59,19 @@ def main() -> None:
     if release.get("immutable") is not True:
         raise ValueError("Release must be immutable")
     base = f"https://github.com/{REPOSITORY}/releases/download/{tag}"
-    required = {"manifest.json", "migrate.yaml"}
-    for asset in cast(list[Any], assets):
-        if isinstance(asset, dict):
-            item = cast(dict[str, Any], asset)
-            name = item.get("name")
-            if name in required:
-                if (
-                    item.get("state") != "uploaded"
-                    or item.get("browser_download_url") != f"{base}/{name}"
-                ):
-                    raise ValueError(f"Invalid release asset: {name}")
-                required.remove(name)
-    if required:
-        raise ValueError(f"Missing release assets: {sorted(required)}")
+    files = [
+        cast(dict[str, Any], asset)
+        for asset in cast(list[Any], assets)
+        if isinstance(asset, dict)
+    ]
+    for name in ("manifest.json", "migrate.yaml"):
+        matches = [item for item in files if item.get("name") == name]
+        if (
+            len(matches) != 1
+            or matches[0].get("state") != "uploaded"
+            or matches[0].get("browser_download_url") != f"{base}/{name}"
+        ):
+            raise ValueError(f"Missing or invalid release asset: {name}")
     manifest = get_json(f"{base}/manifest.json")
     if not isinstance(manifest, dict):
         raise TypeError("Invalid release manifest")

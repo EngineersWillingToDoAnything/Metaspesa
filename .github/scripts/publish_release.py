@@ -35,6 +35,10 @@ def run(*command: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     return result
 
 
+def download_asset(tag: str, name: str, directory: str) -> None:
+    run("gh", "release", "download", tag, "--pattern", name, "--dir", directory)
+
+
 def version(tag: str) -> tuple[int, int, int] | None:
     match = VERSION.fullmatch(tag)
     return (int(match[1]), int(match[2]), int(match[3])) if match else None
@@ -153,16 +157,7 @@ def main():
             image_tag = f"{image}:{tag[1:]}"
             receipt = Path(temporary) / f"{name}.json"
             if receipt.name in assets:
-                run(
-                    "gh",
-                    "release",
-                    "download",
-                    tag,
-                    "--pattern",
-                    receipt.name,
-                    "--dir",
-                    temporary,
-                )
+                download_asset(tag, receipt.name, temporary)
                 record = json.loads(receipt.read_text())
                 if (
                     record.get("commit") != target
@@ -220,16 +215,7 @@ def main():
             images[name] = f"{image}@{record['digest']}"
         job = Path("apps/server/jobs/migrate.yaml")
         if job.name in assets:
-            run(
-                "gh",
-                "release",
-                "download",
-                tag,
-                "--pattern",
-                job.name,
-                "--dir",
-                temporary,
-            )
+            download_asset(tag, job.name, temporary)
             if (Path(temporary) / job.name).read_bytes() != job.read_bytes():
                 raise RuntimeError(
                     "existing migrate.yaml does not match the release commit"
@@ -243,16 +229,7 @@ def main():
             "images": images,
         }
         if manifest.name in assets:
-            run(
-                "gh",
-                "release",
-                "download",
-                tag,
-                "--pattern",
-                manifest.name,
-                "--dir",
-                temporary,
-            )
+            download_asset(tag, manifest.name, temporary)
             if json.loads(manifest.read_text()) != expected:
                 raise RuntimeError("existing manifest does not match image receipts")
         else:
