@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Database.UnitTests" />
+    <InternalsVisibleTo Include="JobConsole" />
+    <InternalsVisibleTo Include="JobConsole.IntegrationTests" />
     <InternalsVisibleTo Include="MigrationService" />
   </ItemGroup>
 

@@ -5,6 +5,7 @@ namespace Metaspesa.ArchitectureTests.Dependencies;
 public class ServiceLocationTests {
   private static readonly TypeIdentity[] AllowedServiceLocationBoundaries = [
     new("RestApi", "Program"),
+    new("JobConsole", "Program"),
     new("MigrationService", "Program"),
     new("Application", "Metaspesa.Application.ApplicationDependencyInjection"),
     new("Database", "Metaspesa.Database.DatabaseDependencyInjection"),

@@ -13,6 +13,7 @@ public class LayerDependencyTests {
   [InlineData("Metaspesa.Database")]
   [InlineData("Metaspesa.Infrastructure")]
   [InlineData("Metaspesa.RestApi")]
+  [InlineData("Metaspesa.JobConsole")]
   [InlineData("Metaspesa.MigrationService")]
   public void Domain_DoesNotDependOnOuterLayer(string forbiddenNamespace) {
     // Arrange
@@ -30,6 +31,7 @@ public class LayerDependencyTests {
   [InlineData("Metaspesa.Database")]
   [InlineData("Metaspesa.Infrastructure")]
   [InlineData("Metaspesa.RestApi")]
+  [InlineData("Metaspesa.JobConsole")]
   [InlineData("Metaspesa.MigrationService")]
   public void Application_DoesNotDependOnImplementationLayer(
     string forbiddenNamespace
@@ -46,7 +48,11 @@ public class LayerDependencyTests {
 
   [Trait("ArchitectureRule", "ARCH-DEP-001")]
   [Theory(DisplayName = "View layers have no dependency on other views")]
+  [InlineData("JobConsole", "Metaspesa.RestApi")]
+  [InlineData("JobConsole", "Metaspesa.MigrationService")]
   [InlineData("MigrationService", "Metaspesa.RestApi")]
+  [InlineData("MigrationService", "Metaspesa.JobConsole")]
+  [InlineData("RestApi", "Metaspesa.JobConsole")]
   [InlineData("RestApi", "Metaspesa.MigrationService")]
   public void ViewLayer_DoesNotDependOnOtherView(
     string assemblyName,

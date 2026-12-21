@@ -7,6 +7,7 @@ public class ResponseModelBoundaryTests {
   [Trait("ArchitectureRule", "ARCH-API-001")]
   [Theory(DisplayName = "View layers expose no Domain response models")]
   [InlineData("RestApi", "Metaspesa.RestApi")]
+  [InlineData("JobConsole", "Metaspesa.JobConsole")]
   [InlineData("MigrationService", "Metaspesa.MigrationService")]
   public void ViewLayer_DoesNotExposeDomainResponseModels(
     string assemblyName,
