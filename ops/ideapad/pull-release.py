@@ -12,7 +12,7 @@ from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from deployment import State, deploy, wait_for_rollouts, write_json
+from deployment import State, deploy, job_conditions, wait_for_rollouts, write_json
 from release_images import VERSION, Manifest, read_manifest, version_key
 
 REPOSITORY = "EngineersWillingToDoAnything/Metaspesa"
@@ -83,7 +83,7 @@ def pull(
             config = fetch(f"{base}/migrate.yaml")
             if manifest["version"] != version or not config.strip():
                 raise ValueError("Release assets do not match the release contract")
-        except ValueError as error:
+        except (TypeError, ValueError) as error:
             print(f"Skipping incomplete v{version}: {error}", file=sys.stderr)
             continue
         except HTTPError as error:
@@ -124,6 +124,9 @@ def run(options: argparse.Namespace) -> None:
     if options.resolve is not None:
         if attempt is None:
             raise ValueError("There is no interrupted deployment to resolve")
+        conditions = job_conditions(attempt["job"])
+        if conditions is not None and conditions.isdisjoint({"Complete", "Failed"}):
+            raise RuntimeError(f"Migration job/{attempt['job']} is still running.")
         active = state["active"]
         target = attempt["target"]
         if options.resolve == f"v{target['version']}":

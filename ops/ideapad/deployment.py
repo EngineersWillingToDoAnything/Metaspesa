@@ -131,37 +131,48 @@ def wait_for_rollouts(manifest: Manifest) -> None:
     check_health()
 
 
+def migration_resources(
+    console: str, config: str, job_name: str, config_name: str
+) -> tuple[str, str]:
+    config_map = json.dumps(
+        {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {"name": config_name},
+            "immutable": True,
+            "data": {"migrate.yaml": config},
+        }
+    )
+    job = Template((ROOT / "migration.yaml").read_text(encoding="utf-8")).substitute(
+        console=console, job=job_name, config=config_name
+    )
+    return config_map, job
+
+
+def job_conditions(name: str) -> set[str] | None:
+    output = kubectl("get", "job", name, "--ignore-not-found", "-o", "json")
+    if not output.strip():
+        return None
+    job = json.loads(output)
+    return {
+        entry["type"]
+        for entry in job.get("status", {}).get("conditions", [])
+        if entry["status"] == "True"
+    }
+
+
 def migrate(target: Manifest, config: str, name: str) -> None:
-    kubectl(
-        "create",
-        "-f",
-        "-",
-        data=json.dumps(
-            {
-                "apiVersion": "v1",
-                "kind": "ConfigMap",
-                "metadata": {"name": name},
-                "immutable": True,
-                "data": {"migrate.yaml": config},
-            }
-        ),
-    )
-    kubectl(
-        "create",
-        "-f",
-        "-",
-        data=Template((ROOT / "migration.yaml").read_text(encoding="utf-8")).substitute(
-            console=target["images"]["console"], job=name, config=name
-        ),
-    )
+    for resource in migration_resources(
+        target["images"]["console"], config, name, name
+    ):
+        kubectl("create", "-f", "-", data=resource)
     deadline = time.monotonic() + 600
     while True:
-        job = json.loads(kubectl("get", "job", name, "-o", "json"))
-        conditions = {
-            entry["type"]
-            for entry in job.get("status", {}).get("conditions", [])
-            if entry["status"] == "True"
-        }
+        conditions = job_conditions(name)
+        if conditions is None:
+            raise RuntimeError(
+                f"Migration job/{name} disappeared. Operator review required."
+            )
         if "Failed" in conditions:
             raise RuntimeError(
                 f"Migration did not complete successfully. Inspect job/{name}."

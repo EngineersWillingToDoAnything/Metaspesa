@@ -61,7 +61,7 @@ Record `sudo tailscale serve status`. After local checks pass, run `sudo tailsca
 
 ## Enable local release deployment
 
-After verifying the bootstrap release, install the poller from the checkout. Adopt the **running** release using the manifest from its bootstrap directory, then enable polling.
+After verifying the bootstrap release, install the poller from the checkout. The installer pauses an existing timer during an upgrade. If a release operation is running, let it finish and rerun the installer. Adopt the **running** release using the manifest from its bootstrap directory, then enable polling.
 
 ```sh
 sudo sh install-image-pull.sh
@@ -98,4 +98,4 @@ sudo k3s kubectl -n metaspesa get events --sort-by=.lastTimestamp
 
 A failed migration or interrupted deployment blocks future polls. A failed rollout automatically restores and verifies the previous images only if the migration Job succeeded and PostgreSQL migration history stayed unchanged. The timer skips a release that was automatically rolled back until a newer complete release becomes available. A rollout after a schema change, unknown migration history, or failed restoration needs operator review.
 
-Before switching images manually, inspect the Job, confirm it is terminal and assess the actual schema and compatibility of the intended release. Repair the migration or workloads as appropriate. For maintenance, restore the recorded API replica count once the selected images can serve safely. After the selected deployment is healthy, run `sudo python3 /usr/local/lib/metaspesa/pull-release.py --resolve "$TAG"` with either the active or attempted tag from the record. The command verifies the selected images and web/API health before clearing the block. The Job, ConfigMap and pulled release bundle remain available for diagnosis.
+Before switching images manually, inspect the Job, confirm it is terminal and assess the actual schema and compatibility of the intended release. Repair the migration or workloads as appropriate. For maintenance, restore the recorded API replica count once the selected images can serve safely. After the selected deployment is healthy, run `sudo python3 /usr/local/lib/metaspesa/pull-release.py --resolve "$TAG"` with either the active or attempted tag from the record. The command checks for a running migration Job and verifies the selected images and web/API health before clearing the block. The Job, ConfigMap and pulled release bundle remain available for diagnosis.

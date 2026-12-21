@@ -278,6 +278,9 @@ class DeploymentTests(unittest.TestCase):
             "gianluisdiana/metaspesa_console@", "other-repo/console@"
         )
         self.assets[f"{RELEASE_URL}/v0.1.6/manifest.json"] = invalid
+        incomplete = self.publish("0.1.7")
+        incomplete.pop("images")
+        self.assets[f"{RELEASE_URL}/v0.1.7/manifest.json"] = json.dumps(incomplete)
         self.pending = ["002_skipped", "003_target"]
         self.main([])
         self.assertEqual(self.images["server"], newest["images"]["server"])
@@ -387,6 +390,19 @@ class DeploymentTests(unittest.TestCase):
         self.assertLess(
             self.events.index("switch server"), self.events.index("scale 1")
         )
+
+    def test_operator_cannot_clear_recovery_while_the_job_is_still_running(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_migration = True
+        with self.assertRaisesRegex(RuntimeError, "Migration did not complete"):
+            self.main([])
+        self.jobs[self.state()["attempt"]["job"]] = "Running"
+        with self.assertRaisesRegex(RuntimeError, "is still running"):
+            self.main(["--resolve", "v0.1.1"])
+        self.assertIsNotNone(self.state()["attempt"])
 
     def test_second_poller_leaves_the_running_operation_alone(self) -> None:
         self.adopt()

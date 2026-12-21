@@ -7,6 +7,17 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+timer=metaspesa-image-pull.timer
+if systemctl is-enabled --quiet "$timer" || systemctl is-active --quiet "$timer"; then
+  systemctl disable --now "$timer"
+fi
+case "$(systemctl show -p ActiveState --value metaspesa-image-pull.service)" in
+  active|activating|deactivating|reloading)
+    echo "Wait for the current release operation to finish, then rerun this installer." >&2
+    exit 1
+    ;;
+esac
+
 install -d -m 755 /usr/local/lib/metaspesa
 install -d -m 755 /usr/local/lib/metaspesa/k3s
 install -m 644 "$source_dir/release_images.py" /usr/local/lib/metaspesa/release_images.py
