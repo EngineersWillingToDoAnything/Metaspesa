@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: postgres}
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: db}
+spec:
+  selector: {app: db}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: db}
+spec:
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: db}}
+  template:
+    metadata: {labels: {app: db}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+          env:
+            - {name: POSTGRES_USER, value: metaspesa}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: runtime, key: password}}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql}
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, metaspesa]}
+          resources:
+            requests: {memory: 192Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: postgres}

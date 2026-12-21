@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 SCRIPT = Path(__file__).with_name("pull-release.py")
 DIGEST = "sha256:" + "a" * 64
@@ -47,16 +47,16 @@ class ImagePullTests(unittest.TestCase):
             {"assets": [*RELEASE["assets"], RELEASE["assets"][0]]},
         ):
             with self.subTest(change=change):
-
-                def release_only(url: str) -> object:
-                    self.assertTrue(url.endswith("/releases/latest"))
-                    return {**RELEASE, **change}
+                release_only = Mock(return_value={**RELEASE, **change})
 
                 with (
                     patch.dict(main.__globals__, {"get_json": release_only}),
                     self.assertRaises(ValueError),
                 ):
                     main()
+                release_only.assert_called_once_with(
+                    "https://api.github.com/repos/EngineersWillingToDoAnything/Metaspesa/releases/latest"
+                )
 
     def test_failed_pull_preserves_previous_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -117,7 +117,7 @@ class ImagePullTests(unittest.TestCase):
         manifest = {
             "version": "0.1.1",
             "commit": "1" * 40,
-            "images": {name: "attacker/image@" + DIGEST for name in module["IMAGES"]},
+            "images": {name: "attacker/image@" + DIGEST for name in MANIFEST["images"]},
         }
 
         def fake_get_json(url: str) -> object:

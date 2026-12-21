@@ -1,0 +1,104 @@
+apiVersion: v1
+kind: Service
+metadata: {name: scraper}
+spec:
+  selector: {app: scraper}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: scraper}
+spec:
+  selector: {matchLabels: {app: scraper}}
+  template:
+    metadata: {labels: {app: scraper}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: scraper
+          image: ${scraper}
+          resources:
+            requests: {memory: 128Mi}
+            limits: {memory: 768Mi}
+          readinessProbe:
+            httpGet: {path: /openapi.json, port: 8000}
+            timeoutSeconds: 5
+          env:
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: ""}
+            - name: SCRAPER_API_TOKEN
+              valueFrom: {secretKeyRef: {name: runtime, key: scraper}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: server}
+spec:
+  selector: {app: server}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: server}
+spec:
+  selector: {matchLabels: {app: server}}
+  template:
+    metadata: {labels: {app: server}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: server
+          image: ${server}
+          resources:
+            requests: {memory: 128Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /api/v1/markets, port: 8080}
+            timeoutSeconds: 5
+          env:
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: ""}
+            - {name: ASPNETCORE_ENVIRONMENT, value: Production}
+            - {name: ASPNETCORE_URLS, value: "http://+:8080"}
+            - {name: BrowserSecurity__AllowedOrigins__0, value: "${origin}"}
+            - {name: MarketScraping__Enabled, value: "false"}
+            - {name: ScraperApi__BaseAddress, value: "http://scraper:8000/"}
+            - {name: ScraperApi__TimeoutSeconds, value: "300"}
+            - name: ScraperApi__Token
+              valueFrom: {secretKeyRef: {name: runtime, key: scraper}}
+            - name: POSTGRES_CONNECTION_STRING
+              valueFrom: {secretKeyRef: {name: runtime, key: connection}}
+          volumeMounts:
+            - {name: jwt, mountPath: /run/secrets, readOnly: true}
+      volumes:
+        - name: jwt
+          secret:
+            secretName: runtime
+            items: [{key: jwt_secret_key, path: jwt_secret_key}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: client}
+spec:
+  selector: {app: client}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: client}
+spec:
+  selector: {matchLabels: {app: client}}
+  template:
+    metadata: {labels: {app: client}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: client
+          image: ${client}
+          resources:
+            requests: {memory: 128Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /, port: 8080}
+            timeoutSeconds: 5
+          env:
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: ""}
+            - {name: PORT, value: "8080"}
+            - {name: REST_API_URL, value: "http://server:8080/api/v1"}
