@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_pull_release import MANIFEST
+from test_deploy_release import MANIFEST
 
 SCRIPT = Path(__file__).with_name("bootstrap.py")
 ORIGIN = "https://ideapad.example.ts.net"

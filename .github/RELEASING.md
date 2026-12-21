@@ -12,7 +12,7 @@ After this workflow reaches `main`, add `Conventional PR title` and `Release pla
 
 ## Pull a release on the IdeaPad
 
-The `metaspesa-image-pull.timer` checks for the latest published release every five minutes and after boot. It pulls all four images by digest and records the completed manifest at `/var/lib/metaspesa-release-pull/manifest.json`. Pulling does not switch or restart running services. To install it on a host, run `sudo sh ops/ideapad/install-image-pull.sh` from the checkout. Check its result with `systemctl status metaspesa-image-pull.timer` and `journalctl -u metaspesa-image-pull.service`.
+The `metaspesa-image-pull.timer` checks for the newest complete release every five minutes and after boot. The IdeaPad pulls all four images into K3s, applies pending migrations from the target console image and YAML, then switches workloads and checks web and API health. Follow the [IdeaPad K3s runbook](../ops/ideapad/README.md#enable-local-release-deployment) to enable polling, schedule maintenance or recover a failed release.
 
 ## K3s release contract
 

@@ -32,7 +32,14 @@ def install(release: Path, origin: str) -> None:
 
     def create(file: str) -> None:
         template = Template((ROOT / file).read_text())
-        kubectl("create", "-f", "-", data=template.substitute(images, origin=origin))
+        kubectl(
+            "create",
+            "-f",
+            "-",
+            data=template.substitute(
+                images, origin=origin, job="migrate", config="migration"
+            ),
+        )
 
     # Refuse to overwrite an existing installation or rotate its credentials.
     kubectl("create", "namespace", "metaspesa")

@@ -1,9 +1,12 @@
 [Unit]
-Description=Pull the latest published Metaspesa images
-Wants=network-online.target docker.service
-After=network-online.target docker.service
+Description=Pull and deploy the latest complete Metaspesa release
+Wants=network-online.target
+Requires=k3s.service
+After=network-online.target k3s.service
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/lib/metaspesa/pull-release.py
-TimeoutStartSec=30min
+StateDirectory=metaspesa-release-pull
+StateDirectoryMode=0700
+TimeoutStartSec=60min
