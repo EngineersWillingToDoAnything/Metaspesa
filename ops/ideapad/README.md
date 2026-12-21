@@ -25,8 +25,9 @@ Select a published immutable [four-image release](../../.github/RELEASING.md#k3s
 ```sh
 # Workstation, with TAG set to the selected vX.Y.Z
 mkdir "$TAG" && gh release download "$TAG" --repo EngineersWillingToDoAnything/Metaspesa \
-  --pattern manifest.json --pattern migrate.yaml --dir "$TAG"
-scp -r "$TAG" ideapad-server:~/
+  --pattern manifest.json --pattern migrate.yaml --dir "$TAG" &&
+  ssh ideapad-server "mkdir '$TAG'" &&
+  scp "$TAG/manifest.json" "$TAG/migrate.yaml" "ideapad-server:$TAG/"
 ```
 
 On the server set TAG to the same value and ORIGIN to the exact HTTPS URL shown by Tailscale, without a trailing slash.

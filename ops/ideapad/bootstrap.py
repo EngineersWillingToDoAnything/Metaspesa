@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from string import Template
 
+from release_images import pinned_images
+
 ROOT = Path(__file__).parent / "k3s"
 
 
@@ -20,19 +22,9 @@ def kubectl(*args: str, data: str = "") -> None:
 def install(release: Path, origin: str) -> None:
     if not re.fullmatch(r"https://[a-z0-9-]+[.][a-z0-9-]+[.]ts[.]net", origin):
         raise ValueError("Expected the Tailscale HTTPS origin without a trailing slash")
-    images: dict[str, str] = json.loads((release / "manifest.json").read_text())[
-        "images"
-    ]
-    for service, repo in (
-        ("server", "rest_api"),
-        ("client", "client"),
-        ("scraper", "scraper"),
-        ("console", "console"),
-    ):
-        if not re.fullmatch(
-            f"gianluisdiana/metaspesa_{repo}@sha256:[a-f0-9]{{64}}", images[service]
-        ):
-            raise ValueError(f"Expected a pinned {service} image")
+    images = pinned_images(
+        json.loads((release / "manifest.json").read_text())["images"]
+    )
 
     migration = (release / "migrate.yaml").read_text()
     if not migration.strip():

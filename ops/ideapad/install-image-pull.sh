@@ -8,6 +8,7 @@ fi
 
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 install -d -m 755 /usr/local/lib/metaspesa
+install -m 644 "$source_dir/release_images.py" /usr/local/lib/metaspesa/release_images.py
 install -m 644 "$source_dir/pull-release.py" /usr/local/lib/metaspesa/pull-release.py
 install -m 644 "$source_dir/metaspesa-image-pull.service" /etc/systemd/system/metaspesa-image-pull.service
 install -m 644 "$source_dir/metaspesa-image-pull.timer" /etc/systemd/system/metaspesa-image-pull.timer

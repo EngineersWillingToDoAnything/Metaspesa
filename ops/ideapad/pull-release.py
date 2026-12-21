@@ -12,16 +12,11 @@ from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from release_images import pinned_images
+
 REPOSITORY = "EngineersWillingToDoAnything/Metaspesa"
 API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
-IMAGES = {
-    "server": "gianluisdiana/metaspesa_rest_api",
-    "client": "gianluisdiana/metaspesa_client",
-    "scraper": "gianluisdiana/metaspesa_scraper",
-    "console": "gianluisdiana/metaspesa_console",
-}
 VERSION = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
-DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 STATE = Path("/var/lib/metaspesa-release-pull/manifest.json")
 
 
@@ -82,21 +77,7 @@ def main() -> None:
     images = manifest.get("images")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Invalid release commit")
-    if not isinstance(images, dict):
-        raise TypeError("Manifest must identify all four images")
-    images = cast(dict[str, Any], images)
-    if set(images) != set(IMAGES):
-        raise ValueError("Manifest must identify all four images")
-    references: dict[str, str] = {}
-    for name, image in IMAGES.items():
-        reference = images[name]
-        if (
-            not isinstance(reference, str)
-            or not reference.startswith(image + "@")
-            or not DIGEST.fullmatch(reference.removeprefix(image + "@"))
-        ):
-            raise ValueError(f"Invalid image digest for {name}")
-        references[name] = reference
+    references = pinned_images(images)
     for reference in references.values():
         subprocess.run(["docker", "pull", reference], check=True)
     STATE.parent.mkdir(parents=True, exist_ok=True)

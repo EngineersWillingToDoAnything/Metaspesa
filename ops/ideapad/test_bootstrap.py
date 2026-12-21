@@ -31,24 +31,34 @@ class BootstrapTest(unittest.TestCase):
         if self.migration_fails and "job/migrate" in args:
             raise subprocess.CalledProcessError(1, args)
 
-    def test_failed_migration_blocks_application(self) -> None:
-        self.migration_fails = True
-        with (
-            patch.object(sys, "argv", self.argv),
-            patch("subprocess.run", self.kubectl),
-        ):
-            with self.assertRaises(subprocess.CalledProcessError):
-                runpy.run_path(str(SCRIPT), run_name="__main__")
-        self.assertIn(MANIFEST["images"]["console"], "".join(self.steps))
-        self.assertIn("--for=condition=complete", self.steps[-1])
-        self.assertNotIn(MANIFEST["images"]["server"], "".join(self.steps))
-
-    def test_pinned_stack_starts_only_after_migration(self) -> None:
+    def run_bootstrap(self) -> None:
         with (
             patch.object(sys, "argv", self.argv),
             patch("subprocess.run", self.kubectl),
         ):
             runpy.run_path(str(SCRIPT), run_name="__main__")
+
+    def test_unexpected_release_images_are_rejected_before_cluster_changes(
+        self,
+    ) -> None:
+        images = {**MANIFEST["images"], "migrations": MANIFEST["images"]["console"]}
+        (Path(self.argv[1]) / "manifest.json").write_text(
+            json.dumps({**MANIFEST, "images": images})
+        )
+        with self.assertRaises(ValueError):
+            self.run_bootstrap()
+        self.assertEqual(self.steps, [])
+
+    def test_failed_migration_blocks_application(self) -> None:
+        self.migration_fails = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.run_bootstrap()
+        self.assertIn(MANIFEST["images"]["console"], "".join(self.steps))
+        self.assertIn("--for=condition=complete", self.steps[-1])
+        self.assertNotIn(MANIFEST["images"]["server"], "".join(self.steps))
+
+    def test_pinned_stack_starts_only_after_migration(self) -> None:
+        self.run_bootstrap()
         before, after = "".join(self.steps).split(
             "--for=condition=complete job/migrate"
         )
