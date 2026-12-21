@@ -14,10 +14,10 @@ IMAGES = {
         "apps/server",
         "apps/server/src/RestApi/Dockerfile",
     ),
-    "migrations": (
-        "metaspesa_migrations",
+    "console": (
+        "metaspesa_console",
         "apps/server",
-        "apps/server/src/MigrationService/Dockerfile",
+        "apps/server/src/JobConsole/Dockerfile",
     ),
     "client": ("metaspesa_client", "apps/client", "apps/client/Dockerfile"),
     "scraper": ("metaspesa_scraper", "apps/scraper", "apps/scraper/Dockerfile"),
@@ -33,6 +33,10 @@ def run(*command: str, check: bool = True) -> subprocess.CompletedProcess[str]:
             f"command failed: {command[0]} {command[1]}: {result.stderr}"
         )
     return result
+
+
+def download_asset(tag: str, name: str, directory: str) -> None:
+    run("gh", "release", "download", tag, "--pattern", name, "--dir", directory)
 
 
 def version(tag: str) -> tuple[int, int, int] | None:
@@ -153,16 +157,7 @@ def main():
             image_tag = f"{image}:{tag[1:]}"
             receipt = Path(temporary) / f"{name}.json"
             if receipt.name in assets:
-                run(
-                    "gh",
-                    "release",
-                    "download",
-                    tag,
-                    "--pattern",
-                    receipt.name,
-                    "--dir",
-                    temporary,
-                )
+                download_asset(tag, receipt.name, temporary)
                 record = json.loads(receipt.read_text())
                 if (
                     record.get("commit") != target
@@ -218,6 +213,15 @@ def main():
                 receipt.write_text(json.dumps(record))
                 run("gh", "release", "upload", tag, str(receipt))
             images[name] = f"{image}@{record['digest']}"
+        job = Path("apps/server/jobs/migrate.yaml")
+        if job.name in assets:
+            download_asset(tag, job.name, temporary)
+            if (Path(temporary) / job.name).read_bytes() != job.read_bytes():
+                raise RuntimeError(
+                    "existing migrate.yaml does not match the release commit"
+                )
+        else:
+            run("gh", "release", "upload", tag, str(job))
         manifest = Path(temporary) / "manifest.json"
         expected: dict[str, object] = {
             "version": tag[1:],
@@ -225,16 +229,7 @@ def main():
             "images": images,
         }
         if manifest.name in assets:
-            run(
-                "gh",
-                "release",
-                "download",
-                tag,
-                "--pattern",
-                manifest.name,
-                "--dir",
-                temporary,
-            )
+            download_asset(tag, manifest.name, temporary)
             if json.loads(manifest.read_text()) != expected:
                 raise RuntimeError("existing manifest does not match image receipts")
         else:

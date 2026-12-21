@@ -18,7 +18,7 @@ IMAGES = {
     "server": "gianluisdiana/metaspesa_rest_api",
     "client": "gianluisdiana/metaspesa_client",
     "scraper": "gianluisdiana/metaspesa_scraper",
-    "migrations": "gianluisdiana/metaspesa_migrations",
+    "console": "gianluisdiana/metaspesa_console",
 }
 VERSION = re.compile(r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
@@ -56,18 +56,23 @@ def main() -> None:
         or not isinstance(assets, list)
     ):
         raise ValueError("Invalid release version or assets")
-    matches: list[dict[str, Any]] = []
-    for asset in cast(list[Any], assets):
-        if isinstance(asset, dict):
-            item = cast(dict[str, Any], asset)
-            if item.get("name") == "manifest.json":
-                matches.append(item)
-    expected_url = (
-        f"https://github.com/{REPOSITORY}/releases/download/{tag}/manifest.json"
-    )
-    if len(matches) != 1 or matches[0].get("browser_download_url") != expected_url:
-        raise ValueError("Release does not contain the expected manifest")
-    manifest = get_json(expected_url)
+    if release.get("immutable") is not True:
+        raise ValueError("Release must be immutable")
+    base = f"https://github.com/{REPOSITORY}/releases/download/{tag}"
+    files = [
+        cast(dict[str, Any], asset)
+        for asset in cast(list[Any], assets)
+        if isinstance(asset, dict)
+    ]
+    for name in ("manifest.json", "migrate.yaml"):
+        matches = [item for item in files if item.get("name") == name]
+        if (
+            len(matches) != 1
+            or matches[0].get("state") != "uploaded"
+            or matches[0].get("browser_download_url") != f"{base}/{name}"
+        ):
+            raise ValueError(f"Missing or invalid release asset: {name}")
+    manifest = get_json(f"{base}/manifest.json")
     if not isinstance(manifest, dict):
         raise TypeError("Invalid release manifest")
     manifest = cast(dict[str, Any], manifest)

@@ -9,30 +9,63 @@ from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name("pull-release.py")
 DIGEST = "sha256:" + "a" * 64
-BASE = "https://github.com/EngineersWillingToDoAnything/Metaspesa/releases/download/v0.1.1/manifest.json"
+BASE = (
+    "https://github.com/EngineersWillingToDoAnything/Metaspesa/releases/download/v0.1.1"
+)
+RELEASE: dict[str, Any] = {
+    "tag_name": "v0.1.1",
+    "immutable": True,
+    "assets": [
+        {
+            "name": name,
+            "browser_download_url": f"{BASE}/{name}",
+            "state": "uploaded",
+        }
+        for name in ("manifest.json", "migrate.yaml")
+    ],
+}
+
+
+MANIFEST: dict[str, Any] = {
+    "version": "0.1.1",
+    "commit": "1" * 40,
+    "images": {
+        "server": "gianluisdiana/metaspesa_rest_api@" + DIGEST,
+        "client": "gianluisdiana/metaspesa_client@" + DIGEST,
+        "scraper": "gianluisdiana/metaspesa_scraper@" + DIGEST,
+        "console": "gianluisdiana/metaspesa_console@" + DIGEST,
+    },
+}
 
 
 class ImagePullTests(unittest.TestCase):
+    def test_incomplete_or_mutable_release_is_rejected_before_manifest_download(self):
+        main = runpy.run_path(str(SCRIPT))["main"]
+        for change in (
+            {"assets": [RELEASE["assets"][0]]},
+            {"immutable": False},
+            {"assets": [*RELEASE["assets"], RELEASE["assets"][0]]},
+        ):
+            with self.subTest(change=change):
+
+                def release_only(url: str) -> object:
+                    self.assertTrue(url.endswith("/releases/latest"))
+                    return {**RELEASE, **change}
+
+                with (
+                    patch.dict(main.__globals__, {"get_json": release_only}),
+                    self.assertRaises(ValueError),
+                ):
+                    main()
+
     def test_failed_pull_preserves_previous_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             module = runpy.run_path(str(SCRIPT))
             state = Path(directory) / "manifest.json"
             state.write_text('{"version":"old"}', encoding="utf-8")
-            release = {
-                "tag_name": "v0.1.1",
-                "assets": [{"name": "manifest.json", "browser_download_url": BASE}],
-            }
-            manifest: dict[str, Any] = {
-                "version": "0.1.1",
-                "commit": "1" * 40,
-                "images": {
-                    name: image + "@" + DIGEST
-                    for name, image in module["IMAGES"].items()
-                },
-            }
 
             def fake_get_json(url: str) -> object:
-                return release if url == module["API"] else manifest
+                return RELEASE if url == module["API"] else MANIFEST
 
             main = module["main"]
             with (
@@ -56,21 +89,9 @@ class ImagePullTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             module = runpy.run_path(str(SCRIPT))
             state = Path(directory) / "manifest.json"
-            manifest: dict[str, Any] = {
-                "version": "0.1.1",
-                "commit": "1" * 40,
-                "images": {
-                    name: image + "@" + DIGEST
-                    for name, image in module["IMAGES"].items()
-                },
-            }
-            release = {
-                "tag_name": "v0.1.1",
-                "assets": [{"name": "manifest.json", "browser_download_url": BASE}],
-            }
 
             def fake_get_json(url: str) -> object:
-                return release if url == module["API"] else manifest
+                return RELEASE if url == module["API"] else MANIFEST
 
             main = module["main"]
             with (
@@ -87,16 +108,12 @@ class ImagePullTests(unittest.TestCase):
             self.assertEqual(run.call_count, 4)
             self.assertEqual(
                 {call.args[0][2] for call in run.call_args_list},
-                set(manifest["images"].values()),
+                set(MANIFEST["images"].values()),
             )
-            self.assertEqual(json.loads(state.read_text()), manifest)
+            self.assertEqual(json.loads(state.read_text()), MANIFEST)
 
     def test_rejects_unexpected_image_before_pulling(self):
         module = runpy.run_path(str(SCRIPT))
-        release = {
-            "tag_name": "v0.1.1",
-            "assets": [{"name": "manifest.json", "browser_download_url": BASE}],
-        }
         manifest = {
             "version": "0.1.1",
             "commit": "1" * 40,
@@ -104,7 +121,7 @@ class ImagePullTests(unittest.TestCase):
         }
 
         def fake_get_json(url: str) -> object:
-            return release if url == module["API"] else manifest
+            return RELEASE if url == module["API"] else manifest
 
         main = module["main"]
         with (
