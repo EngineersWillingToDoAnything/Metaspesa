@@ -213,15 +213,16 @@ def main():
                 receipt.write_text(json.dumps(record))
                 run("gh", "release", "upload", tag, str(receipt))
             images[name] = f"{image}@{record['digest']}"
-        job = Path("apps/server/jobs/migrate.yaml")
-        if job.name in assets:
-            download_asset(tag, job.name, temporary)
-            if (Path(temporary) / job.name).read_bytes() != job.read_bytes():
-                raise RuntimeError(
-                    "existing migrate.yaml does not match the release commit"
-                )
-        else:
-            run("gh", "release", "upload", tag, str(job))
+        for name in ("migrate.yaml", "scrape-mercadona.yaml"):
+            job = Path("apps/server/jobs") / name
+            if name in assets:
+                download_asset(tag, name, temporary)
+                if (Path(temporary) / name).read_bytes() != job.read_bytes():
+                    raise RuntimeError(
+                        f"existing {name} does not match the release commit"
+                    )
+            else:
+                run("gh", "release", "upload", tag, str(job))
         manifest = Path(temporary) / "manifest.json"
         expected: dict[str, object] = {
             "version": tag[1:],

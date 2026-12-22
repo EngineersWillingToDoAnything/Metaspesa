@@ -24,6 +24,7 @@ install -m 644 "$source_dir/release_images.py" /usr/local/lib/metaspesa/release_
 install -m 644 "$source_dir/deployment.py" /usr/local/lib/metaspesa/deployment.py
 install -m 644 "$source_dir/pull-release.py" /usr/local/lib/metaspesa/pull-release.py
 install -m 644 "$source_dir/k3s/migration.yaml" /usr/local/lib/metaspesa/k3s/migration.yaml
+install -m 644 "$source_dir/k3s/scrape-mercadona.yaml" /usr/local/lib/metaspesa/k3s/scrape-mercadona.yaml
 install -m 644 "$source_dir/metaspesa-image-pull.service" /etc/systemd/system/metaspesa-image-pull.service
 install -m 644 "$source_dir/metaspesa-image-pull.timer" /etc/systemd/system/metaspesa-image-pull.timer
 systemctl daemon-reload

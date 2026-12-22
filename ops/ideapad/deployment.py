@@ -16,6 +16,7 @@ from release_images import Manifest
 ROOT = Path(__file__).parent / "k3s"
 WORKLOADS = ("scraper", "server", "client")
 HISTORY_SQL = 'SELECT * FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"'
+SCRAPE_CONFIG = "scrape-mercadona.yaml"
 
 
 class Attempt(TypedDict):
@@ -149,6 +150,25 @@ def migration_resources(
     return config_map, job
 
 
+def configure_scrape(manifest: Manifest, config: str) -> None:
+    config_name = f"scrape-mercadona-{manifest['version'].replace('.', '-')}"
+    config_map = json.dumps(
+        {
+            "apiVersion": "v1",
+            "kind": "ConfigMap",
+            "metadata": {"name": config_name},
+            "immutable": True,
+            "data": {SCRAPE_CONFIG: config},
+        }
+    )
+    cron = Template((ROOT / SCRAPE_CONFIG).read_text(encoding="utf-8")).substitute(
+        console=manifest["images"]["console"], config=config_name
+    )
+    # Existing Jobs keep their original immutable configuration.
+    kubectl("apply", "-f", "-", data=config_map)
+    kubectl("apply", "-f", "-", data=cron)
+
+
 def job_conditions(name: str) -> set[str] | None:
     output = kubectl("get", "job", name, "--ignore-not-found", "-o", "json")
     if not output.strip():
@@ -215,7 +235,12 @@ def switch_images(manifest: Manifest, resume_replicas: int | None) -> None:
 
 
 def deploy(
-    path: Path, state: State, target: Manifest, config: str, maintenance: bool
+    path: Path,
+    state: State,
+    target: Manifest,
+    config: str,
+    scrape: str,
+    maintenance: bool,
 ) -> None:
     active = state["active"]
     verify_images(active)
@@ -258,6 +283,9 @@ def deploy(
             f"Restored and verified v{active['version']}: {error}"
         ) from error
 
+    attempt["stage"] = "configuring ingestion"
+    write_json(path, state)
+    configure_scrape(target, scrape)
     state.update(active=target, previous=active, attempt=None, rejected=None)
     write_json(path, state)
     print(f"Deployed and verified v{target['version']}.")

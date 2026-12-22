@@ -7,7 +7,6 @@ using Metaspesa.Infrastructure.Scraping;
 using Metaspesa.Infrastructure.Scraping.Generated;
 using Metaspesa.Infrastructure.Scraping.Processing;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
@@ -26,16 +25,21 @@ public static class InfrastructureDependencyInjection {
       .WithTracing(tracing => tracing.AddSource(SecretsLoaderWorker.ActivitySourceName));
 
     services.AddSingleton(TimeProvider.System);
-    services.AddSingleton<ISecretVault, LocalSecretVault>();
+    services.AddLocalSecrets();
     services.AddHostedService<SecretsLoaderWorker>();
 
     services.AddSingleton<ITokenProvider, JwtTokenProvider>();
     services.AddSingleton<IHasher, Pbkdf2Hasher>();
 
-    return services.AddScraperClient()
-      .AddMarketScraping()
+    return services.AddScraping()
       .AddTokenAuthentication()
       .AddEventHandling();
+  }
+
+  public static IServiceCollection AddLocalSecrets(
+    this IServiceCollection services
+  ) {
+    return services.AddSingleton<ISecretVault, LocalSecretVault>();
   }
 
   private static IServiceCollection AddScraperClient(this IServiceCollection services) {
@@ -93,7 +97,7 @@ public static class InfrastructureDependencyInjection {
     return services;
   }
 
-  private static IServiceCollection AddMarketScraping(
+  public static IServiceCollection AddScraping(
     this IServiceCollection services
   ) {
     services.AddOptionsWithValidateOnStart<ProductProcessingOptions>()
@@ -113,25 +117,7 @@ public static class InfrastructureDependencyInjection {
     services.AddScoped<IRawProductObservationProcessor,
       RawProductObservationProcessor>();
 
-    services.AddOptionsWithValidateOnStart<MarketScrapingOptions>()
-      .BindConfiguration("MarketScraping")
-      .PostConfigure<IConfiguration>((settings, configuration) => {
-        if (configuration["MarketScraping:Markets"] is string markets) {
-          settings.Markets = markets.Split(',', StringSplitOptions.TrimEntries);
-        }
-      })
-      .Validate(settings => !settings.Enabled ||
-        settings.Markets.Length > 0 && settings.Markets.All(
-          market => !string.IsNullOrWhiteSpace(market)),
-        "MarketScraping:Markets must contain market names when enabled")
-      .Validate(settings => !settings.Enabled ||
-        !string.IsNullOrWhiteSpace(settings.PostalCode),
-        "MarketScraping:PostalCode must be provided when enabled")
-      .Validate(settings => settings.Interval > TimeSpan.Zero &&
-        settings.Interval.TotalMilliseconds <= uint.MaxValue - 1,
-        "MarketScraping:Interval must be positive and below timer limits");
-
-    return services.AddHostedService<MarketScrapingWorker>();
+    return services.AddScraperClient();
   }
 
   private static IServiceCollection AddEventHandling(

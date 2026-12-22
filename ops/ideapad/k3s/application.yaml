@@ -58,7 +58,6 @@ spec:
             - {name: ASPNETCORE_ENVIRONMENT, value: Production}
             - {name: ASPNETCORE_URLS, value: "http://+:8080"}
             - {name: BrowserSecurity__AllowedOrigins__0, value: "${origin}"}
-            - {name: MarketScraping__Enabled, value: "false"}
             - {name: ScraperApi__BaseAddress, value: "http://scraper:8000/"}
             - {name: ScraperApi__TimeoutSeconds, value: "300"}
             - name: ScraperApi__Token
