@@ -6,7 +6,10 @@
 
   <ItemGroup>
     <ProjectReference Include="../Database/Database.csproj" />
+    <ProjectReference Include="../Infrastructure/Infrastructure.csproj" />
     <ProjectReference Include="../ServiceDefaults/ServiceDefaults.csproj" />
+    <Content Include="../RestApi/appsettings.json" Link="appsettings.json"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

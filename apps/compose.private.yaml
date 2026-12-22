@@ -14,14 +14,15 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       BrowserSecurity__AllowedOrigins__0: ${METASPESA_ORIGIN:?Set METASPESA_ORIGIN to the private HTTPS origin}
       ScraperApi__TimeoutSeconds: "${ScraperApi__TimeoutSeconds:-300}"
-      MarketScraping__Markets: Mercadona
-      MarketScraping__PostalCode: "38320"
-      MarketScraping__Interval: "1.00:00:00"
     ports: !reset []
 
   migrations:
     image: ${METASPESA_MIGRATIONS_IMAGE:-gianluisdiana/metaspesa_migrations:${METASPESA_VERSION:?Set METASPESA_VERSION to the deployment image tag}}
     pull_policy: never
+
+  scrape:
+    environment:
+      ScraperApi__TimeoutSeconds: "${ScraperApi__TimeoutSeconds:-300}"
 
   client:
     <<: *private-service

@@ -12,13 +12,22 @@ from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from deployment import State, deploy, job_conditions, wait_for_rollouts, write_json
+from deployment import (
+    SCRAPE_CONFIG,
+    State,
+    configure_scrape,
+    deploy,
+    job_conditions,
+    kubectl,
+    wait_for_rollouts,
+    write_json,
+)
 from release_images import VERSION, Manifest, read_manifest, version_key
 
 REPOSITORY = "EngineersWillingToDoAnything/Metaspesa"
 API = f"https://api.github.com/repos/{REPOSITORY}/releases"
 STATE = Path("/var/lib/metaspesa-release-pull")
-ASSETS = ("manifest.json", "migrate.yaml")
+ASSETS = ("manifest.json", "migrate.yaml", SCRAPE_CONFIG)
 
 
 def fetch(url: str) -> str:
@@ -69,7 +78,7 @@ def releases() -> list[tuple[str, str]]:
 
 def pull(
     active: str, selected: str | None, rejected: str | None
-) -> tuple[Manifest, str] | None:
+) -> tuple[Manifest, str, str] | None:
     for version, base in releases():
         if selected is not None and version != selected:
             continue
@@ -81,7 +90,12 @@ def pull(
         try:
             manifest = read_manifest(json.loads(fetch(f"{base}/manifest.json")))
             config = fetch(f"{base}/migrate.yaml")
-            if manifest["version"] != version or not config.strip():
+            scrape = fetch(f"{base}/{SCRAPE_CONFIG}")
+            if (
+                manifest["version"] != version
+                or not config.strip()
+                or not scrape.strip()
+            ):
                 raise ValueError("Release assets do not match the release contract")
         except (TypeError, ValueError) as error:
             print(f"Skipping incomplete v{version}: {error}", file=sys.stderr)
@@ -94,9 +108,10 @@ def pull(
         for image in manifest["images"].values():
             subprocess.run(["k3s", "crictl", "pull", image], check=True, timeout=300)
         write_json(
-            STATE / f"v{version}.json", {"manifest": manifest, "migrate.yaml": config}
+            STATE / f"v{version}.json",
+            {"manifest": manifest, "migrate.yaml": config, SCRAPE_CONFIG: scrape},
         )
-        return manifest, config
+        return manifest, config, scrape
     if selected is not None:
         raise ValueError(f"No complete release v{selected} newer than v{active}")
     print(f"No complete release newer than v{active}.")
@@ -110,6 +125,14 @@ def run(options: argparse.Namespace) -> None:
             raise ValueError("A release is already recorded")
         manifest = read_manifest(json.loads(options.adopt.read_text(encoding="utf-8")))
         wait_for_rollouts(manifest)
+        scrape_file = options.adopt.with_name(SCRAPE_CONFIG)
+        if scrape_file.is_file():
+            scrape = scrape_file.read_text(encoding="utf-8")
+            configure_scrape(manifest, scrape)
+            write_json(
+                STATE / f"v{manifest['version']}.json",
+                {"manifest": manifest, SCRAPE_CONFIG: scrape},
+            )
         write_json(
             path, State(active=manifest, previous=None, attempt=None, rejected=None)
         )
@@ -131,9 +154,12 @@ def run(options: argparse.Namespace) -> None:
         target = attempt["target"]
         if options.resolve == f"v{target['version']}":
             wait_for_rollouts(target)
+            restore_scrape(target)
             state.update(active=target, previous=active, attempt=None, rejected=None)
         elif options.resolve == f"v{active['version']}":
             wait_for_rollouts(active)
+            if attempt["stage"] == "configuring ingestion":
+                restore_scrape(active)
             state.update(attempt=None, rejected=target["version"])
         else:
             raise ValueError(
@@ -156,6 +182,22 @@ def run(options: argparse.Namespace) -> None:
     release = pull(state["active"]["version"], selected, state["rejected"])
     if release is not None:
         deploy(path, state, *release, maintenance=selected is not None)
+
+
+def restore_scrape(manifest: Manifest) -> None:
+    bundle = STATE / f"v{manifest['version']}.json"
+    if bundle.is_file():
+        config = json.loads(bundle.read_text(encoding="utf-8")).get(SCRAPE_CONFIG)
+        if isinstance(config, str) and config.strip():
+            configure_scrape(manifest, config)
+            return
+    # Older releases have no scrape template. Keep the Jobs for diagnosis.
+    kubectl(
+        "delete",
+        "cronjob/scrape-mercadona",
+        "--ignore-not-found",
+        "--cascade=orphan",
+    )
 
 
 def main(argv: list[str] | None = None) -> None:

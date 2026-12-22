@@ -20,7 +20,6 @@ services:
       BrowserSecurity__AllowedOrigins__0: http://localhost:3000
       ScraperApi__BaseAddress: http://scraper:8000/
       ScraperApi__Token: ${SCRAPER_API_TOKEN:-}
-      MarketScraping__Enabled: ${MARKET_SCRAPING_ENABLED:-false}
       POSTGRES_CONNECTION_STRING: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
     ports:
       - 4001:8080
@@ -46,6 +45,28 @@ services:
       POSTGRES_CONNECTION_STRING: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
     env_file:
       - .env
+
+  scrape:
+    image: gianluisdiana/metaspesa_console:${METASPESA_VERSION:-latest}
+    build:
+      context: ./server
+      dockerfile: ./src/JobConsole/Dockerfile
+      additional_contexts:
+        scraper_contract: ./scraper/openapi
+    profiles:
+      - tools
+    depends_on:
+      db:
+        condition: service_healthy
+      scraper:
+        condition: service_healthy
+    command: [/jobs/scrape-mercadona.yaml]
+    environment:
+      ScraperApi__BaseAddress: http://scraper:8000/
+      ScraperApi__Token: ${SCRAPER_API_TOKEN:-}
+      POSTGRES_CONNECTION_STRING: Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    volumes:
+      - ./server/jobs:/jobs:ro
 
   client:
     image: gianluisdiana/metaspesa_client:${METASPESA_VERSION:-latest}

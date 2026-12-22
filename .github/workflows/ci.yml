@@ -203,6 +203,10 @@ jobs:
             context: ./apps/server
             dockerfile: ./apps/server/src/MigrationService/Dockerfile
 
+          - name: console
+            context: ./apps/server
+            dockerfile: ./apps/server/src/JobConsole/Dockerfile
+
           - name: client
             context: ./apps/client
             dockerfile: ./apps/client/Dockerfile

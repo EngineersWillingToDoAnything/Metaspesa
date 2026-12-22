@@ -1,0 +1,35 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: scrape-mercadona}
+spec:
+  schedule: "0 4 * * *"
+  timeZone: Atlantic/Canary
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  jobTemplate:
+    metadata:
+      labels: {app: scrape-mercadona}
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 82800
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          containers:
+            - name: console
+              image: ${console}
+              args: [/jobs/scrape-mercadona.yaml]
+              env:
+                - {name: ScraperApi__BaseAddress, value: "http://scraper:8000/"}
+                - {name: ScraperApi__TimeoutSeconds, value: "300"}
+                - name: ScraperApi__Token
+                  valueFrom: {secretKeyRef: {name: runtime, key: scraper}}
+                - name: POSTGRES_CONNECTION_STRING
+                  valueFrom: {secretKeyRef: {name: runtime, key: connection}}
+              volumeMounts:
+                - {name: jobs, mountPath: /jobs, readOnly: true}
+          volumes:
+            - name: jobs
+              configMap: {name: ${config}}

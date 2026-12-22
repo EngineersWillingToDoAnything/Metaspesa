@@ -20,13 +20,15 @@ For the first manual deployment and the operator handoff, follow the [IdeaPad K3
 
 Configure Docker Hub credentials with push access to the four repositories under `gianluisdiana`. The manifest maps `server`, `client`, `scraper` and `console` to digest references for `metaspesa_rest_api`, `metaspesa_client`, `metaspesa_scraper` and `metaspesa_console`. Its `version` omits the tag's leading `v` and `commit` is the verified merge SHA.
 
-Use only published immutable releases with both assets. Replace the example tag with the selected release and download into an empty directory.
+Use published immutable releases. A release eligible for automatic deployment includes the manifest and both console YAML files. Set `TAG` to the selected release and download into an empty directory.
 
 ```sh
-gh release download v0.1.1 --repo EngineersWillingToDoAnything/Metaspesa \
-  --pattern manifest.json --pattern migrate.yaml
+gh release download "$TAG" --repo EngineersWillingToDoAnything/Metaspesa \
+  --pattern manifest.json --pattern migrate.yaml --pattern scrape-mercadona.yaml
 ```
 
 Mount the release's `migrate.yaml` read-only at `/jobs/migrate.yaml` and pass that path as the sole argument to the `images.console` image. Supply `POSTGRES_CONNECTION_STRING` from a Kubernetes Secret. The console replaces the Compose migration service in K3s releases. A failed upload leaves the release in draft. A retry checks any existing YAML against the verified checkout before publishing.
+
+After the web and API health checks pass, the deployer applies the Mercadona CronJob with the same console digest and mounts the release's `scrape-mercadona.yaml` from an immutable ConfigMap.
 
 The client uses `/api/v1` on the private HTTPS origin. Route that path to the API. At runtime set the API's `BrowserSecurity__AllowedOrigins__0` to the exact HTTPS origin and `ASPNETCORE_ENVIRONMENT=Production`. Set the client's server-side `REST_API_URL` to the internal API service URL including `/api/v1`.

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Metaspesa.JobConsole.Jobs;
 using Microsoft.Extensions.Logging;
 
@@ -7,6 +8,8 @@ internal sealed partial class JobRunner(
   ILogger<JobRunner> logger,
   Func<string, IJob?> resolveJob
 ) {
+  [SuppressMessage("Design", "CA1031:Do not catch general exception types",
+    Justification = "The console boundary reports failed Jobs and exits with a failure status.")]
   internal async Task<int> RunAsync(string[] args) {
     if (args.Length != 1) {
       LogConfigurationError("Usage: JobConsole <job.yaml>");
@@ -26,7 +29,7 @@ internal sealed partial class JobRunner(
     } catch (InvalidDataException ex) {
       LogConfigurationError(ex.Message);
       return 2;
-    } catch (InvalidOperationException ex) {
+    } catch (Exception ex) {
       LogFailure(ex.Message);
     }
 

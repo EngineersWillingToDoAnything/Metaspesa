@@ -16,6 +16,9 @@ from release_images import IMAGES
 
 SCRIPT = Path(__file__).with_name("pull-release.py")
 CONFIG = "version: 1\nuseCase: migrate\nparams: {}\n"
+SCRAPE = (
+    "version: 1\nuseCase: scrape\nparams: {market: Mercadona, postalCode: '38320'}\n"
+)
 TABLE = '"__EFMigrationsHistory"'
 REAL_RUN = subprocess.run
 RELEASE_URL = (
@@ -74,6 +77,7 @@ class DeploymentTests(unittest.TestCase):
         self.bad_images: set[str] = set()
         self.fail_migration = False
         self.fail_pull = False
+        self.fail_cron_apply = False
         self.replicas = 1
         self.connection = sqlite3.connect(":memory:")
         self.addCleanup(self.connection.close)
@@ -144,12 +148,17 @@ class DeploymentTests(unittest.TestCase):
                         "state": "uploaded",
                         "browser_download_url": f"{base}/{name}",
                     }
-                    for name in ("manifest.json", "migrate.yaml")
+                    for name in (
+                        "manifest.json",
+                        "migrate.yaml",
+                        "scrape-mercadona.yaml",
+                    )
                 ],
             }
         )
         self.assets[f"{base}/manifest.json"] = json.dumps(manifest)
         self.assets[f"{base}/migrate.yaml"] = CONFIG
+        self.assets[f"{base}/scrape-mercadona.yaml"] = SCRAPE
         return manifest
 
     def command(
@@ -228,6 +237,12 @@ class DeploymentTests(unittest.TestCase):
                 self.events.append(f"scale {self.replicas}")
             case ("get", "pods"):
                 output = '{"items":[]}'
+            case ("apply", "-f"):
+                self.events.append(kwargs["input"])
+                if self.fail_cron_apply and "kind: CronJob" in kwargs["input"]:
+                    raise subprocess.TimeoutExpired(args, 330)
+            case ("delete", "cronjob/scrape-mercadona"):
+                self.events.append(" ".join([verb, resource, *rest]))
             case ("rollout", "status"):
                 pass
             case _:
@@ -317,6 +332,19 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.jobs, {})
         self.assertFalse((self.root / "v0.1.2.json").exists())
 
+    def test_healthy_release_updates_schedule_with_its_console_and_configuration(
+        self,
+    ) -> None:
+        self.adopt()
+        target = self.publish("0.1.2")
+        self.main([])
+        health_check, config, cron = self.events[-3:]
+        self.assertEqual(health_check, "GET /api/v1/markets")
+        config_map = json.loads(config)
+        self.assertEqual(config_map["data"]["scrape-mercadona.yaml"], SCRAPE)
+        self.assertIn(config_map["metadata"]["name"], cron)
+        self.assertIn(target["images"]["console"], cron)
+
     def test_migration_failure_blocks_later_polls_even_after_partial_progress(
         self,
     ) -> None:
@@ -377,6 +405,24 @@ class DeploymentTests(unittest.TestCase):
             self.main([])
         with self.assertRaisesRegex(RuntimeError, "restoring previous images"):
             self.main([])
+
+    def test_resolving_to_release_without_scrape_removes_attempted_template(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_cron_apply = True
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.main([])
+
+        self.images = MANIFEST["images"].copy()
+        self.main(["--resolve", "v0.1.1"])
+
+        self.assertIn(
+            "delete cronjob/scrape-mercadona --ignore-not-found --cascade=orphan",
+            self.events,
+        )
+        self.assertIsNone(self.state()["attempt"])
 
     def test_maintenance_stops_writes_before_migration_and_resumes_target_api(
         self,

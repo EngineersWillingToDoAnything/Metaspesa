@@ -63,12 +63,11 @@ Send the returned `accessToken` as `Authorization: Bearer <accessToken>` to:
 - `POST /api/v1/markets` with `{"name":"Mercadona","logoUrl":null}`.
 - `POST /api/v1/brands` with `{"name":"Hacendado"}`.
 
-Set `SCRAPER_API_TOKEN` to a shared random token and
-`MARKET_SCRAPING_ENABLED=true` in `apps/.env`, then recreate the server and scraper.
-The server ingests at startup and daily. Configure `MarketScraping:Interval`,
-`:Markets`, and `:PostalCode` in server settings to change this schedule.
-Set `MarketScraping__Markets` to a comma-separated list to replace the entire
-configured market list from the environment.
+Set `SCRAPER_API_TOKEN` to a shared random token in `apps/.env`, then recreate
+the scraper and server. Run one Mercadona scrape in Compose with
+`docker compose -f apps/compose.yaml run --build --rm scrape`.
+The console reads the market and postal code from
+`apps/server/jobs/scrape-mercadona.yaml`.
 `ProductProcessing` holds brand names and aliases. Ingestion quarantines
 observations whose brands cannot be resolved and continues with the remaining products.
 The API waits for a healthy database and scraper. Open the client at
@@ -97,15 +96,17 @@ docker compose -f apps/compose.yaml -f apps/compose.private.yaml --profile tools
   docker save -o metaspesa-images.tar \
     "gianluisdiana/metaspesa_rest_api:$METASPESA_VERSION" \
     "gianluisdiana/metaspesa_migrations:$METASPESA_VERSION" \
+    "gianluisdiana/metaspesa_console:$METASPESA_VERSION" \
     "gianluisdiana/metaspesa_client:$METASPESA_VERSION" \
     "gianluisdiana/metaspesa_scraper:$METASPESA_VERSION"
 ```
 
-Copy the archive and the Compose and proxy configuration to the host. Create
+Copy the archive, the Compose and proxy configuration, and `apps/server/jobs`
+to the host. Create
 the host's own `apps/.env` and JWT signing key using the local setup instructions
 above. In `apps/.env` set `METASPESA_VERSION` to the archive's tag,
-`METASPESA_ORIGIN` to the exact Tailscale HTTPS origin without a trailing slash,
-and `MARKET_SCRAPING_ENABLED=false` for the first boot. Keep the env file and
+`METASPESA_ORIGIN` to the exact Tailscale HTTPS origin without a trailing slash.
+Keep the env file and
 JWT key readable only by the operator. Use a fresh tag for each distinct build.
 
 From the deployed checkout, run:
@@ -142,12 +143,12 @@ the guest's Tailscale access blocks app requests even with an existing session.
 
 The `mercadona` seed profile adds the market and the brand names recognized by
 the shipped product processor. It is safe to run again. Set a shared random
-`SCRAPER_API_TOKEN` and change `MARKET_SCRAPING_ENABLED` to `true` in `apps/.env`.
-The private overlay selects only Mercadona for postal code `38320`. The server
-scrapes on startup and once every 24 hours.
+`SCRAPER_API_TOKEN` in `apps/.env`. The console runs Mercadona ingestion once for
+postal code `38320`. The daily schedule is configured in the
+[IdeaPad K3s runbook](ops/ideapad/README.md#run-and-verify-ingestion).
 
-From the deployed checkout on the IdeaPad, use a POSIX shell. Before restarting
-the server, sign in from a phone and open the shopping list. Start recording
+From the deployed checkout on the IdeaPad, use a POSIX shell. Sign in from a
+phone and open the shopping list before triggering ingestion. Start recording
 container resource usage and host swap activity in separate SSH sessions.
 
 ```sh
@@ -176,16 +177,16 @@ container_state
 free -h
 scrape_started_at=$(date -Is)
 private_compose up -d --no-build --wait scraper server
-private_compose logs -f --since "$scrape_started_at" server scraper
+private_compose run --rm --no-deps --pull never scrape
 ```
 
-Between the server's `Scraping market 'Mercadona' at postal code '38320'` and
+Between the console's `Scraping market 'Mercadona' at postal code '38320'` and
 `Finished scraping market 'Mercadona'` messages, save a shopping-list edit from
 a phone through the private HTTPS origin. Reload the page to confirm the edit
 persisted. After the run, open the Mercadona catalogue and verify prices appear.
 
-After the completion message, stop following the logs and record the ending
-state in the same deployment session. Stop the resource monitors after capturing
+After the console exits, record the ending state in the same deployment session.
+Stop the resource monitors after capturing
 the final samples.
 
 ```sh

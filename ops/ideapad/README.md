@@ -30,14 +30,14 @@ The [K3s installer](https://docs.k3s.io/quick-start) enables the server at boot.
 
 ## Pin and migrate
 
-Select a published immutable [four-image release](../../.github/RELEASING.md#k3s-release-contract). Download both assets from that tag into a new directory on a workstation and copy it to the host. Docker's local image store is separate from K3s containerd. Ensure the node can pull the published digests.
+Select a published immutable [four-image release](../../.github/RELEASING.md#k3s-release-contract). Download its manifest and console YAML files into a new directory on a workstation and copy it to the host. Docker's local image store is separate from K3s containerd. Ensure the node can pull the published digests. For an older bootstrap tag, omit the scrape file from the download and copy commands.
 
 ```sh
 # Workstation, with TAG set to the selected vX.Y.Z
 mkdir "$TAG" && gh release download "$TAG" --repo EngineersWillingToDoAnything/Metaspesa \
-  --pattern manifest.json --pattern migrate.yaml --dir "$TAG" &&
+  --pattern manifest.json --pattern migrate.yaml --pattern scrape-mercadona.yaml --dir "$TAG" &&
   ssh ideapad-server "mkdir '$TAG'" &&
-  scp "$TAG/manifest.json" "$TAG/migrate.yaml" "ideapad-server:$TAG/"
+  scp "$TAG/manifest.json" "$TAG/migrate.yaml" "$TAG/scrape-mercadona.yaml" "ideapad-server:$TAG/"
 ```
 
 On the server set TAG to the same value and ORIGIN to the exact HTTPS URL shown by Tailscale, without a trailing slash.
@@ -71,20 +71,41 @@ sudo systemctl start metaspesa-image-pull.service
 sudo journalctl -u metaspesa-image-pull.service -n 100 --no-pager
 ```
 
-The timer selects the highest published immutable version with both release assets. It pulls all four digests into K3s containerd and saves the manifest and migration YAML together in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the web root and `/api/v1/markets` through the local proxy. `deployment.json` records the active and previous manifests. Use the private HTTPS origin for an additional browser check.
+The timer selects the highest published immutable version with the manifest, migration YAML and scrape YAML. It pulls all four digests into K3s containerd and saves those assets in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the web root and `/api/v1/markets` through the local proxy. It then points the ingestion CronJob at the target console image and YAML. Adoption also configures the schedule when the scrape YAML is present alongside the bootstrap manifest. `deployment.json` records the active and previous manifests. Use the private HTTPS origin for an additional browser check.
+
+## Run and verify ingestion
+
+The `scrape-mercadona` CronJob runs daily at 04:00 Atlantic/Canary time using the release's Mercadona configuration for postal code `38320`. Create the Mercadona market and the required brands in the catalogue before verifying ingestion.
+
+Check the current scrape Jobs before starting a manual Job from the active template. If a Job is still running, wait for it to finish.
+
+```sh
+k() { sudo k3s kubectl -n metaspesa "$@"; }
+k get jobs -l app=scrape-mercadona
+job="scrape-mercadona-manual-$(date +%s)"
+k create job "$job" --from=cronjob/scrape-mercadona &&
+  k logs -f "job/$job" --pod-running-timeout=5m
+k get job "$job"
+```
+
+For rollout verification, inspect the CronJob's console digest and ConfigMap reference with `k get cronjob scrape-mercadona -o yaml`. Compare them with the active release's manifest and scrape YAML. After the first daily run becomes due, find its Job with `k get jobs -l app=scrape-mercadona` and inspect its output and status. Verify that a successful run adds observations to the catalogue.
+
+A scrape failure leaves a Failed Job with diagnostic output in `k logs job/JOB_NAME`. Observations committed before the failure stay in the catalogue.
 
 ### Planned maintenance
 
-The release author checks compatibility with the deployed API and ingestion, including migrations from any skipped releases. For incompatible changes, stop the timer **before approving publication** and let any running service invocation finish. Arrange downtime and suspend any ingestion schedule or external trigger. Wait for in-flight ingestion to finish and keep manual jobs paused. The bootstrap installation has no ingestion schedule.
+The release author checks compatibility with the deployed API and ingestion, including migrations from any skipped releases. For incompatible changes, stop the timer **before approving publication** and let any running service invocation finish. Arrange downtime, suspend the CronJob if it exists and stop triggering manual Jobs. Use the Job conditions to confirm every submitted scrape has completed or failed before continuing.
 
 ```sh
 sudo systemctl stop metaspesa-image-pull.timer
 sudo systemctl show -p ActiveState -p SubState metaspesa-image-pull.service
+sudo k3s kubectl -n metaspesa patch cronjob/scrape-mercadona --type=merge -p '{"spec":{"suspend":true}}'
+sudo k3s kubectl -n metaspesa get jobs -l app=scrape-mercadona
 # After the service has finished and ingestion has drained:
 sudo python3 /usr/local/lib/metaspesa/pull-release.py --maintenance "$TAG"
 ```
 
-The maintenance command pins the requested tag, scales the API to zero and waits for its pods to exit before migration. After successful migration it starts the target API with the original replica count. Resume compatible ingestion and restart the timer after verifying the release. On failure, leave the timer and ingestion paused while following the recovery procedure.
+The maintenance command pins the requested tag, scales the API to zero and waits for its pods to exit before migration. After successful migration it starts the target API with the original replica count. After verifying the release, resume a suspended CronJob with `sudo k3s kubectl -n metaspesa patch cronjob/scrape-mercadona --type=merge -p '{"spec":{"suspend":false}}'` and restart the timer. On failure, leave the timer and ingestion paused while following the recovery procedure.
 
 ### Recover a failed deployment
 

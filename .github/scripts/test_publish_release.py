@@ -81,6 +81,7 @@ class PublishReleaseTests(unittest.TestCase):
                 "server.json",
                 "console.json",
                 "migrate.yaml",
+                "scrape-mercadona.yaml",
                 "client.json",
                 "scraper.json",
                 "manifest.json",
@@ -88,6 +89,10 @@ class PublishReleaseTests(unittest.TestCase):
         )
         self.assertEqual(
             assets["migrate.yaml"], Path("apps/server/jobs/migrate.yaml").read_bytes()
+        )
+        self.assertEqual(
+            assets["scrape-mercadona.yaml"],
+            Path("apps/server/jobs/scrape-mercadona.yaml").read_bytes(),
         )
         self.assertEqual(
             assets["manifest.json"],
