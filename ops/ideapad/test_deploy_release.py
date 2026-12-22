@@ -77,6 +77,7 @@ class DeploymentTests(unittest.TestCase):
         self.bad_images: set[str] = set()
         self.fail_migration = False
         self.fail_pull = False
+        self.fail_cron_apply = False
         self.replicas = 1
         self.connection = sqlite3.connect(":memory:")
         self.addCleanup(self.connection.close)
@@ -238,6 +239,10 @@ class DeploymentTests(unittest.TestCase):
                 output = '{"items":[]}'
             case ("apply", "-f"):
                 self.events.append(kwargs["input"])
+                if self.fail_cron_apply and "kind: CronJob" in kwargs["input"]:
+                    raise subprocess.TimeoutExpired(args, 330)
+            case ("delete", "cronjob/scrape-mercadona"):
+                self.events.append(" ".join([verb, resource, *rest]))
             case ("rollout", "status"):
                 pass
             case _:
@@ -400,6 +405,24 @@ class DeploymentTests(unittest.TestCase):
             self.main([])
         with self.assertRaisesRegex(RuntimeError, "restoring previous images"):
             self.main([])
+
+    def test_resolving_to_release_without_scrape_removes_attempted_template(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_cron_apply = True
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.main([])
+
+        self.images = MANIFEST["images"].copy()
+        self.main(["--resolve", "v0.1.1"])
+
+        self.assertIn(
+            "delete cronjob/scrape-mercadona --ignore-not-found --cascade=orphan",
+            self.events,
+        )
+        self.assertIsNone(self.state()["attempt"])
 
     def test_maintenance_stops_writes_before_migration_and_resumes_target_api(
         self,

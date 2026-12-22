@@ -191,17 +191,13 @@ def restore_scrape(manifest: Manifest) -> None:
         if isinstance(config, str) and config.strip():
             configure_scrape(manifest, config)
             return
-    # A bootstrap release from before ingestion has no matching scrape configuration.
-    if kubectl(
-        "get", "cronjob", "scrape-mercadona", "--ignore-not-found", "-o", "name"
-    ):
-        kubectl(
-            "patch",
-            "cronjob/scrape-mercadona",
-            "--type=merge",
-            "-p",
-            '{"spec":{"suspend":true}}',
-        )
+    # Older releases have no scrape template. Keep the Jobs for diagnosis.
+    kubectl(
+        "delete",
+        "cronjob/scrape-mercadona",
+        "--ignore-not-found",
+        "--cascade=orphan",
+    )
 
 
 def main(argv: list[str] | None = None) -> None:

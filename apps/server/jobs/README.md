@@ -25,12 +25,19 @@ connection configuration error exits with 2. Invalid history or migration
 failure exits with 1. On any nonzero exit, block rollout and inspect
 stderr and database history before retrying.
 
+## Scrape job
+
+Run `dotnet run --project src/JobConsole -- jobs/scrape-mercadona.yaml` from
+`apps/server` with the target database connection and scraper endpoint and token
+in the environment. The `scrape` command requires `market` and `postalCode`.
+The checked-in configuration runs Mercadona ingestion once for postal code
+`38320`. A later failure leaves earlier committed observations available.
+
 ## Adding a command
 
 Implement `IJob` in `src/JobConsole/Jobs` and register it in
 `src/JobConsole/Program.cs` with `AddKeyedScoped<IJob, YourJob>("useCaseName")`.
 Validate the parameters in `ExecuteAsync` before calling the application
 use case. The YAML reader checks the shared file format. The runner
-resolves only the selected job and translates configuration
-errors (`InvalidDataException`) and execution failures
-(`InvalidOperationException`) into exit codes.
+resolves only the selected job. Configuration errors (`InvalidDataException`)
+exit with 2. Other execution failures exit with 1.
