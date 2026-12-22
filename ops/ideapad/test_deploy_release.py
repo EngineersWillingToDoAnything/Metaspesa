@@ -1,0 +1,413 @@
+import json
+import os
+import runpy
+import sqlite3
+import subprocess
+import tempfile
+import time
+import unittest
+from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import patch
+
+from release_images import IMAGES
+
+SCRIPT = Path(__file__).with_name("pull-release.py")
+CONFIG = "version: 1\nuseCase: migrate\nparams: {}\n"
+TABLE = '"__EFMigrationsHistory"'
+REAL_RUN = subprocess.run
+RELEASE_URL = (
+    "https://github.com/EngineersWillingToDoAnything/Metaspesa/releases/download"
+)
+MANIFEST: dict[str, Any] = {
+    "version": "0.1.1",
+    "commit": "1" * 40,
+    "images": {
+        name: f"{repository}@sha256:{'a' * 64}" for name, repository in IMAGES.items()
+    },
+}
+
+
+class DeploymentTests(unittest.TestCase):
+    postgres = ""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        if os.environ.get("METASPESA_TEST_POSTGRES") != "1":
+            return
+        cls.postgres = subprocess.check_output(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-d",
+                "-e",
+                "POSTGRES_HOST_AUTH_METHOD=trust",
+                "postgres:18-alpine",
+            ],
+            text=True,
+        ).strip()
+        cls.addClassCleanup(REAL_RUN, ["docker", "stop", cls.postgres], check=True)
+        deadline = time.monotonic() + 60
+        while REAL_RUN(
+            ["docker", "exec", cls.postgres, "pg_isready", "-h", "127.0.0.1"],
+            capture_output=True,
+        ).returncode:
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Disposable PostgreSQL did not start")
+            time.sleep(1)
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.main: Any = runpy.run_path(str(SCRIPT))["main"]
+        self.images: dict[str, str] = MANIFEST["images"].copy()
+        self.configs: dict[str, str] = {}
+        self.jobs: dict[str, str] = {}
+        self.metadata: list[dict[str, Any]] = []
+        self.assets: dict[str, str] = {}
+        self.events: list[str] = []
+        self.pending: list[str] = []
+        self.bad_images: set[str] = set()
+        self.fail_migration = False
+        self.fail_pull = False
+        self.replicas = 1
+        self.connection = sqlite3.connect(":memory:")
+        self.addCleanup(self.connection.close)
+        self.sql(
+            f'DROP TABLE IF EXISTS {TABLE}; CREATE TABLE {TABLE} ("MigrationId" text PRIMARY KEY, "ProductVersion" text);'
+            f" INSERT INTO {TABLE} VALUES ('001_initial', '1');"
+        )
+        self.enterContext(
+            patch.dict(self.main.__globals__, {"STATE": self.root, "fetch": self.fetch})
+        )
+        self.enterContext(patch("subprocess.run", self.command))
+        self.enterContext(patch("deployment.HTTPConnection", self.http))
+        clock = iter(range(0, 100000, 61))
+        self.enterContext(patch("deployment.time.monotonic", lambda: next(clock)))
+        self.enterContext(patch("deployment.time.sleep"))
+
+    def sql(self, sql: str) -> str:
+        if self.postgres:
+            return REAL_RUN(
+                [
+                    "docker",
+                    "exec",
+                    self.postgres,
+                    "psql",
+                    "-XAt",
+                    "-v",
+                    "ON_ERROR_STOP=1",
+                    "-U",
+                    "postgres",
+                    "-c",
+                    sql,
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout
+        if sql.startswith("SELECT"):
+            return "".join(
+                "|".join(row) + "\n"
+                for row in self.connection.execute(sql.replace("public.", ""))
+            )
+        self.connection.executescript(sql)
+        return ""
+
+    def fetch(self, url: str) -> str:
+        if "/releases?" in url:
+            return json.dumps(self.metadata)
+        return self.assets[url]
+
+    def publish(self, version: str) -> dict[str, Any]:
+        base = f"{RELEASE_URL}/v{version}"
+        digit = hex(int(version.split(".")[-1]))[-1]
+        manifest = {
+            **MANIFEST,
+            "version": version,
+            "images": {
+                name: image.replace("a" * 64, digit * 64)
+                for name, image in MANIFEST["images"].items()
+            },
+        }
+        self.metadata.append(
+            {
+                "immutable": True,
+                "tag_name": f"v{version}",
+                "assets": [
+                    {
+                        "name": name,
+                        "state": "uploaded",
+                        "browser_download_url": f"{base}/{name}",
+                    }
+                    for name in ("manifest.json", "migrate.yaml")
+                ],
+            }
+        )
+        self.assets[f"{base}/manifest.json"] = json.dumps(manifest)
+        self.assets[f"{base}/migrate.yaml"] = CONFIG
+        return manifest
+
+    def command(
+        self, args: list[str], **kwargs: Any
+    ) -> subprocess.CompletedProcess[str]:
+        if args[:3] == ["k3s", "crictl", "pull"]:
+            self.events.append(f"pull {args[-1]}")
+            if self.fail_pull:
+                raise subprocess.CalledProcessError(1, args)
+            return subprocess.CompletedProcess(args, 0, "")
+        verb, resource, *rest = args[4:]
+        output = ""
+        match (verb, resource):
+            case ("get", "deployment"):
+                name = rest[0]
+                output = json.dumps(
+                    {
+                        "spec": {
+                            "replicas": self.replicas if name == "server" else 1,
+                            "template": {
+                                "spec": {
+                                    "containers": [
+                                        {"name": name, "image": self.images[name]}
+                                    ]
+                                }
+                            },
+                        }
+                    }
+                )
+            case ("exec", "deployment/db"):
+                output = self.sql(rest[-1])
+            case ("create", "-f"):
+                data = kwargs["input"]
+                if data.startswith("{"):
+                    config = json.loads(data)
+                    self.configs[config["metadata"]["name"]] = config["data"][
+                        "migrate.yaml"
+                    ]
+                else:
+                    job = data.split("metadata: {name: ", 1)[1].split("}", 1)[0]
+                    config_name = data.split("configMap: {name: ", 1)[1].split("}", 1)[
+                        0
+                    ]
+                    self.events.append(data)
+                    self.assertEqual(self.configs[config_name], CONFIG)
+                    for migration in self.pending:
+                        self.sql(
+                            f"INSERT INTO {TABLE} VALUES ('{migration}', '1') ON CONFLICT DO NOTHING;"
+                        )
+                    self.jobs[job] = "Complete"
+                    if self.fail_migration:
+                        with self.assertRaises(
+                            (sqlite3.Error, subprocess.CalledProcessError)
+                        ):
+                            self.sql(
+                                f"INSERT INTO {TABLE} VALUES ('001_initial', '1');"
+                            )
+                        self.jobs[job] = "Failed"
+            case ("get", "job"):
+                self.events.append(f"migration {self.jobs[rest[0]]}")
+                output = json.dumps(
+                    {
+                        "status": {
+                            "conditions": [
+                                {"type": self.jobs[rest[0]], "status": "True"}
+                            ]
+                        }
+                    }
+                )
+            case ("set", "image"):
+                name, image = rest[-1].split("=", 1)
+                self.events.append(f"switch {name}")
+                self.images[name] = image
+            case ("scale", "deployment/server"):
+                self.replicas = int(rest[0].split("=")[1])
+                self.events.append(f"scale {self.replicas}")
+            case ("get", "pods"):
+                output = '{"items":[]}'
+            case ("rollout", "status"):
+                pass
+            case _:
+                self.fail(f"Unexpected command: {args}")
+        return subprocess.CompletedProcess(args, 0, output)
+
+    def http(self, host: str, port: int, timeout: int) -> "DeploymentTests":
+        self.assertEqual((host, port), ("127.0.0.1", 8089))
+        return self
+
+    def request(self, method: str, path: str) -> None:
+        self.events.append(f"{method} {path}")
+
+    def getresponse(self) -> SimpleNamespace:
+        return SimpleNamespace(
+            status=503 if self.images["server"] in self.bad_images else 200
+        )
+
+    def close(self) -> None:
+        pass
+
+    def state(self) -> dict[str, Any]:
+        return json.loads((self.root / "deployment.json").read_text())
+
+    def adopt(self) -> None:
+        manifest = self.root / "bootstrap.json"
+        manifest.write_text(json.dumps(MANIFEST), encoding="utf-8")
+        self.main(["--adopt", str(manifest)])
+        self.events.clear()
+
+    def test_poller_requires_a_verified_bootstrap_manifest(self) -> None:
+        with self.assertRaisesRegex(ValueError, "adopt"):
+            self.main([])
+        self.assertEqual(self.events, [])
+
+    def test_complete_release_skips_intermediate_release_and_accumulates_migrations(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        newest = self.publish("0.1.3")
+        self.publish("0.1.4")
+        self.metadata[-1]["assets"].pop()
+        self.publish("0.1.5")
+        self.metadata[-1]["immutable"] = False
+        self.publish("0.1.6")
+        invalid = self.assets[f"{RELEASE_URL}/v0.1.6/manifest.json"].replace(
+            "gianluisdiana/metaspesa_console@", "other-repo/console@"
+        )
+        self.assets[f"{RELEASE_URL}/v0.1.6/manifest.json"] = invalid
+        incomplete = self.publish("0.1.7")
+        incomplete.pop("images")
+        self.assets[f"{RELEASE_URL}/v0.1.7/manifest.json"] = json.dumps(incomplete)
+        self.pending = ["002_skipped", "003_target"]
+        self.main([])
+        self.assertEqual(self.images["server"], newest["images"]["server"])
+        self.assertEqual(self.state()["previous"], MANIFEST)
+        self.assertEqual(
+            {
+                event.removeprefix("pull ")
+                for event in self.events
+                if event.startswith("pull ")
+            },
+            set(newest["images"].values()),
+        )
+        job = next(event for event in self.events if "kind: Job" in event)
+        self.assertIn(newest["images"]["console"], job)
+        self.assertLess(
+            self.events.index("migration Complete"), self.events.index("switch server")
+        )
+        self.assertIn("GET /api/v1/markets", self.events)
+        self.assertEqual(
+            self.sql(f'SELECT "MigrationId" FROM {TABLE} ORDER BY 1').splitlines(),
+            ["001_initial", "002_skipped", "003_target"],
+        )
+        self.events.clear()
+        self.main([])
+        self.assertEqual(self.events, [])
+
+    def test_failed_pull_leaves_active_manifest_and_workloads_untouched(self) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_pull = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.main([])
+        self.assertEqual(self.state()["active"], MANIFEST)
+        self.assertEqual(self.jobs, {})
+        self.assertFalse((self.root / "v0.1.2.json").exists())
+
+    def test_migration_failure_blocks_later_polls_even_after_partial_progress(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.pending = ["002_committed_before_failure"]
+        self.fail_migration = True
+        with self.assertRaisesRegex(RuntimeError, "Migration did not complete"):
+            self.main([])
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.jobs[self.state()["attempt"]["job"]], "Failed")
+        self.assertIn(
+            "002_committed_before_failure", self.sql(f"SELECT * FROM {TABLE}")
+        )
+        self.publish("0.1.3")
+        with self.assertRaisesRegex(RuntimeError, "Operator review required"):
+            self.main([])
+
+    def test_health_failure_without_migration_restores_and_verifies_previous_images(
+        self,
+    ) -> None:
+        self.adopt()
+        self.bad_images.add(self.publish("0.1.2")["images"]["server"])
+        with self.assertRaisesRegex(RuntimeError, "Restored and verified v0.1.1"):
+            self.main([])
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.events[-2:], ["GET /", "GET /api/v1/markets"])
+        self.assertEqual(self.state()["rejected"], "0.1.2")
+        self.events.clear()
+        self.main([])
+        self.assertEqual(self.events, [])
+
+    def test_health_failure_after_migration_requires_operator_review(self) -> None:
+        self.adopt()
+        target = self.publish("0.1.2")
+        self.bad_images.add(target["images"]["server"])
+        self.pending = ["002_committed"]
+        with self.assertRaisesRegex(RuntimeError, "migration history changed"):
+            self.main([])
+        self.assertEqual(
+            {name: self.images[name] for name in ("server", "client", "scraper")},
+            {name: target["images"][name] for name in ("server", "client", "scraper")},
+        )
+        self.assertEqual(self.state()["active"], MANIFEST)
+        with self.assertRaisesRegex(RuntimeError, "Operator review required"):
+            self.main([])
+        self.bad_images.clear()
+        self.main(["--resolve", "v0.1.2"])
+        self.assertEqual(self.state()["active"], target)
+
+    def test_failed_rollback_remains_blocked(self) -> None:
+        self.adopt()
+        target = self.publish("0.1.2")
+        self.bad_images.update(
+            (target["images"]["server"], MANIFEST["images"]["server"])
+        )
+        with self.assertRaisesRegex(RuntimeError, "health check failed"):
+            self.main([])
+        with self.assertRaisesRegex(RuntimeError, "restoring previous images"):
+            self.main([])
+
+    def test_maintenance_stops_writes_before_migration_and_resumes_target_api(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.main(["--maintenance", "v0.1.2"])
+        self.assertLess(
+            self.events.index("scale 0"), self.events.index("migration Complete")
+        )
+        self.assertLess(
+            self.events.index("switch server"), self.events.index("scale 1")
+        )
+
+    def test_operator_cannot_clear_recovery_while_the_job_is_still_running(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_migration = True
+        with self.assertRaisesRegex(RuntimeError, "Migration did not complete"):
+            self.main([])
+        self.jobs[self.state()["attempt"]["job"]] = "Running"
+        with self.assertRaisesRegex(RuntimeError, "is still running"):
+            self.main(["--resolve", "v0.1.1"])
+        self.assertIsNotNone(self.state()["attempt"])
+
+    def test_second_poller_leaves_the_running_operation_alone(self) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        with closing(sqlite3.connect(self.root / "deployment-lock.sqlite")) as other:
+            other.execute("BEGIN EXCLUSIVE")
+            self.main([])
+        self.assertEqual(self.events, [])

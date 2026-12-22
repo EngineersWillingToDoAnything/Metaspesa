@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from string import Template
 
+from deployment import migration_resources
 from release_images import pinned_images
 
 ROOT = Path(__file__).parent / "k3s"
@@ -32,7 +33,12 @@ def install(release: Path, origin: str) -> None:
 
     def create(file: str) -> None:
         template = Template((ROOT / file).read_text())
-        kubectl("create", "-f", "-", data=template.substitute(images, origin=origin))
+        kubectl(
+            "create",
+            "-f",
+            "-",
+            data=template.substitute(images, origin=origin),
+        )
 
     # Refuse to overwrite an existing installation or rotate its credentials.
     kubectl("create", "namespace", "metaspesa")
@@ -57,21 +63,10 @@ def install(release: Path, origin: str) -> None:
     )
     create("database.yaml")
     kubectl("rollout", "status", "deployment/db", "--timeout=10m")
-    kubectl(
-        "create",
-        "-f",
-        "-",
-        data=json.dumps(
-            {
-                "apiVersion": "v1",
-                "kind": "ConfigMap",
-                "metadata": {"name": "migration"},
-                "immutable": True,
-                "data": {"migrate.yaml": migration},
-            }
-        ),
-    )
-    create("migration.yaml")
+    for resource in migration_resources(
+        images["console"], migration, "migrate", "migration"
+    ):
+        kubectl("create", "-f", "-", data=resource)
     kubectl("wait", "--for=condition=complete", "job/migrate", "--timeout=10m")
     create("application.yaml")
     for service in ("scraper", "server", "client"):

@@ -58,3 +58,44 @@ Record `sudo tailscale serve status`. After local checks pass, run `sudo tailsca
 1. From a named guest phone over cellular, verify HTTPS with Tailscale connected and loss of access when disconnected. Confirm SSH and raw ports are denied to guests and operator SSH still works.
 2. Register a fresh shopper, sign in, create a uniquely named shopping list and reload it. Confirm the write succeeds with the session cookie. Check memory, disk, pod restarts and events before retiring Compose. Stop the old project without removing volumes to prevent duplicate work after boot.
 3. With the lid closed on AC, reboot during the maintenance window. Without local login, reconnect over HTTPS, sign in again, find the same list and make another write. Confirm operator SSH, the bound claim, ready pods and Serve status. Record release, list ID and results. Keep automated deployment disabled until verification succeeds.
+
+## Enable local release deployment
+
+After verifying the bootstrap release, install the poller from the checkout. The installer pauses an existing timer during an upgrade. If a release operation is running, let it finish and rerun the installer. Adopt the **running** release using the manifest from its bootstrap directory, then enable polling.
+
+```sh
+sudo sh install-image-pull.sh
+sudo python3 /usr/local/lib/metaspesa/pull-release.py --adopt "$HOME/$TAG/manifest.json"
+sudo systemctl enable --now metaspesa-image-pull.timer
+sudo systemctl start metaspesa-image-pull.service
+sudo journalctl -u metaspesa-image-pull.service -n 100 --no-pager
+```
+
+The timer selects the highest published immutable version with both release assets. It pulls all four digests into K3s containerd and saves the manifest and migration YAML together in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the web root and `/api/v1/markets` through the local proxy. `deployment.json` records the active and previous manifests. Use the private HTTPS origin for an additional browser check.
+
+### Planned maintenance
+
+The release author checks compatibility with the deployed API and ingestion, including migrations from any skipped releases. For incompatible changes, stop the timer **before approving publication** and let any running service invocation finish. Arrange downtime and suspend any ingestion schedule or external trigger. Wait for in-flight ingestion to finish and keep manual jobs paused. The bootstrap installation has no ingestion schedule.
+
+```sh
+sudo systemctl stop metaspesa-image-pull.timer
+sudo systemctl show -p ActiveState -p SubState metaspesa-image-pull.service
+# After the service has finished and ingestion has drained:
+sudo python3 /usr/local/lib/metaspesa/pull-release.py --maintenance "$TAG"
+```
+
+The maintenance command pins the requested tag, scales the API to zero and waits for its pods to exit before migration. After successful migration it starts the target API with the original replica count. Resume compatible ingestion and restart the timer after verifying the release. On failure, leave the timer and ingestion paused while following the recovery procedure.
+
+### Recover a failed deployment
+
+Start with `sudo journalctl -u metaspesa-image-pull.service` and `sudo cat /var/lib/metaspesa-release-pull/deployment.json`. The attempt records the target manifest, migration Job name, original API replica count and available migration history snapshots. Use the recorded Job name in these commands.
+
+```sh
+sudo k3s kubectl -n metaspesa describe "job/$JOB"
+sudo k3s kubectl -n metaspesa logs "job/$JOB"
+sudo k3s kubectl -n metaspesa get events --sort-by=.lastTimestamp
+```
+
+A failed migration or interrupted deployment blocks future polls. A failed rollout automatically restores and verifies the previous images only if the migration Job succeeded and PostgreSQL migration history stayed unchanged. The timer skips a release that was automatically rolled back until a newer complete release becomes available. A rollout after a schema change, unknown migration history, or failed restoration needs operator review.
+
+Before switching images manually, inspect the Job, confirm it is terminal and assess the actual schema and compatibility of the intended release. Repair the migration or workloads as appropriate. For maintenance, restore the recorded API replica count once the selected images can serve safely. After the selected deployment is healthy, run `sudo python3 /usr/local/lib/metaspesa/pull-release.py --resolve "$TAG"` with either the active or attempted tag from the record. The command checks for a running migration Job and verifies the selected images and web/API health before clearing the block. The Job, ConfigMap and pulled release bundle remain available for diagnosis.

@@ -30,7 +30,9 @@ jobs:
           ref: ${{ inputs.target_sha || github.sha }}
       - name: Test release planning
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-      - name: Test IdeaPad image pulling
+      - name: Test IdeaPad deployment with disposable PostgreSQL
+        env:
+          METASPESA_TEST_POSTGRES: "1"
         run: python3 -m unittest discover -s ops/ideapad -p 'test_*.py'
 
   telemetry-validation:

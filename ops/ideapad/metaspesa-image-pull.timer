@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for Metaspesa release images
+Description=Check for complete Metaspesa releases
 
 [Timer]
 OnBootSec=2min

@@ -1,6 +1,6 @@
 apiVersion: batch/v1
 kind: Job
-metadata: {name: migrate}
+metadata: {name: ${job}}
 spec:
   backoffLimit: 0
   activeDeadlineSeconds: 540
@@ -19,4 +19,4 @@ spec:
             - {name: jobs, mountPath: /jobs, readOnly: true}
       volumes:
         - name: jobs
-          configMap: {name: migration}
+          configMap: {name: ${config}}
