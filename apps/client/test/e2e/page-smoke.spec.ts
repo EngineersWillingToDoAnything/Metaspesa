@@ -35,6 +35,11 @@ test.describe('page smoke e2e', () => {
     const navigation = page.getByRole('navigation', {
       name: 'Main navigation',
     });
+    await expect(navigation.getByRole('link')).toHaveText([
+      'Shopping',
+      'Catalogue',
+      'Price evolution',
+    ]);
     await expect(
       navigation.getByRole('link', { name: 'Catalogue' }),
     ).toHaveAttribute('aria-current', 'page');
@@ -42,12 +47,12 @@ test.describe('page smoke e2e', () => {
       page.getByRole('heading', { name: 'Catalogue' }),
     ).toBeVisible();
 
-    await navigation.getByRole('link', { name: 'Evolution' }).click();
+    await navigation.getByRole('link', { name: 'Price evolution' }).click();
     await expect(
       page.getByRole('heading', { name: /price & volume trend/i }),
     ).toBeVisible();
     await expect(
-      navigation.getByRole('link', { name: 'Evolution' }),
+      navigation.getByRole('link', { name: 'Price evolution' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 });

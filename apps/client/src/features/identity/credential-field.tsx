@@ -7,12 +7,14 @@ export default function CredentialField({
   hint,
   label,
   name,
+  placeholder,
   type = 'text',
 }: Readonly<{
   autoComplete: 'username' | 'current-password' | 'new-password';
   hint?: string;
   label: string;
   name: string;
+  placeholder: string;
   type?: 'text' | 'password';
 }>) {
   const [value, setValue] = useState('');
@@ -28,6 +30,7 @@ export default function CredentialField({
           spellCheck={false}
           name={name}
           onChange={event => setValue(event.target.value)}
+          placeholder={placeholder}
           required
           type={type}
           value={value}

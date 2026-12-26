@@ -223,7 +223,7 @@ test.describe('auth e2e', () => {
   });
 
   for (const navigate of [false, true]) {
-    const activePage = navigate ? 'Evolution' : 'Shopping';
+    const activePage = navigate ? 'Price evolution' : 'Shopping';
     test(`an earlier Shopping 401 leaves ${activePage} active after sign-in in another tab`, async ({
       context,
       page,
@@ -278,7 +278,9 @@ test.describe('auth e2e', () => {
         await expect(otherTab).toHaveURL(/\/markets$/);
         await otherTab.close();
         if (navigate) {
-          await navigation.getByRole('link', { name: 'Evolution' }).click();
+          await navigation
+            .getByRole('link', { name: 'Price evolution' })
+            .click();
           await expect(
             page.getByRole('heading', { name: /price & volume trend/i }),
           ).toBeVisible();
