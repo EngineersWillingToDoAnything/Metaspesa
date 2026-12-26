@@ -11,6 +11,15 @@ export function proxy(request: NextRequest) {
     );
   }
 
+  if (
+    destination &&
+    pathname === '/markets' &&
+    (['brand', 'marketId', 'sort'].some(key => searchParams.has(key)) ||
+      searchParams.getAll('query').length > 1)
+  ) {
+    return NextResponse.redirect(new URL(destination, request.url));
+  }
+
   return NextResponse.next();
 }
 

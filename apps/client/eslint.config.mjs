@@ -66,11 +66,28 @@ const eslintConfig = defineConfig([
       yoda: 'error',
     },
   },
+  {
+    files: [
+      'src/**/*.ts',
+      'src/**/*.tsx',
+      'test/**/*.ts',
+      'test/**/*.mts',
+      'test/**/*.tsx',
+    ],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { '@typescript-eslint/no-deprecated': 'error' },
+  },
+  {
+    files: ['src/features/**/*.tsx'],
+    rules: { 'jsx-a11y/prefer-tag-over-role': 'error' },
+  },
   globalIgnores([
     // Default ignores of eslint-config-next:
     '.next/**',
     'out/**',
     'build/**',
+    'playwright-report/**',
+    'test-results/**',
     'next-env.d.ts',
     'src/infrastructure/protos_generated/**',
     'src/infrastructure/openapi_generated/**',

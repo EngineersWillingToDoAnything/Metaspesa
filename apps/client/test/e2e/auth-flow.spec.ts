@@ -119,11 +119,19 @@ test.describe('auth e2e', () => {
     const username = uniqueUsername('shopping_register');
     await page.goto(destination);
     await page.getByRole('link', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(url => url.pathname === '/auth/register');
     await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(
-      url => url.searchParams.get('next') === destination,
+      url =>
+        url.pathname === '/auth/login' &&
+        url.searchParams.get('next') === destination,
     );
     await page.getByRole('link', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(
+      url =>
+        url.pathname === '/auth/register' &&
+        url.searchParams.get('next') === destination,
+    );
     await registerShopper(page, username, false);
     await submitLogin(page, username);
 

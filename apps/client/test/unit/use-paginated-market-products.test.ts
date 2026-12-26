@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
-import { PaginatedMarketProductsState } from '@/app/(protected)/markets/components/use-paginated-market-products';
+import { PaginatedMarketProductsState } from '@/features/catalogue/use-paginated-market-products';
 import { describe, expect, it } from 'vitest';
 
 import {

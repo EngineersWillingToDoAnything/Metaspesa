@@ -1,16 +1,20 @@
 /* @vitest-environment jsdom */
 import { ToastProvider } from '@/app/(protected)/components/toast-provider';
-import { MarketSection } from '@/app/(protected)/markets/components/market-section';
-import ProductGrid from '@/app/(protected)/markets/components/product-grid';
+import ProductGrid from '@/features/catalogue/product-grid';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type {
+  MarketProductMessage,
+  MarketProductsResult,
+} from '@/lib/market-contracts';
 
 const navigationMocks = vi.hoisted(() => ({
   searchParams: new URLSearchParams(),
@@ -31,42 +35,67 @@ vi.mock('next/navigation', () => ({
 async function renderAuthenticatedProductGrid() {
   render(
     <ToastProvider>
-      <ProductGrid shoppingListSummaries={[{}, { name: 'Weekly' }]} />
+      <ProductGrid
+        shoppingListSummaries={[
+          { id: 'temporary', isTemporary: true },
+          { id: 'weekly', name: 'Weekly' },
+        ]}
+      />
     </ToastProvider>,
   );
 
   fireEvent.click(await screen.findByRole('button', { name: /add/i }));
 }
 
+function product(name: string, market = 'Mercadona'): MarketProductMessage {
+  return {
+    brand: 'Hacendado',
+    formats: [
+      {
+        currentPrice: { amount: 1.29, currency: 'EUR' },
+        id: `${name}-format`,
+        observedOn: '2026-08-20',
+        quantity: { amount: 1, unit: 'l' },
+      },
+    ],
+    id: name,
+    market: { id: market, name: market },
+    name,
+  };
+}
+
+function page(
+  items: MarketProductMessage[],
+  pageNumber = 1,
+  totalPages = 1,
+): MarketProductsResult {
+  return {
+    items,
+    page: pageNumber,
+    pageSize: 24,
+    totalItems: items.length,
+    totalPages,
+  };
+}
+
+function grid() {
+  return (
+    <ToastProvider>
+      <ProductGrid shoppingListSummaries={[]} />
+    </ToastProvider>
+  );
+}
+
 describe('product grid component', () => {
   beforeEach(() => {
     navigationMocks.searchParams = new URLSearchParams();
-    marketServiceMocks.getMarketProducts.mockReset().mockResolvedValue({
-      items: [
-        {
-          brand: 'Hacendado',
-          formats: [
-            {
-              currentPrice: { amount: 1.29, currency: 'EUR' },
-              id: '10',
-              observedOn: '2026-08-20',
-              quantity: { amount: 1, unit: 'l' },
-            },
-          ],
-          id: '41',
-          market: { id: '1', name: 'Mercadona' },
-          name: 'Whole Milk',
-        },
-      ],
-      page: 1,
-      pageSize: 24,
-      totalItems: 1,
-      totalPages: 1,
-    });
+    marketServiceMocks.getMarketProducts
+      .mockReset()
+      .mockResolvedValue(page([product('Whole Milk')]));
   });
   afterEach(cleanup);
 
-  it('opens add-to-list dialog when a Shopper adds a Product', async () => {
+  it('opens add-to-list dialog when a Shopper adds a Product Format', async () => {
     await renderAuthenticatedProductGrid();
 
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -80,61 +109,93 @@ describe('product grid component', () => {
     ).toBeVisible();
   });
 
-  it('renders each product format with its own quantity', () => {
-    render(
-      <MarketSection
-        marketName="Mercadona"
-        onAddProduct={() => undefined}
-        products={[
-          {
-            brand: 'Hacendado',
-            formats: [
-              {
-                currentPrice: { amount: 1.29, currency: 'EUR' },
-                id: '10',
-                observedOn: '2026-08-20',
-                quantity: { amount: 1, unit: 'l' },
-              },
-              {
-                currentPrice: { amount: 2.29, currency: 'EUR' },
-                id: '11',
-                observedOn: '2026-08-20',
-                quantity: { amount: 2, unit: 'l' },
-              },
-            ],
-            id: '41',
-            market: { id: '1', name: 'Mercadona' },
-            name: 'Whole Milk',
-          },
-        ]}
-        showDivider
-      />,
-    );
+  it('renders each Product Format as a separate card with its own quantity and pack price', async () => {
+    const milk = product('Whole Milk');
+    milk.formats.push({
+      currentPrice: { amount: 2.29, currency: 'EUR' },
+      id: 'large-milk-format',
+      observedOn: '2026-08-20',
+      quantity: { amount: 2, unit: 'l' },
+    });
+    marketServiceMocks.getMarketProducts.mockResolvedValue(page([milk]));
 
-    expect(screen.getAllByRole('button', { name: /add/i })).toHaveLength(2);
+    render(grid());
+
+    const [regular, large] = await screen.findAllByRole('article');
+    expect(within(regular).getByText('1 l')).toBeVisible();
+    expect(within(large).getByText('2 l')).toBeVisible();
+    expect(within(large).getByText('€2.29')).toBeVisible();
   });
 
-  it('passes only UUID market filters to product query', async () => {
-    const firstMarketId = '00000000-0000-7000-8000-000000000001';
-    const secondMarketId = '00000000-0000-7000-8000-000000000002';
-    navigationMocks.searchParams = new URLSearchParams([
-      ['marketId', firstMarketId],
-      ['marketId', 'not-a-uuid'],
-      ['marketId', secondMarketId],
-    ]);
+  it('keeps API order across Markets and retries the failed next page', async () => {
+    marketServiceMocks.getMarketProducts
+      .mockResolvedValueOnce(
+        page([product('Apple'), product('Bread', 'Hiperdino')], 1, 2),
+      )
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce(page([product('Carrots')], 2, 2));
+    render(grid());
 
-    render(
-      <ToastProvider>
-        <ProductGrid shoppingListSummaries={[]} />
-      </ToastProvider>,
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load products',
     );
+    expect(screen.getByRole('heading', { name: 'Bread' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-    await waitFor(() =>
-      expect(marketServiceMocks.getMarketProducts).toHaveBeenCalledWith(
-        expect.objectContaining({
-          marketId: [firstMarketId, secondMarketId],
-        }),
+    await screen.findByRole('heading', { name: 'Carrots' });
+    expect(
+      screen.getAllByRole('heading').map(heading => heading.textContent),
+    ).toEqual(['Apple', 'Bread', 'Carrots']);
+    expect(
+      marketServiceMocks.getMarketProducts.mock.calls.map(
+        ([filter]) => filter.page,
       ),
+    ).toEqual([1, 2, 2]);
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
+  it('starts a new search at page one and discards a late page from the previous search', async () => {
+    const latePage = Promise.withResolvers<MarketProductsResult>();
+    marketServiceMocks.getMarketProducts
+      .mockResolvedValueOnce(page([product('Whole Milk')], 1, 2))
+      .mockReturnValueOnce(latePage.promise)
+      .mockResolvedValueOnce(page([product('Olive Oil')]));
+    const { rerender } = render(grid());
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Loading products');
+    navigationMocks.searchParams = new URLSearchParams(
+      'query=olive+oil&brand=Old&marketId=1&sort=priceDesc',
     );
+    rerender(grid());
+
+    expect(
+      await screen.findByRole('heading', { name: 'Olive Oil' }),
+    ).toBeVisible();
+    await act(async () => {
+      latePage.resolve(page([product('Skimmed Milk')], 2, 2));
+      await latePage.promise;
+    });
+    expect(screen.queryByRole('heading', { name: /milk/i })).toBeNull();
+    expect(marketServiceMocks.getMarketProducts).toHaveBeenLastCalledWith({
+      page: 1,
+      pageSize: 24,
+      query: 'olive oil',
+    });
+  });
+
+  it('distinguishes a first-page error from an empty result after retry', async () => {
+    marketServiceMocks.getMarketProducts
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce(page([]));
+    render(grid());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load products',
+    );
+    expect(screen.queryByText('No products found')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No products found')).toBeVisible();
   });
 });

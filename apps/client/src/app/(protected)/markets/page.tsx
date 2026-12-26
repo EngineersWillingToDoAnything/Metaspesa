@@ -1,3 +1,5 @@
+import CatalogueSearch from '@/features/catalogue/catalogue-search';
+import ProductGrid from '@/features/catalogue/product-grid';
 import { appDestination } from '@/features/identity/destination';
 import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
 import type { Metadata } from 'next';
@@ -6,8 +8,8 @@ import type { PageSearchParams } from '@/lib/search-params';
 import { pageMetadata } from '@/lib/seo';
 
 import { loadForShopper } from '../load-for-shopper';
-import FilterHeader from './components/filter-header';
-import ProductGrid from './components/product-grid';
+
+import styles from '@/features/catalogue/catalogue.module.css';
 
 export const metadata: Metadata = pageMetadata({
   canonicalPath: '/markets',
@@ -28,9 +30,9 @@ export default async function MarketsPage({
   }
 
   return (
-    <>
-      <FilterHeader />
+    <div className={styles.catalogue}>
+      <CatalogueSearch />
       <ProductGrid shoppingListSummaries={load.data} />
-    </>
+    </div>
   );
 }

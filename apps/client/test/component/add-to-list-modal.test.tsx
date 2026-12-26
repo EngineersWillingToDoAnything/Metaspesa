@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import AddToListModal from '@/app/(protected)/markets/components/add-to-list-modal';
+import AddToListModal from '@/features/catalogue/add-to-list-modal';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

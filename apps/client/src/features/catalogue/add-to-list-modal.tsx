@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
+
+import styles from './catalogue.module.css';
 
 type Props = {
   isOpen: boolean;
@@ -28,28 +30,36 @@ export default function AddToListModal({
   shoppingListSummaries,
 }: Readonly<Props>) {
   const [selectedListId, setSelectedListId] = useState<string>();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const hasShoppingLists = shoppingListSummaries.length > 0;
   const selectedId = selectedListId ?? shoppingListSummaries[0]?.id;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen && dialog) {
+      dialog.setAttribute('closedby', 'any');
+      dialog.showModal();
+    }
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
   }
 
   return (
-    <div
-      className="fixed inset-0 z-100 flex items-center justify-center bg-on-surface/40 p-4 backdrop-blur-sm"
-      role="presentation"
-      onClick={onClose}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="catalogue-add-title"
+      className={styles.addDialog}
+      onClose={onClose}
     >
-      <div
-        aria-modal="true"
-        className="flex w-full max-w-sm flex-col gap-6 rounded-2xl bg-surface-container-lowest p-6 shadow-2xl"
-        role="dialog"
-        onClick={event => event.stopPropagation()}
-      >
+      <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h3 className="font-headline-md text-headline-md text-on-surface">
+            <h3
+              id="catalogue-add-title"
+              className="font-headline-md text-headline-md text-on-surface"
+            >
               Add to List
             </h3>
             {productName && (
@@ -62,9 +72,11 @@ export default function AddToListModal({
             aria-label="Close add to list modal"
             className="flex size-8 items-center justify-center rounded-full text-outline transition-colors hover:bg-surface-container hover:text-on-surface"
             type="button"
-            onClick={onClose}
+            onClick={() => dialogRef.current?.close()}
           >
-            <span className="material-symbols-outlined">close</span>
+            <span aria-hidden="true" className="material-symbols-outlined">
+              close
+            </span>
           </button>
         </div>
 
@@ -119,11 +131,14 @@ export default function AddToListModal({
         <button
           className="flex w-full items-center justify-center gap-2 rounded-full btn-gradient px-4 py-3 font-label-md text-label-md text-on-primary-fixed-variant transition-opacity hover:opacity-90"
           type="button"
-          onClick={() =>
-            hasShoppingLists && selectedId
-              ? onSelectList(selectedId)
-              : onCreateList()
-          }
+          onClick={() => {
+            dialogRef.current?.close();
+            if (hasShoppingLists && selectedId) {
+              onSelectList(selectedId);
+            } else {
+              onCreateList();
+            }
+          }}
         >
           <span className="material-symbols-outlined icon-fill text-[20px]">
             {hasShoppingLists ? 'add_shopping_cart' : 'add'}
@@ -131,6 +146,6 @@ export default function AddToListModal({
           {hasShoppingLists ? 'Add to list' : 'Create shopping list'}
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

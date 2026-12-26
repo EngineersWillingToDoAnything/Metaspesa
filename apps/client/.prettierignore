@@ -3,6 +3,7 @@ coverage
 next-env.d.ts
 node_modules
 playwright-report
+prototypes
 pnpm-lock.yaml
 src/infrastructure/protos_generated
 src/infrastructure/openapi_generated

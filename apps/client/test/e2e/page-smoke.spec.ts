@@ -38,7 +38,9 @@ test.describe('page smoke e2e', () => {
     await expect(
       navigation.getByRole('link', { name: 'Catalogue' }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('heading', { name: /markets/i })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Catalogue' }),
+    ).toBeVisible();
 
     await navigation.getByRole('link', { name: 'Evolution' }).click();
     await expect(
