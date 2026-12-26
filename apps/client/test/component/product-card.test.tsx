@@ -1,22 +1,28 @@
 /* @vitest-environment jsdom */
-import ProductCard from '@/app/(protected)/markets/components/product-card';
+import ProductCard from '@/features/catalogue/product-card';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import './next-image-mock';
 
-const product = {
-  category: 'Dairy',
-  id: 'milk',
-  imageAlt: 'Milk bottle',
+const format = {
+  currentPrice: { amount: 1.29, currency: 'EUR' },
+  id: 'bottle',
   imageUrl: 'https://example.test/milk.png',
+  observedOn: '2026-08-20',
+  quantity: { amount: 1, unit: 'l' },
+};
+
+const product = {
+  brand: 'Dairy Co.',
+  formats: [format],
+  id: 'milk',
+  market: { id: '1', name: 'Mercadona' },
   name: 'Whole Milk',
-  price: 'EUR 1.29',
-  unit: '1 l',
 };
 
 function renderProductCard(onAdd = vi.fn()) {
-  render(<ProductCard product={product} onAdd={onAdd} />);
+  render(<ProductCard format={format} product={product} onAdd={onAdd} />);
   return { onAdd };
 }
 
@@ -26,33 +32,19 @@ describe('product card component', () => {
   it('renders product image source', () => {
     renderProductCard();
 
-    expect(screen.getByRole('img', { name: 'Milk bottle' })).toHaveAttribute(
+    expect(screen.getByAltText('')).toHaveAttribute(
       'src',
       'https://example.test/milk.png',
     );
   });
 
-  it('renders product category', () => {
+  it('shows the Product name, Brand, Market, package quantity and pack price', () => {
     renderProductCard();
 
-    expect(screen.getByText('Dairy')).toBeInTheDocument();
-  });
-
-  it('renders product name', () => {
-    renderProductCard();
-
+    expect(screen.getByText('Dairy Co.')).toBeInTheDocument();
+    expect(screen.getByText('Mercadona')).toBeInTheDocument();
     expect(screen.getByText('Whole Milk')).toBeInTheDocument();
-  });
-
-  it('renders product price', () => {
-    renderProductCard();
-
-    expect(screen.getByText('EUR 1.29')).toBeInTheDocument();
-  });
-
-  it('renders product unit', () => {
-    renderProductCard();
-
+    expect(screen.getByText('€1.29')).toBeInTheDocument();
     expect(screen.getByText('1 l')).toBeInTheDocument();
   });
 

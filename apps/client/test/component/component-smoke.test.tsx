@@ -1,41 +1,24 @@
 import { ToastProvider } from '@/app/(protected)/components/toast-provider';
-import AddToListModal from '@/app/(protected)/markets/components/add-to-list-modal';
-import FilterHeader from '@/app/(protected)/markets/components/filter-header';
-import { ProductGridView } from '@/app/(protected)/markets/components/product-grid-view';
 import ShoppingListContainer from '@/app/(protected)/shopping/components/shopping-list-container';
+import AddToListModal from '@/features/catalogue/add-to-list-modal';
+import { ProductGridView } from '@/features/catalogue/product-grid-view';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const navigationMocks = vi.hoisted(() => ({
-  pathname: '/markets',
-  push: vi.fn(),
-  replace: vi.fn(),
-  searchParams: new URLSearchParams(),
-}));
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => navigationMocks.pathname,
-  useRouter: () => ({
-    push: navigationMocks.push,
-    replace: navigationMocks.replace,
-  }),
-  useSearchParams: () => navigationMocks.searchParams,
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 describe('component smoke tests', () => {
-  beforeEach(() => {
-    navigationMocks.pathname = '/markets';
-    navigationMocks.push.mockReset();
-    navigationMocks.replace.mockReset();
-    navigationMocks.searchParams = new URLSearchParams();
-  });
-
   it('renders add-to-list modal list choices', () => {
     const markup = renderToStaticMarkup(
       <AddToListModal
         isOpen
         productName="Milk"
-        shoppingListSummaries={[{}, { name: 'Groceries' }]}
+        shoppingListSummaries={[
+          { id: 'temporary', isTemporary: true },
+          { id: 'groceries', name: 'Groceries' },
+        ]}
         onClose={() => undefined}
         onCreateList={() => undefined}
         onSelectList={() => undefined}
@@ -66,8 +49,8 @@ describe('component smoke tests', () => {
     const markup = renderToStaticMarkup(
       <ToastProvider>
         <ProductGridView
-          filter={{ page: 1, pageSize: 20 }}
           hasFailed={false}
+          hasMore={false}
           isLoading={false}
           isModalOpen={false}
           products={[]}
@@ -76,33 +59,13 @@ describe('component smoke tests', () => {
           onAddProduct={() => undefined}
           onCloseModal={() => undefined}
           onCreateList={() => undefined}
-          onRetry={() => undefined}
+          onLoadPage={() => undefined}
           onSelectList={() => undefined}
         />
       </ToastProvider>,
     );
 
     expect(markup).toContain('No products found');
-  });
-
-  it('renders filter header options from search params', () => {
-    navigationMocks.searchParams = new URLSearchParams({
-      marketId: '1',
-      query: 'milk',
-    });
-
-    const markup = renderToStaticMarkup(
-      <FilterHeader
-        markets={[
-          { id: '1', name: 'Mercadona' },
-          { id: '2', name: 'Hiperdino' },
-        ]}
-      />,
-    );
-
-    expect(markup).toContain('Mercadona');
-    expect(markup).toContain('Hiperdino');
-    expect(markup).toContain('value="milk"');
   });
 
   it('renders shopping list container summary state', () => {

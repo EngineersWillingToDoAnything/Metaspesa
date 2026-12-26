@@ -1,5 +1,6 @@
 'use client';
 
+import { useToast } from '@/app/(protected)/components/toast-provider';
 import { useRef, useState } from 'react';
 
 import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
@@ -8,8 +9,6 @@ import { MarketProductsResult } from '@/lib/market-contracts';
 import { ShoppingListClient } from '@/lib/shopping-list';
 import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 
-import { useToast } from '../../components/toast-provider';
-import { type Product } from './product-card-model';
 import { usePaginatedMarketProducts } from './use-paginated-market-products';
 
 export function useProductGridController({
@@ -22,7 +21,10 @@ export function useProductGridController({
   initialShoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<Product>();
+  const [selectedProduct, setSelectedProduct] = useState<{
+    formatId: string;
+    name: string;
+  }>();
   const [shoppingListSummaries, setShoppingListSummaries] = useState(
     initialShoppingListSummaries,
   );
@@ -36,13 +38,13 @@ export function useProductGridController({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useInfiniteScroll({
-    hasMore,
-    onLoadMore: () => void loadNextPage(),
+    hasMore: hasMore && !hasFailed && !isLoading,
+    onLoadMore: loadNextPage,
     sentinelRef,
   });
 
-  function openAddToListModal(product: Product) {
-    setSelectedProduct(product);
+  function openAddToListModal(name: string, formatId: string) {
+    setSelectedProduct({ formatId, name });
     setIsModalOpen(true);
   }
 
@@ -54,14 +56,10 @@ export function useProductGridController({
     if (!selectedProduct) {
       return;
     }
-    if (selectedProduct.productFormatUid === undefined) {
-      throw new Error('Product format UID is required to add an item.');
-    }
-
     await client.addItemsToList(listId, [
       {
         checked: false,
-        productFormatUid: selectedProduct.productFormatUid,
+        productFormatUid: selectedProduct.formatId,
       },
     ]);
     const summaries = await client.getShoppingListSummaries();
@@ -109,11 +107,12 @@ export function useProductGridController({
     handleCreateList,
     handleSelectList,
     hasFailed,
+    hasMore,
     isLoading,
     isModalOpen,
+    loadNextPage,
     openAddToListModal,
     products,
-    retry: () => void loadNextPage(),
     selectedProduct,
     sentinelRef,
     shoppingListSummaries,

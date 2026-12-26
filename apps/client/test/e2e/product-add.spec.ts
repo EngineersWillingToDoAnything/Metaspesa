@@ -13,7 +13,11 @@ test.describe('product add e2e', () => {
 
     if (await addButton.isVisible()) {
       await addButton.click();
-      await expect(page.getByRole('dialog')).toBeVisible();
+      const dialog = page.getByRole('dialog', { name: 'Add to List' });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(addButton).toBeFocused();
     }
   });
 });

@@ -2,27 +2,54 @@ import { expect, test } from '@playwright/test';
 
 import { registerAndLogin } from './e2e-helpers';
 
-test.describe('market search e2e', () => {
-  test.beforeEach(async ({ page }) => {
-    await registerAndLogin(page);
-    await expect(
-      page
-        .getByRole('heading', { level: 3 })
-        .first()
-        .or(page.getByText('No products found')),
-    ).toBeVisible();
-  });
+const viewports = [
+  { height: 844, width: 390 },
+  { height: 900, width: 1440 },
+];
 
-  test('product search writes name query to URL', async ({ page }) => {
-    await page.getByPlaceholder('Search products...').fill('milk');
-
-    await expect(page).toHaveURL(/query=milk/);
-  });
-
-  test('brand filter stays available during product search', async ({
+for (const viewport of viewports) {
+  test(`browses and searches the seeded Catalogue at ${viewport.width}px`, async ({
     page,
   }) => {
-    await page.getByPlaceholder('Search products...').fill('milk');
-    await expect(page.getByPlaceholder('Brand...')).toBeVisible();
+    await page.setViewportSize(viewport);
+    await registerAndLogin(page);
+    await page.goto('/markets?query=Integration');
+    await expect(page.getByRole('article').getByRole('heading')).toHaveText([
+      'Integration Bread',
+      'Integration Milk 1L',
+      'Integration Pasta',
+    ]);
+
+    await page.goto(
+      '/markets?query=Integration+Milk&brand=Old&marketId=1&sort=priceAsc',
+    );
+
+    await expect(page).toHaveURL(/\/markets\?query=Integration\+Milk$/);
+    await expect(
+      page.getByRole('heading', { name: 'Catalogue' }),
+    ).toBeVisible();
+    const search = page.getByRole('searchbox', { name: 'Search products' });
+    await expect(search).toHaveValue('Integration Milk');
+    const milk = page
+      .getByRole('article')
+      .filter({ hasText: 'Integration Milk 1L' });
+    await expect(milk.getByText('Integration Market A')).toBeVisible();
+    await expect(milk.getByText('1000 ml')).toBeVisible();
+    await expect(milk.getByText('€1.25', { exact: true })).toBeVisible();
+
+    await search.fill('Integration Bread');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/\/markets\?query=Integration\+Bread$/);
+    await expect(
+      page.getByRole('heading', { name: /Integration Bread/ }),
+    ).toBeVisible();
+
+    await page.goBack();
+    await expect(search).toHaveValue('Integration Milk');
+    await expect(milk).toBeVisible();
+
+    await search.fill('no-matching-product-337');
+    await search.press('Enter');
+    await expect(page.getByText('No products found')).toBeVisible();
   });
-});
+}

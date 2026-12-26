@@ -17,7 +17,7 @@ export function useInfiniteScroll({
 }>) {
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel || !hasMore) {
+    if (!sentinel || !hasMore || typeof IntersectionObserver === 'undefined') {
       return;
     }
 
