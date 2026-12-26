@@ -95,7 +95,7 @@ describe('product grid component', () => {
   });
   afterEach(cleanup);
 
-  it('opens add-to-list dialog when a Shopper adds a Product', async () => {
+  it('opens add-to-list dialog when a Shopper adds a Product Format', async () => {
     await renderAuthenticatedProductGrid();
 
     expect(screen.getByRole('dialog')).toBeVisible();

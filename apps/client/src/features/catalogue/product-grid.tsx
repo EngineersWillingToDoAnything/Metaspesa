@@ -36,7 +36,7 @@ function LoadedProductGrid({
       isLoading={controller.isLoading}
       isModalOpen={controller.isModalOpen}
       products={controller.products}
-      selectedProduct={controller.selectedProduct}
+      selectedFormat={controller.selectedFormat}
       sentinelRef={controller.sentinelRef}
       shoppingListSummaries={controller.shoppingListSummaries}
       onAddProduct={controller.openAddToListModal}

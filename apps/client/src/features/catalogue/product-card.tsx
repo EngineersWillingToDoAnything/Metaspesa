@@ -25,7 +25,7 @@ export default function ProductCard({
 
   return (
     <article className={styles.product}>
-      <div className={styles.pack}>
+      <div className={styles.pack} data-unit={quantity.unit.toLowerCase()}>
         {format.imageUrl ? (
           <Image
             fill

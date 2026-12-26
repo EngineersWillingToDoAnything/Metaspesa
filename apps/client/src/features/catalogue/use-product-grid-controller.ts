@@ -11,6 +11,11 @@ import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 
 import { usePaginatedMarketProducts } from './use-paginated-market-products';
 
+export type ProductFormatSelection = {
+  formatId: string;
+  productName: string;
+};
+
 export function useProductGridController({
   filter,
   initialPage,
@@ -21,10 +26,8 @@ export function useProductGridController({
   initialShoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<{
-    formatId: string;
-    name: string;
-  }>();
+  const [selectedFormat, setSelectedFormat] =
+    useState<ProductFormatSelection>();
   const [shoppingListSummaries, setShoppingListSummaries] = useState(
     initialShoppingListSummaries,
   );
@@ -43,8 +46,8 @@ export function useProductGridController({
     sentinelRef,
   });
 
-  function openAddToListModal(name: string, formatId: string) {
-    setSelectedProduct({ formatId, name });
+  function openAddToListModal(format: ProductFormatSelection) {
+    setSelectedFormat(format);
     setIsModalOpen(true);
   }
 
@@ -53,13 +56,13 @@ export function useProductGridController({
   }
 
   async function addSelectedProductToList(listId: string) {
-    if (!selectedProduct) {
+    if (!selectedFormat) {
       return;
     }
     await client.addItemsToList(listId, [
       {
         checked: false,
-        productFormatUid: selectedProduct.formatId,
+        productFormatUid: selectedFormat.formatId,
       },
     ]);
     const summaries = await client.getShoppingListSummaries();
@@ -72,7 +75,6 @@ export function useProductGridController({
   }
 
   async function handleCreateList() {
-    closeAddToListModal();
     try {
       const id = await client.createShoppingList();
       await addSelectedProductToList(id);
@@ -88,7 +90,6 @@ export function useProductGridController({
   }
 
   async function handleSelectList(listId: string) {
-    closeAddToListModal();
     try {
       await addSelectedProductToList(listId);
     } catch (requestError) {
@@ -113,7 +114,7 @@ export function useProductGridController({
     loadNextPage,
     openAddToListModal,
     products,
-    selectedProduct,
+    selectedFormat,
     sentinelRef,
     shoppingListSummaries,
   };

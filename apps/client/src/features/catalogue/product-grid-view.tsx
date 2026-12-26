@@ -6,6 +6,7 @@ import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 import AddToListModal from './add-to-list-modal';
 import ProductCard from './product-card';
 import { EmptyState, LoadingState, RetryButton } from './product-grid-states';
+import type { ProductFormatSelection } from './use-product-grid-controller';
 
 import styles from './catalogue.module.css';
 
@@ -20,7 +21,7 @@ export function ProductGridView({
   onCreateList,
   onLoadPage,
   onSelectList,
-  selectedProduct,
+  selectedFormat,
   sentinelRef,
   shoppingListSummaries,
 }: Readonly<{
@@ -29,12 +30,12 @@ export function ProductGridView({
   isLoading: boolean;
   isModalOpen: boolean;
   products: MarketProductMessage[];
-  onAddProduct: (name: string, formatId: string) => void;
+  onAddProduct: (format: ProductFormatSelection) => void;
   onCloseModal: () => void;
   onCreateList: () => void;
   onLoadPage: () => void;
   onSelectList: (listId: string) => void;
-  selectedProduct?: { name: string };
+  selectedFormat?: ProductFormatSelection;
   sentinelRef: RefObject<HTMLDivElement | null>;
   shoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
@@ -52,7 +53,9 @@ export function ProductGridView({
               key={`${product.id}:${format.id}`}
               format={format}
               product={product}
-              onAdd={() => onAddProduct(product.name, format.id)}
+              onAdd={() =>
+                onAddProduct({ formatId: format.id, productName: product.name })
+              }
             />
           )),
         )}
@@ -73,7 +76,7 @@ export function ProductGridView({
       )}
       <AddToListModal
         isOpen={isModalOpen}
-        productName={selectedProduct?.name}
+        productName={selectedFormat?.productName}
         shoppingListSummaries={shoppingListSummaries}
         onClose={onCloseModal}
         onCreateList={onCreateList}

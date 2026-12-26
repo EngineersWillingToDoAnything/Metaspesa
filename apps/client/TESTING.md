@@ -9,7 +9,7 @@ Tests are split by cost and system boundary.
   - Scope: pure logic, mappers, search params, auth validation, view models.
 - Component: `pnpm run test:component`
   - Stack: Vitest, jsdom, Testing Library, jest-dom.
-  - Scope: React UI behavior for search filters, product cards, add-to-list modal, shopping list, and price-history shell.
+  - Scope: React UI behavior for Catalogue search and paging, product cards, the add-to-list dialog, shopping lists, and the price-history shell.
 
 `pnpm run test` runs unit and component tests.
 
@@ -37,7 +37,7 @@ pnpm run test:integration
 
 - E2E smoke: `pnpm run test:e2e`
   - Stack: Playwright Firefox against Next.js plus real backend.
-  - Scope: page smoke, register/login, market search, product add modal when products exist, shopping navigation.
+  - Scope: page smoke, registration and sign-in, Catalogue search and product selection with seeded fixtures, and Shopping navigation.
 
 - Visual: `pnpm run test:visual`
   - Stack: Playwright screenshots.
@@ -45,10 +45,10 @@ pnpm run test:integration
 
 E2E and visual specs live under `test/e2e` so every test type is grouped under one tree.
 
-For full-stack browser tests, run the app stack from the repository root.
+For full-stack browser tests, start the seeded integration API with the commands above. Then start the client from the repository root.
 
 ```powershell
-docker compose -f apps/compose.yaml up --build -d
+docker compose -f apps/compose.yaml up --build -d client
 ```
 
 Then run Playwright from `apps/client/`.
