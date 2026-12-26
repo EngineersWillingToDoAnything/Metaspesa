@@ -9,6 +9,28 @@ async function expectRenderedScreenshot(page: Page) {
   expect(screenshot.length).toBeGreaterThan(10_000);
 }
 
+test('sign-in on mobile', async ({ page }) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto('/auth/login');
+  await expect(
+    page.getByRole('heading', { name: 'Welcome back' }),
+  ).toBeVisible();
+  await expect(page).toHaveScreenshot('sign-in-mobile.png', {
+    animations: 'disabled',
+  });
+});
+
+test('registration on desktop', async ({ page }) => {
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.goto('/auth/register');
+  await expect(
+    page.getByRole('heading', { name: 'Create account' }),
+  ).toBeVisible();
+  await expect(page).toHaveScreenshot('registration-desktop.png', {
+    animations: 'disabled',
+  });
+});
+
 test.describe('critical visual coverage', () => {
   test.beforeEach(async ({ page }) => {
     await registerAndLogin(page);

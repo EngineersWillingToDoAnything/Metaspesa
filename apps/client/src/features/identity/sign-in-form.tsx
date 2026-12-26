@@ -21,6 +21,8 @@ export default function SignInForm({ next }: Readonly<{ next?: string }>) {
   return (
     <AuthCard
       heading="Welcome back"
+      introduction="Your notebook"
+      next={next}
       footer={
         <>
           New here?{' '}
@@ -33,11 +35,13 @@ export default function SignInForm({ next }: Readonly<{ next?: string }>) {
           autoComplete="username"
           label="Username"
           name="username"
+          placeholder="Username"
         />
         <CredentialField
           autoComplete="current-password"
           label="Password"
           name="password"
+          placeholder="Password"
           type="password"
         />
         {state?.error && (
@@ -46,7 +50,15 @@ export default function SignInForm({ next }: Readonly<{ next?: string }>) {
           </p>
         )}
         <button type="submit" disabled={pending || success}>
-          {pending || success ? 'Signing in…' : 'Sign in'}
+          <span>{pending || success ? 'Signing in…' : 'Sign in'}</span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+          >
+            <path d="M4 12h16m-6-6 6 6-6 6" />
+          </svg>
         </button>
       </form>
     </AuthCard>

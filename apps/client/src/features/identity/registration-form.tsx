@@ -24,6 +24,8 @@ export default function RegistrationForm({
   return (
     <AuthCard
       heading="Create account"
+      introduction="Get started"
+      next={next}
       footer={
         <>
           Already registered? <Link href={signInHref}>Sign in</Link>
@@ -35,18 +37,21 @@ export default function RegistrationForm({
           autoComplete="username"
           label="Username"
           name="username"
+          placeholder="Choose a username"
         />
         <CredentialField
           autoComplete="new-password"
           hint="Use at least 10 characters, including uppercase and lowercase letters, a number, and a special character."
           label="Password"
           name="password"
+          placeholder="Create a password"
           type="password"
         />
         <CredentialField
           autoComplete="new-password"
           label="Confirm Password"
           name="confirm-password"
+          placeholder="Repeat your password"
           type="password"
         />
         {state?.error && (
