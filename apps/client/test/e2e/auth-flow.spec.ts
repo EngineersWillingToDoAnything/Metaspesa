@@ -213,4 +213,76 @@ test.describe('auth e2e', () => {
     ).toHaveAttribute('aria-current', 'page');
     await expect(createList).toBeVisible();
   });
+
+  for (const navigate of [false, true]) {
+    const activePage = navigate ? 'Evolution' : 'Shopping';
+    test(`an earlier Shopping 401 leaves ${activePage} active after sign-in in another tab`, async ({
+      context,
+      page,
+      baseURL,
+    }) => {
+      const username = uniqueUsername('renewed_shopper');
+      await registerShopper(page, username);
+      await signInShopper(page, username);
+      const navigation = page.getByRole('navigation', {
+        name: 'Main navigation',
+      });
+      await navigation.getByRole('link', { name: 'Shopping' }).click();
+      const createList = page.getByRole('button', {
+        name: 'Create shopping list',
+      });
+      await expect(createList).toBeVisible();
+
+      const unauthorized = 401;
+      const rejected = Promise.withResolvers<number>();
+      const release = Promise.withResolvers<void>();
+      const rejectionTitle = 'The earlier Shopping request was rejected.';
+      await page.route('**/api/v1/shopping-lists', async route => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback();
+          return;
+        }
+        try {
+          const response = await route.fetch();
+          rejected.resolve(response.status());
+          await release.promise;
+          await route.fulfill({ json: { title: rejectionTitle }, response });
+        } catch (error) {
+          rejected.reject(error);
+          throw error;
+        }
+      });
+
+      try {
+        await context.addCookies([
+          {
+            httpOnly: true,
+            name: 'metaspesa_session',
+            url: baseURL!,
+            value: 'expired-session',
+          },
+        ]);
+        await createList.click();
+        await expect(rejected.promise).resolves.toBe(unauthorized);
+
+        const otherTab = await context.newPage();
+        await signInShopper(otherTab, username);
+        await expect(otherTab).toHaveURL(/\/markets$/);
+        await otherTab.close();
+        if (navigate) {
+          await navigation.getByRole('link', { name: 'Evolution' }).click();
+          await expect(
+            page.getByRole('heading', { name: /price & volume trend/i }),
+          ).toBeVisible();
+        }
+      } finally {
+        release.resolve();
+      }
+
+      await expect(page.getByText(rejectionTitle)).toBeVisible();
+      await expect(
+        navigation.getByRole('link', { name: activePage }),
+      ).toHaveAttribute('aria-current', 'page');
+    });
+  }
 });

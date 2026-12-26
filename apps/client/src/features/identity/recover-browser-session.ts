@@ -2,12 +2,38 @@ import { appDestination, authHref } from './destination';
 
 const unauthorized = 401;
 
-export function recoverBrowserSession(response: Response): void {
-  if (response.status !== unauthorized || typeof window === 'undefined') return;
+type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
-  const { pathname, search } = window.location;
-  const destination = appDestination(pathname, new URLSearchParams(search));
-  if (destination) {
+export async function fetchWithSessionRecovery(
+  fetcher: Fetcher,
+  baseUrl: string,
+  path: string,
+  init: RequestInit,
+): Promise<Response> {
+  const requestUrl =
+    typeof window === 'undefined' ? undefined : window.location.href;
+  const response = await fetcher(`${baseUrl}${path}`, init);
+  if (
+    response.status !== unauthorized ||
+    !requestUrl ||
+    window.location.href !== requestUrl
+  ) {
+    return response;
+  }
+
+  const { pathname, searchParams } = new URL(requestUrl);
+  const destination = appDestination(pathname, searchParams);
+  if (!destination) return response;
+
+  const currentSession = await fetcher(`${baseUrl}/shopping-lists`, {
+    cache: 'no-store',
+    credentials: 'include',
+  }).catch(() => undefined);
+  if (
+    currentSession?.status === unauthorized &&
+    window.location.href === requestUrl
+  ) {
     window.location.replace(authHref('/auth/login', destination));
   }
+  return response;
 }
