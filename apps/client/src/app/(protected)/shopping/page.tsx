@@ -1,4 +1,5 @@
 import { appDestination } from '@/features/identity/destination';
+import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
 import type { Metadata } from 'next';
 
 import { stringParam, type PageSearchParams } from '@/lib/search-params';
@@ -20,9 +21,13 @@ export default async function ShoppingPage({
   const params = await searchParams;
   const selectedListId = stringParam(params, 'listId');
   const destination = appDestination('/shopping', params) ?? '/shopping';
-  const pageData = await loadForShopper(destination, shopping =>
+  const load = await loadForShopper(destination, shopping =>
     loadShoppingPage(shopping, selectedListId),
   );
+  if (load.status === 'forbidden') {
+    return <ShopperAccessDenied destination={destination} />;
+  }
+  const pageData = load.data;
 
   return (
     <ShoppingListContainer

@@ -285,4 +285,82 @@ test.describe('auth e2e', () => {
       ).toHaveAttribute('aria-current', 'page');
     });
   }
+
+  for (const renewSession of [false, true]) {
+    const outcome = renewSession
+      ? 'another tab signs in'
+      : 'the confirmation stalls';
+    test(`Shopping stays usable when ${outcome} during session recovery`, async ({
+      context,
+      page,
+      baseURL,
+    }) => {
+      const username = uniqueUsername('confirm_session');
+      await registerShopper(page, username);
+      await signInShopper(page, username);
+      const otherTab = renewSession ? await context.newPage() : undefined;
+      if (otherTab) await otherTab.goto('/auth/login');
+      const navigation = page.getByRole('navigation', {
+        name: 'Main navigation',
+      });
+      await navigation.getByRole('link', { name: 'Shopping' }).click();
+      const createList = page.getByRole('button', {
+        name: 'Create shopping list',
+      });
+      await expect(createList).toBeVisible();
+      await context.addCookies([
+        {
+          httpOnly: true,
+          name: 'metaspesa_session',
+          url: baseURL!,
+          value: 'expired-session',
+        },
+      ]);
+
+      const unauthorized = 401;
+      const confirming = Promise.withResolvers<number>();
+      const release = Promise.withResolvers<void>();
+      await page.route('**/api/v1/shopping-lists', async route => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+
+        try {
+          const response = await route.fetch();
+          confirming.resolve(response.status());
+          await release.promise;
+          await route.fulfill({ response }).catch(() => undefined);
+        } catch (error) {
+          confirming.reject(error);
+          throw error;
+        }
+      });
+
+      try {
+        await createList.click();
+        await expect(confirming.promise).resolves.toBe(unauthorized);
+        if (otherTab) {
+          await submitLogin(otherTab, username);
+          await expect(otherTab).toHaveURL(/\/markets$/);
+          const confirmationResponse = page.waitForResponse(
+            response =>
+              response.url().endsWith('/api/v1/shopping-lists') &&
+              response.request().method() === 'GET' &&
+              response.status() === unauthorized,
+          );
+          release.resolve();
+          await confirmationResponse;
+          await otherTab.close();
+        }
+        await expect(
+          page.getByText('Shopping request failed (401).'),
+        ).toBeVisible();
+        await expect(createList).toBeEnabled();
+        await expect(page).toHaveURL(/\/shopping$/);
+      } finally {
+        release.resolve();
+      }
+    });
+  }
 });

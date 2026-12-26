@@ -1,4 +1,5 @@
 import { appDestination } from '@/features/identity/destination';
+import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
 import type { Metadata } from 'next';
 
 import type { PageSearchParams } from '@/lib/search-params';
@@ -19,14 +20,17 @@ export default async function MarketsPage({
 }: Readonly<{ searchParams: Promise<PageSearchParams> }>) {
   const destination =
     appDestination('/markets', await searchParams) ?? '/markets';
-  const shoppingListSummaries = await loadForShopper(destination, shopping =>
+  const load = await loadForShopper(destination, shopping =>
     shopping.getShoppingListSummaries(),
   );
+  if (load.status === 'forbidden') {
+    return <ShopperAccessDenied destination={destination} />;
+  }
 
   return (
     <>
       <FilterHeader />
-      <ProductGrid shoppingListSummaries={shoppingListSummaries} />
+      <ProductGrid shoppingListSummaries={load.data} />
     </>
   );
 }

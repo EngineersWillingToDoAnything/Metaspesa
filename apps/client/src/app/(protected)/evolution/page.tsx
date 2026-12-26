@@ -1,3 +1,5 @@
+import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
+
 import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
 import { pageMetadata } from '@/lib/seo';
 
@@ -14,7 +16,6 @@ export const metadata = pageMetadata({
   title: 'Evolution',
 });
 
-const forbiddenStatus = 403;
 const serverErrorStatus = 500;
 
 export default async function EvolutionPage() {
@@ -23,12 +24,6 @@ export default async function EvolutionPage() {
       await shopping.checkShopperSession();
       return 'allowed';
     } catch (error) {
-      if (
-        error instanceof ShoppingApiError &&
-        error.status === forbiddenStatus
-      ) {
-        return 'forbidden';
-      }
       if (
         error instanceof TypeError ||
         (error instanceof ShoppingApiError && error.status >= serverErrorStatus)
@@ -39,16 +34,11 @@ export default async function EvolutionPage() {
     }
   });
 
-  if (access === 'forbidden') {
-    return (
-      <div className="p-container-margin">
-        <h1 className="font-headline-lg text-headline-lg">Access denied</h1>
-        <p>Your account cannot open Evolution.</p>
-      </div>
-    );
+  if (access.status === 'forbidden') {
+    return <ShopperAccessDenied destination="/evolution" />;
   }
 
-  if (access === 'unavailable') {
+  if (access.data === 'unavailable') {
     return (
       <div className="space-y-stack-sm p-container-margin">
         <h1 className="font-headline-lg text-headline-lg">

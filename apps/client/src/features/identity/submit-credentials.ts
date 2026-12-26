@@ -2,6 +2,8 @@ import RestAuthService from '@/infrastructure/rest-auth-service';
 import { Credentials } from '@/lib/auth-domain';
 import { getAuthErrorMessage } from '@/lib/auth-errors';
 
+import { recordBrowserSignIn } from './browser-sign-in';
+
 type AuthState = { error?: string; success?: true } | null;
 
 export async function login(
@@ -17,6 +19,7 @@ export async function login(
 
   try {
     await new RestAuthService().login({ password, username });
+    recordBrowserSignIn();
     return { success: true };
   } catch (error) {
     return {

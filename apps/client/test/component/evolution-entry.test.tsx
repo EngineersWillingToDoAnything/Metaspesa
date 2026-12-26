@@ -1,26 +1,27 @@
 /* @vitest-environment jsdom */
 import EvolutionPage from '@/app/(protected)/evolution/page';
+import MarketsPage from '@/app/(protected)/markets/page';
+import ShoppingPage from '@/app/(protected)/shopping/page';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
-
-const session = vi.hoisted(() => ({ checkShopperSession: vi.fn() }));
-
-vi.mock('@/app/(protected)/load-for-shopper', () => ({
-  loadForShopper: (_: string, load: (api: typeof session) => unknown) =>
-    load(session),
+vi.mock('@/lib/server/auth-cookie', () => ({
+  getAuthToken: () => 'session-cookie',
 }));
 
-describe('Evolution entry', () => {
-  afterEach(cleanup);
+describe('protected page entry', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   const serviceFailure = 503;
   const accessDenied = 403;
 
-  it('lets the Shopper retry when the API cannot verify the session', async () => {
-    session.checkShopperSession.mockRejectedValueOnce(
-      new ShoppingApiError('Service unavailable', serviceFailure),
+  it('lets the Shopper retry when the API cannot verify the Evolution session', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(null, { status: serviceFailure })),
     );
 
     render(await EvolutionPage());
@@ -31,18 +32,33 @@ describe('Evolution entry', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
-  it('denies access when the API rejects the Shopper’s permissions', async () => {
-    session.checkShopperSession.mockRejectedValueOnce(
-      new ShoppingApiError('Forbidden', accessDenied),
-    );
+  const searchParams = Promise.resolve({});
+  it.each([
+    { destination: '/evolution', openPage: EvolutionPage },
+    { destination: '/markets', openPage: () => MarketsPage({ searchParams }) },
+    {
+      destination: '/shopping',
+      openPage: () => ShoppingPage({ searchParams }),
+    },
+  ])(
+    'offers Shopper sign-in when access to $destination is denied',
+    async ({ destination, openPage }) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(null, { status: accessDenied })),
+      );
 
-    render(await EvolutionPage());
+      render(await openPage());
 
-    expect(
-      screen.getByRole('heading', { name: 'Access denied' }),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('button', { name: 'Try again' }),
-    ).not.toBeInTheDocument();
-  });
+      expect(
+        screen.getByRole('heading', { name: 'Shopper access required' }),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Sign in with a Shopper account' }),
+      ).toHaveAttribute(
+        'href',
+        `/auth/login?next=${encodeURIComponent(destination)}`,
+      );
+    },
+  );
 });
