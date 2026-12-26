@@ -15,7 +15,15 @@ export function appDestination(
   if (!Object.hasOwn(destinationParams, pathname)) return undefined;
 
   const key = destinationParams[pathname as keyof typeof destinationParams];
-  const value = key ? stringParam(searchParams, key) : undefined;
+  if (
+    !key ||
+    (searchParams instanceof URLSearchParams &&
+      searchParams.getAll(key).length > 1)
+  ) {
+    return pathname;
+  }
+
+  const value = stringParam(searchParams, key);
   return value
     ? `${pathname}?${new URLSearchParams({ [key]: value })}`
     : pathname;

@@ -26,10 +26,7 @@ export default async function MarketsPage({
   return (
     <>
       <FilterHeader />
-      <ProductGrid
-        isAuthenticated
-        shoppingListSummaries={shoppingListSummaries}
-      />
+      <ProductGrid shoppingListSummaries={shoppingListSummaries} />
     </>
   );
 }

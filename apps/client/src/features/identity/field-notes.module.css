@@ -92,6 +92,11 @@
   font-weight: 400;
 }
 
+.fieldHint {
+  color: #465e54;
+  font-weight: 400;
+}
+
 .authCard button {
   min-height: 3rem;
   margin-top: 0.3125rem;

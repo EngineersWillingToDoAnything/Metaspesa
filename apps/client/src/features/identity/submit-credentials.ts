@@ -2,7 +2,7 @@ import RestAuthService from '@/infrastructure/rest-auth-service';
 import { Credentials } from '@/lib/auth-domain';
 import { getAuthErrorMessage } from '@/lib/auth-errors';
 
-export type AuthState = { error?: string; success?: true } | null;
+type AuthState = { error?: string; success?: true } | null;
 
 export async function login(
   _: AuthState,

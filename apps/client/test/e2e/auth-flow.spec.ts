@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 import {
-  loginUser,
   password,
-  registerUser,
+  registerShopper,
+  signInShopper,
   submitLogin,
   uniqueUsername,
 } from './e2e-helpers';
@@ -65,7 +65,7 @@ test.describe('auth e2e', () => {
 
   test('a returning Shopper resumes a Catalogue query', async ({ page }) => {
     const username = uniqueUsername('catalogue_user');
-    await registerUser(page, username);
+    await registerShopper(page, username);
     await page.goto('/markets?query=Integration+Bread&sort=priceAsc');
     await submitLogin(page, username);
 
@@ -80,13 +80,16 @@ test.describe('auth e2e', () => {
     context,
   }) => {
     const username = uniqueUsername('shopping_user');
-    await registerUser(page, username);
+    await registerShopper(page, username);
     const sessionRequest = page.waitForRequest(request =>
       request.url().endsWith('/auth/sessions'),
     );
     await submitLogin(page, username);
     const apiUrl = new URL('../shopping-lists', (await sessionRequest).url());
     await expect(page).toHaveURL(/\/markets$/);
+    if (process.env.NEXT_PUBLIC_REST_API_URL?.startsWith('/')) {
+      expect(apiUrl.origin).toBe(new URL(page.url()).origin);
+    }
 
     const listName = 'Weekend groceries';
     const list = await page.request.post(apiUrl.href, {
@@ -121,7 +124,7 @@ test.describe('auth e2e', () => {
       url => url.searchParams.get('next') === destination,
     );
     await page.getByRole('link', { name: 'Create account' }).click();
-    await registerUser(page, username, false);
+    await registerShopper(page, username, false);
     await submitLogin(page, username);
 
     await expect(page).toHaveURL(
@@ -134,7 +137,7 @@ test.describe('auth e2e', () => {
     page,
   }) => {
     const username = uniqueUsername('allowlist_user');
-    await registerUser(page, username);
+    await registerShopper(page, username);
     await page.goto('/auth/login?next=%2F%2Fexample.com%2Fshopping');
     await submitLogin(page, username);
 
@@ -152,7 +155,7 @@ test.describe('auth e2e', () => {
     baseURL,
   }) => {
     const username = uniqueUsername('stale_user');
-    await registerUser(page, username);
+    await registerShopper(page, username);
     await context.addCookies([
       {
         httpOnly: true,
@@ -179,8 +182,8 @@ test.describe('auth e2e', () => {
   }) => {
     const username = uniqueUsername('mobile_user');
     await page.setViewportSize({ height: 844, width: 390 });
-    await registerUser(page, username);
-    await loginUser(page, username);
+    await registerShopper(page, username);
+    await signInShopper(page, username);
     const navigation = page.getByRole('navigation', {
       name: 'Main navigation',
     });

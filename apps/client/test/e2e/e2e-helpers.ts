@@ -6,7 +6,7 @@ export function uniqueUsername(prefix: string) {
   return `${prefix}_${crypto.randomUUID().replaceAll('-', '_')}`;
 }
 
-export async function registerUser(
+export async function registerShopper(
   page: Page,
   username: string,
   openForm = true,
@@ -25,14 +25,14 @@ export async function submitLogin(page: Page, username: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-export async function loginUser(page: Page, username: string) {
+export async function signInShopper(page: Page, username: string) {
   await page.goto('/auth/login');
   await submitLogin(page, username);
 }
 
 export async function registerAndLogin(page: Page) {
   const username = uniqueUsername('e2e_user');
-  await registerUser(page, username);
+  await registerShopper(page, username);
   await submitLogin(page, username);
   await expect(page).toHaveURL(/\/markets$/);
 }

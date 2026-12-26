@@ -38,6 +38,7 @@ export default function RegistrationForm({
         />
         <CredentialField
           autoComplete="new-password"
+          hint="Use at least 10 characters, including uppercase and lowercase letters, a number, and a special character."
           label="Password"
           name="password"
           type="password"

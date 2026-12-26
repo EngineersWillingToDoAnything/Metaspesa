@@ -18,19 +18,16 @@ const PAGE_SIZE = 24;
 function LoadedProductGrid({
   filter,
   initialPage,
-  isAuthenticated,
   shoppingListSummaries,
 }: Readonly<{
   filter: MarketFilter;
   initialPage: MarketProductsResult;
-  isAuthenticated: boolean;
   shoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const controller = useProductGridController({
     filter,
     initialPage,
     initialShoppingListSummaries: shoppingListSummaries,
-    isAuthenticated,
   });
 
   return (
@@ -54,11 +51,9 @@ function LoadedProductGrid({
 
 function MarketProducts({
   filter,
-  isAuthenticated,
   shoppingListSummaries,
 }: Readonly<{
   filter: MarketFilter;
-  isAuthenticated: boolean;
   shoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const [page, setPage] = useState<MarketProductsResult>();
@@ -97,17 +92,14 @@ function MarketProducts({
     <LoadedProductGrid
       filter={filter}
       initialPage={page}
-      isAuthenticated={isAuthenticated}
       shoppingListSummaries={shoppingListSummaries}
     />
   );
 }
 
 export default function ProductGrid({
-  isAuthenticated,
   shoppingListSummaries,
 }: Readonly<{
-  isAuthenticated: boolean;
   shoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const params = useSearchParams();
@@ -136,7 +128,6 @@ export default function ProductGrid({
     <MarketProducts
       key={JSON.stringify(filter)}
       filter={filter}
-      isAuthenticated={isAuthenticated}
       shoppingListSummaries={shoppingListSummaries}
     />
   );
