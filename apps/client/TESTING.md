@@ -44,7 +44,13 @@ pnpm run test:browser
 pnpm run test:browser market-search.spec.ts
 ```
 
-The runner builds the client and API, seeds an isolated database, and serves both through the shared proxy at `http://localhost:3200`. It prints service logs on failure and removes its Compose project and test database on exit. Playwright writes reports and traces under `playwright-report/` and `test-results/`.
+The runner builds the client and API, seeds an isolated database, and serves both through the shared proxy at `http://localhost:3200`. It prints service logs on failure and removes its Compose project and test database after the run or on SIGINT and SIGTERM. Playwright writes reports and traces under `playwright-report/` and `test-results/`.
+
+If a forced stop leaves port 3200 occupied, find the project name in the runner output or with `docker compose ls --all`. Once you confirm that the browser run has stopped, replace `<project-name>` below with its `metaspesa-browser-tests-<pid>` project name and run this from `apps/client/`.
+
+```powershell
+docker compose --env-file ../browser-tests.env.defaults -f ../compose.yaml -f ../compose.browser-tests.yaml -p '<project-name>' down --volumes
+```
 
 To run a spec against an already-running seeded stack, use Playwright directly.
 

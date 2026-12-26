@@ -22,6 +22,9 @@ services:
   db:
     env_file: !override [./browser-tests.env.defaults]
 
+  scraper:
+    image: metaspesa-browser-scraper
+
   client:
     image: metaspesa-browser-client
     build:

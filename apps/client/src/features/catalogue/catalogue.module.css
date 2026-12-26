@@ -79,15 +79,18 @@
 }
 
 .pack {
-  --pack-wash: #ffebc9;
-  --pack-paint: #88401e;
-
   position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 1.25;
   overflow: hidden;
   border-radius: 5px 13px 4px 11px;
+}
+
+.pack[data-unit] {
+  --pack-wash: #ffebc9;
+  --pack-paint: #88401e;
+
   background:
     repeating-linear-gradient(135deg, #fff3 0 2px, transparent 2px 5px),
     var(--pack-wash);
@@ -97,7 +100,6 @@
 
 .pack img {
   object-fit: contain;
-  padding: 8%;
 }
 
 .illustration {

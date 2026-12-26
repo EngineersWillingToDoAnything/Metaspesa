@@ -29,13 +29,27 @@ function renderProductCard(onAdd = vi.fn()) {
 describe('product card component', () => {
   afterEach(cleanup);
 
-  it('renders product image source', () => {
+  it('renders a product photo without the illustrated background', () => {
     renderProductCard();
 
-    expect(screen.getByAltText('')).toHaveAttribute(
-      'src',
-      'https://example.test/milk.png',
+    const image = screen.getByAltText('');
+    expect(image).toHaveAttribute('src', 'https://example.test/milk.png');
+    expect(image.parentElement).not.toHaveAttribute('data-unit');
+  });
+
+  it('renders the unit-specific illustration when a photo is missing', () => {
+    const { container } = render(
+      <ProductCard
+        format={{ ...format, imageUrl: undefined }}
+        product={product}
+        onAdd={vi.fn()}
+      />,
     );
+
+    expect(screen.queryByAltText('')).not.toBeInTheDocument();
+    expect(
+      container.querySelector('[data-unit="l"] [data-quantity="1 l"]'),
+    ).toBeInTheDocument();
   });
 
   it('shows the Product name, Brand, Market, package quantity and pack price', () => {
