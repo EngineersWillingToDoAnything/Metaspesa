@@ -13,8 +13,6 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const navigationMocks = vi.hoisted(() => ({
-  pathname: '/markets',
-  push: vi.fn(),
   searchParams: new URLSearchParams(),
 }));
 
@@ -27,20 +25,13 @@ vi.mock('@/infrastructure/rest-market-api-service', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => navigationMocks.pathname,
-  useRouter: () => ({
-    push: navigationMocks.push,
-  }),
   useSearchParams: () => navigationMocks.searchParams,
 }));
 
 async function renderAuthenticatedProductGrid() {
   render(
     <ToastProvider>
-      <ProductGrid
-        isAuthenticated
-        shoppingListSummaries={[{}, { name: 'Weekly' }]}
-      />
+      <ProductGrid shoppingListSummaries={[{}, { name: 'Weekly' }]} />
     </ToastProvider>,
   );
 
@@ -49,8 +40,6 @@ async function renderAuthenticatedProductGrid() {
 
 describe('product grid component', () => {
   beforeEach(() => {
-    navigationMocks.pathname = '/markets';
-    navigationMocks.push.mockReset();
     navigationMocks.searchParams = new URLSearchParams();
     marketServiceMocks.getMarketProducts.mockReset().mockResolvedValue({
       items: [
@@ -77,7 +66,7 @@ describe('product grid component', () => {
   });
   afterEach(cleanup);
 
-  it('opens add-to-list dialog when authenticated user adds product', async () => {
+  it('opens add-to-list dialog when a Shopper adds a Product', async () => {
     await renderAuthenticatedProductGrid();
 
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -136,7 +125,7 @@ describe('product grid component', () => {
 
     render(
       <ToastProvider>
-        <ProductGrid isAuthenticated={false} shoppingListSummaries={[]} />
+        <ProductGrid shoppingListSummaries={[]} />
       </ToastProvider>,
     );
 

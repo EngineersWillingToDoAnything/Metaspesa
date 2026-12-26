@@ -1,28 +1,38 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export const password = 'SecurePass1!';
 
 export function uniqueUsername(prefix: string) {
-  return `${prefix}_${Date.now()}_${crypto.randomUUID()}`;
+  return `${prefix}_${crypto.randomUUID().replaceAll('-', '_')}`;
 }
 
-export async function registerUser(page: Page, username: string) {
-  await page.goto('/auth/register');
+export async function registerShopper(
+  page: Page,
+  username: string,
+  openForm = true,
+) {
+  if (openForm) await page.goto('/auth/register');
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: /create account/i }).click();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page).toHaveURL(/\/auth\/login(?:\?|$)/);
 }
 
-export async function loginUser(page: Page, username: string) {
-  await page.goto('/auth/login');
+export async function submitLogin(page: Page, username: string) {
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: /login/i }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+export async function signInShopper(page: Page, username: string) {
+  await page.goto('/auth/login');
+  await submitLogin(page, username);
 }
 
 export async function registerAndLogin(page: Page) {
   const username = uniqueUsername('e2e_user');
-  await registerUser(page, username);
-  await loginUser(page, username);
+  await registerShopper(page, username);
+  await submitLogin(page, username);
+  await expect(page).toHaveURL(/\/markets$/);
 }

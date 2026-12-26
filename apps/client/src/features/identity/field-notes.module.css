@@ -1,0 +1,242 @@
+.authScreen,
+.shell {
+  --field-ink: #153d34;
+  --field-leaf: #17573f;
+  --field-paper: #fffcf1;
+  --field-mark: #ffed93;
+  --field-heading: Caveat, 'Segoe Print', Georgia, serif;
+  background:
+    linear-gradient(90deg, #49704512 1px, transparent 1px) center / 23px 23px,
+    linear-gradient(#49704512 1px, transparent 1px) center / 23px 23px,
+    #e6efdf;
+  color: var(--field-ink);
+  min-height: 100dvh;
+}
+
+.brand {
+  color: var(--field-leaf);
+  font: 700 2rem / 1.1 var(--field-heading);
+  letter-spacing: -0.025em;
+}
+
+.authScreen {
+  display: grid;
+  place-items: center;
+  padding: 1.5rem 1rem;
+  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+
+.authWrap {
+  display: grid;
+  gap: 1.75rem;
+  width: min(100%, 28.625rem);
+}
+
+.authCard {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  border: 1px solid #b9cbb5;
+  border-radius: 5px;
+  background: var(--field-paper);
+  box-shadow:
+    0 2px #fffef2,
+    0 3px #99ab97,
+    0 7px 12px #163d3014;
+}
+
+.authCard::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: calc(50% - 34px);
+  width: 68px;
+  height: 17px;
+  background:
+    repeating-linear-gradient(45deg, #d9bd6c69 0 4px, #ebd99475 4px 9px),
+    #f9e9a98c;
+  transform: rotate(-4deg);
+  pointer-events: none;
+}
+
+.authCard h1 {
+  width: fit-content;
+  font: 700 clamp(2.15rem, 6vw, 3rem) / 1.1 var(--field-heading);
+  letter-spacing: -0.025em;
+  background: linear-gradient(
+    transparent 74%,
+    var(--field-mark) 74% 89%,
+    transparent 89%
+  );
+}
+
+.authCard form {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.3125rem;
+  font-weight: 650;
+}
+
+.field input {
+  width: 100%;
+  min-height: 2.875rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #879e8b;
+  border-radius: 6px 4px 8px 4px;
+  background: #fffef9;
+  font-weight: 400;
+}
+
+.fieldHint {
+  color: #465e54;
+  font-weight: 400;
+}
+
+.authCard button {
+  min-height: 3rem;
+  margin-top: 0.3125rem;
+  border-radius: 8px 4px 10px 5px;
+  background: var(--field-leaf);
+  color: #fffdef;
+  box-shadow: 0 2px #113023;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.authCard button:hover {
+  background: #134532;
+}
+
+.authCard button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.authLink {
+  text-align: center;
+}
+
+.authLink a {
+  color: var(--field-leaf);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.error {
+  color: #a02e24;
+  font-weight: 650;
+}
+
+.authScreen :is(input, button, a):focus-visible,
+.rail a:focus-visible {
+  outline: 2px solid #ba4812;
+  outline-offset: 3px;
+}
+
+.rail {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  height: 4rem;
+  padding-inline: 1rem;
+  background: #164837;
+  color: #fffde3;
+  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+
+.rail .brand {
+  color: inherit;
+}
+
+.navigation {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.375rem;
+  padding: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  border-top: 1px solid #b9cbb5;
+  background: var(--field-paper);
+  color: var(--field-ink);
+}
+
+.navigation a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 3rem;
+  padding: 0.25rem;
+  border-radius: 8px 4px 10px 5px;
+  font-weight: 700;
+}
+
+.navigation a span {
+  width: 1.5rem;
+  overflow: hidden;
+}
+
+.navigation a:hover {
+  background: #d9ebcb;
+  color: var(--field-ink);
+}
+
+.navigation a[aria-current='page'] {
+  background: #fff2a1;
+  color: var(--field-ink);
+  box-shadow: inset 0 -3px #d6bd4b;
+}
+
+.main {
+  min-width: 0;
+  min-height: 100dvh;
+  padding: 4rem 0 calc(4.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 48rem) {
+  .shell {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .rail {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2rem;
+    padding: 1.5rem 1.25rem;
+    box-shadow: inset -6px 0 #0b3427;
+  }
+
+  .navigation {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+  }
+
+  .navigation a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.625rem;
+    padding-inline: 0.75rem;
+  }
+
+  .main {
+    padding: 0 0 2rem;
+  }
+}

@@ -1,10 +1,11 @@
+import { appDestination } from '@/features/identity/destination';
+import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
 import type { Metadata } from 'next';
 
-import RestShoppingApiService from '@/infrastructure/rest-shopping-api-service';
-import { PageSearchParams, stringParam } from '@/lib/search-params';
+import { stringParam, type PageSearchParams } from '@/lib/search-params';
 import { pageMetadata } from '@/lib/seo';
-import { getAuthToken } from '@/lib/server/auth-cookie';
 
+import { loadForShopper } from '../load-for-shopper';
 import ShoppingListContainer from './components/shopping-list-container';
 import { loadShoppingPage } from './shopping-page-loader';
 
@@ -16,13 +17,17 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function ShoppingPage({
   searchParams,
-}: Readonly<{
-  searchParams: Promise<PageSearchParams>;
-}>) {
-  const [params, token] = await Promise.all([searchParams, getAuthToken()]);
+}: Readonly<{ searchParams: Promise<PageSearchParams> }>) {
+  const params = await searchParams;
   const selectedListId = stringParam(params, 'listId');
-  const service = new RestShoppingApiService(token);
-  const pageData = await loadShoppingPage(service, selectedListId);
+  const destination = appDestination('/shopping', params) ?? '/shopping';
+  const load = await loadForShopper(destination, shopping =>
+    loadShoppingPage(shopping, selectedListId),
+  );
+  if (load.status === 'forbidden') {
+    return <ShopperAccessDenied destination={destination} />;
+  }
+  const pageData = load.data;
 
   return (
     <ShoppingListContainer

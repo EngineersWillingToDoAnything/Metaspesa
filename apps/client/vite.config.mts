@@ -18,6 +18,7 @@ export default defineConfig({
         import.meta.dirname,
         './src/infrastructure/protos_generated/Metaspesa/Protos/Shopping/',
       ),
+      'server-only': 'next/dist/compiled/server-only/empty.js',
     },
   },
   test: {

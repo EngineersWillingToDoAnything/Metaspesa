@@ -1,3 +1,4 @@
+import { fetchWithSessionRecovery } from '@/features/identity/recover-browser-session';
 import { z } from 'zod';
 
 import {
@@ -62,6 +63,11 @@ export default class RestShoppingApiService {
       isTemporary: item.isTemporary,
       name: item.name ?? undefined,
     }));
+  }
+
+  public async checkShopperSession(): Promise<void> {
+    const response = await this.request('/shopping-lists', 'GET');
+    await response.arrayBuffer();
   }
 
   public async getShoppingList(listId: string): Promise<ShoppingListMessage> {
@@ -142,17 +148,22 @@ export default class RestShoppingApiService {
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     body?: unknown,
   ): Promise<Response> {
-    const response = await this.fetcher(`${this.baseUrl}${path}`, {
-      cache: 'no-store',
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+    const response = await fetchWithSessionRecovery(
+      this.fetcher,
+      this.baseUrl,
+      path,
+      {
+        cache: 'no-store',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+        },
+        method,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
-      method,
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    );
     if (!response.ok) {
       let title = `Shopping request failed (${response.status}).`;
       let code: string | undefined;

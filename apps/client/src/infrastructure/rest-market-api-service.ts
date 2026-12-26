@@ -1,3 +1,5 @@
+import { fetchWithSessionRecovery } from '@/features/identity/recover-browser-session';
+
 import {
   zGetMarketsResponse,
   zProductPageResponse,
@@ -43,15 +45,20 @@ export default class RestMarketApiService implements MarketApiService {
     method: string,
     body?: unknown,
   ): Promise<Response> {
-    const response = await this.fetcher(`${this.baseUrl}${path}`, {
-      body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: 'include',
-      headers: {
-        Accept: 'application/json',
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    const response = await fetchWithSessionRecovery(
+      this.fetcher,
+      this.baseUrl,
+      path,
+      {
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        },
+        method,
       },
-      method,
-    });
+    );
     if (!response.ok) {
       throw new Error(`Market request failed (${response.status}).`);
     }
