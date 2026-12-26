@@ -35,26 +35,31 @@ $env:REST_API_URL = 'http://localhost:4001/api/v1'
 pnpm run test:integration
 ```
 
-- E2E smoke: `pnpm run test:e2e`
-  - Stack: Playwright Firefox against Next.js plus real backend.
-  - Scope: page smoke, registration and sign-in, Catalogue search and product selection with seeded fixtures, and Shopping navigation.
+## Browser tests
 
-- Visual: `pnpm run test:visual`
-  - Stack: Playwright screenshots.
-  - Scope: screenshot render coverage for markets, shopping, and evolution pages.
-
-E2E and visual specs live under `test/e2e` so every test type is grouped under one tree.
-
-For full-stack browser tests, start the seeded integration API with the commands above. Then start the client from the repository root.
+From `apps/client/`, install Firefox with `pnpm exec playwright install firefox`. Run the functional suite or pass a spec name to run a single journey.
 
 ```powershell
-docker compose -f apps/compose.yaml up --build -d client
+pnpm run test:browser
+pnpm run test:browser market-search.spec.ts
 ```
 
-Then run Playwright from `apps/client/`.
+The runner builds the client and API, seeds an isolated database, and serves both through the shared proxy at `http://localhost:3200`. It prints service logs on failure and removes its Compose project and test database on exit. Playwright writes reports and traces under `playwright-report/` and `test-results/`.
+
+To run a spec against an already-running seeded stack, use Playwright directly.
 
 ```powershell
 $env:PLAYWRIGHT_START_SERVER = 'false'
-pnpm run test:e2e
-pnpm run test:visual
+$env:PLAYWRIGHT_BASE_URL = 'http://localhost:3200'
+pnpm exec playwright test --project=firefox-e2e market-search.spec.ts
 ```
+
+For Catalogue UI changes, compare the [Field Notes v9 reference views](design-references/field-notes-v9/README.md) at both viewport sizes before review. Run the visual project on Windows to compare against the checked-in Firefox baselines. When a change intentionally alters the design, add `--update-snapshots` and review the resulting images.
+
+```powershell
+pnpm run test:browser --project=firefox-visual critical-visual.visual.spec.ts -g 'seeded Catalogue'
+```
+
+## Static analysis
+
+For a file-scoped report with rule IDs and line numbers, run `pnpm exec eslint --format json <changed-files>`. For findings specific to SonarQube for IDE, open the changed file in VS Code and filter Problems to that file before copying the findings.

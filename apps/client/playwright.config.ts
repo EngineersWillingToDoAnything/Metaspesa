@@ -31,7 +31,7 @@ export default defineConfig({
   testDir: './test/e2e',
   use: {
     baseURL,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
   },
   webServer: shouldStartServer
     ? {

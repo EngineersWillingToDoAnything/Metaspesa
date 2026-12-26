@@ -17,6 +17,7 @@
     "test:unit": "vitest run test/unit",
     "test:component": "vitest run test/component",
     "test:integration": "vitest run test/integration",
+    "test:browser": "node test/browser-stack.mts",
     "test:e2e": "playwright test --project=firefox-e2e",
     "test:visual": "playwright test --project=firefox-visual",
     "typecheck": "tsc --noEmit",

@@ -38,18 +38,21 @@ for (const viewport of viewports) {
     await expect(milk.getByText('€1.25', { exact: true })).toBeVisible();
 
     await search.fill('Integration Bread');
-    await search.press('Enter');
     await expect(page).toHaveURL(/\/markets\?query=Integration\+Bread$/);
     await expect(
       page.getByRole('heading', { name: /Integration Bread/ }),
     ).toBeVisible();
+    await expect(search).toBeFocused();
 
     await page.goBack();
     await expect(search).toHaveValue('Integration Milk');
     await expect(milk).toBeVisible();
 
     await search.fill('no-matching-product-337');
-    await search.press('Enter');
     await expect(page.getByText('No products found')).toBeVisible();
+
+    await search.clear();
+    await expect(page).toHaveURL(/\/markets$/);
+    await expect(milk).toBeVisible();
   });
 }
