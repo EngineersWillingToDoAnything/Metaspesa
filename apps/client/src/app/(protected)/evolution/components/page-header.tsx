@@ -99,7 +99,7 @@ function FilterButton({ icon, label }: Readonly<FilterButtonProps>) {
 
 export default function EvolutionPageHeader() {
   return (
-    <header className="sticky top-16 z-30 flex flex-col items-start justify-between gap-4 border-b border-surface-variant bg-surface/90 px-container-margin py-stack-md shadow-sm shadow-secondary/5 backdrop-blur-md md:flex-row md:items-center">
+    <header className="sticky top-16 z-30 flex flex-col items-start justify-between gap-4 border-b border-surface-variant bg-surface/90 px-container-margin py-stack-md shadow-sm shadow-secondary/5 backdrop-blur-md md:top-0 md:flex-row md:items-center">
       <SearchInput />
       <div className="flex w-full items-center gap-3 overflow-x-auto pb-1 md:w-auto md:pb-0">
         <FilterButton icon="storefront" label="Market Filter" />

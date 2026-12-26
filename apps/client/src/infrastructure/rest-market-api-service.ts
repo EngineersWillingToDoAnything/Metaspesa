@@ -1,3 +1,5 @@
+import { recoverBrowserSession } from '@/features/identity/recover-browser-session';
+
 import {
   zGetMarketsResponse,
   zProductPageResponse,
@@ -53,6 +55,7 @@ export default class RestMarketApiService implements MarketApiService {
       method,
     });
     if (!response.ok) {
+      recoverBrowserSession(response);
       throw new Error(`Market request failed (${response.status}).`);
     }
     return response;

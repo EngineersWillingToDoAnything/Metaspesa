@@ -1,3 +1,4 @@
+import { recoverBrowserSession } from '@/features/identity/recover-browser-session';
 import { z } from 'zod';
 
 import {
@@ -154,6 +155,7 @@ export default class RestShoppingApiService {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!response.ok) {
+      recoverBrowserSession(response);
       let title = `Shopping request failed (${response.status}).`;
       let code: string | undefined;
       try {

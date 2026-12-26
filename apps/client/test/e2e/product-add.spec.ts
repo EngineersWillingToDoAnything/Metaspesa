@@ -8,13 +8,12 @@ test.describe('product add e2e', () => {
   }) => {
     await registerAndLogin(page);
     const addButton = page.getByRole('button', { name: /add/i }).first();
+    const emptyState = page.getByText('No products found');
+    await expect(addButton.or(emptyState)).toBeVisible();
 
     if (await addButton.isVisible()) {
       await addButton.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
     }
-
-    await expect(
-      page.getByRole('dialog').or(page.getByText('No products found')),
-    ).toBeVisible();
   });
 });

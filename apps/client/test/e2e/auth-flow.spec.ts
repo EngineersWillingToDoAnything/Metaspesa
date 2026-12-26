@@ -1,20 +1,213 @@
 import { expect, test } from '@playwright/test';
 
-import { loginUser, registerUser, uniqueUsername } from './e2e-helpers';
+import {
+  loginUser,
+  password,
+  registerUser,
+  submitLogin,
+  uniqueUsername,
+} from './e2e-helpers';
 
 test.describe('auth e2e', () => {
-  test('registration redirects to login page', async ({ page }) => {
-    await registerUser(page, uniqueUsername('register_user'));
+  test('signed-out Catalogue links carry only the Product-name query', async ({
+    page,
+  }) => {
+    await page.goto(
+      '/markets?query=milk%20%26%20honey&brand=Old&marketId=1&sort=priceAsc',
+    );
 
-    await expect(page).toHaveURL(/\/auth\/login/);
+    await expect(page).toHaveURL(
+      url =>
+        url.pathname === '/auth/login' &&
+        url.searchParams.get('next') === '/markets?query=milk+%26+honey',
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Welcome back' }),
+    ).toBeVisible();
   });
 
-  test('login redirects to markets page', async ({ page }) => {
-    const username = uniqueUsername('login_user');
+  test('registration requires a matching password and resumes Catalogue after sign-in', async ({
+    page,
+    context,
+  }) => {
+    const username = uniqueUsername('register_user');
+    await page.goto('/markets?query=Integration+Milk');
+    await page.getByRole('link', { name: 'Create account' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Create account' }),
+    ).toBeVisible();
+    await page.getByLabel('Username', { exact: true }).fill(username);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page
+      .getByLabel('Confirm Password', { exact: true })
+      .fill('DifferentPass1!');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      'Passwords do not match.',
+    );
+
+    await page.getByLabel('Confirm Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/auth\/login\?next=/);
+    await submitLogin(page, username);
+    await expect(page).toHaveURL(/\/markets\?query=Integration\+Milk$/);
+    await expect(page.getByPlaceholder('Search products...')).toHaveValue(
+      'Integration Milk',
+    );
+    expect(await context.cookies()).toContainEqual(
+      expect.objectContaining({
+        httpOnly: true,
+        name: 'metaspesa_session',
+        path: '/',
+      }),
+    );
+  });
+
+  test('a returning Shopper resumes a Catalogue query', async ({ page }) => {
+    const username = uniqueUsername('catalogue_user');
     await registerUser(page, username);
+    await page.goto('/markets?query=Integration+Bread&sort=priceAsc');
+    await submitLogin(page, username);
 
+    await expect(page).toHaveURL(/\/markets\?query=Integration\+Bread$/);
+    await expect(page.getByPlaceholder('Search products...')).toHaveValue(
+      'Integration Bread',
+    );
+  });
+
+  test('sign-in resumes a saved Shopping List by ID', async ({
+    page,
+    context,
+  }) => {
+    const username = uniqueUsername('shopping_user');
+    await registerUser(page, username);
+    const sessionRequest = page.waitForRequest(request =>
+      request.url().endsWith('/auth/sessions'),
+    );
+    await submitLogin(page, username);
+    const apiUrl = new URL('../shopping-lists', (await sessionRequest).url());
+    await expect(page).toHaveURL(/\/markets$/);
+
+    const listName = 'Weekend groceries';
+    const list = await page.request.post(apiUrl.href, {
+      data: { name: listName },
+      headers: { Origin: new URL(page.url()).origin },
+    });
+    expect(list.ok()).toBe(true);
+    const { id } = (await list.json()) as { id: string };
+    const destination = `/shopping?listId=${id}`;
+
+    await context.clearCookies({ name: 'metaspesa_session' });
+    await page.goto(destination);
+    await submitLogin(page, username);
+
+    await expect(page).toHaveURL(
+      url => url.pathname + url.search === destination,
+    );
+    await expect(page.getByRole('heading', { name: listName })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: listName })).toBeVisible();
+  });
+
+  test('a Shopping link survives switching between registration and sign-in', async ({
+    page,
+  }) => {
+    const destination = `/shopping?listId=${crypto.randomUUID()}`;
+    const username = uniqueUsername('shopping_register');
+    await page.goto(destination);
+    await page.getByRole('link', { name: 'Create account' }).click();
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(
+      url => url.searchParams.get('next') === destination,
+    );
+    await page.getByRole('link', { name: 'Create account' }).click();
+    await registerUser(page, username, false);
+    await submitLogin(page, username);
+
+    await expect(page).toHaveURL(
+      url => url.pathname + url.search === destination,
+    );
+    await expect(page.getByText('No shopping lists yet')).toBeVisible();
+  });
+
+  test('sign-in falls back to Catalogue for an untrusted destination', async ({
+    page,
+  }) => {
+    const username = uniqueUsername('allowlist_user');
+    await registerUser(page, username);
+    await page.goto('/auth/login?next=%2F%2Fexample.com%2Fshopping');
+    await submitLogin(page, username);
+
+    await expect(page).toHaveURL(
+      url =>
+        url.hostname !== 'example.com' &&
+        url.pathname === '/markets' &&
+        !url.search,
+    );
+  });
+
+  test('server-side 401 sends a stale session to a usable sign-in page', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const username = uniqueUsername('stale_user');
+    await registerUser(page, username);
+    await context.addCookies([
+      {
+        httpOnly: true,
+        name: 'metaspesa_session',
+        url: baseURL!,
+        value: 'expired-session',
+      },
+    ]);
+
+    await page.goto('/markets?query=milk');
+    await expect(page).toHaveURL(
+      url =>
+        url.pathname === '/auth/login' &&
+        url.searchParams.get('next') === '/markets?query=milk',
+    );
+    await submitLogin(page, username);
+    await expect(page).toHaveURL(/\/markets\?query=milk$/);
+  });
+
+  test('browser-side 401 returns to sign-in and resumes Shopping on mobile', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const username = uniqueUsername('mobile_user');
+    await page.setViewportSize({ height: 844, width: 390 });
+    await registerUser(page, username);
     await loginUser(page, username);
+    const navigation = page.getByRole('navigation', {
+      name: 'Main navigation',
+    });
+    await navigation.getByRole('link', { name: 'Shopping' }).click();
+    const createList = page.getByRole('button', {
+      name: 'Create shopping list',
+    });
+    await expect(createList).toBeVisible();
 
-    await expect(page).toHaveURL(/\/markets/);
+    await context.addCookies([
+      {
+        httpOnly: true,
+        name: 'metaspesa_session',
+        url: baseURL!,
+        value: 'expired-session',
+      },
+    ]);
+    await createList.click();
+    await expect(page).toHaveURL(
+      url =>
+        url.pathname === '/auth/login' &&
+        url.searchParams.get('next') === '/shopping',
+    );
+    await submitLogin(page, username);
+    await expect(
+      navigation.getByRole('link', { name: 'Shopping' }),
+    ).toHaveAttribute('aria-current', 'page');
+    await expect(createList).toBeVisible();
   });
 });

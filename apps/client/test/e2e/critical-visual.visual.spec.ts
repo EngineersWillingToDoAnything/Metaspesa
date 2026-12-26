@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { expect, test, type Page } from '@playwright/test';
 
+import { registerAndLogin } from './e2e-helpers';
+
 async function expectRenderedScreenshot(page: Page) {
   const screenshot = await page.screenshot({ fullPage: true });
 
@@ -8,6 +10,10 @@ async function expectRenderedScreenshot(page: Page) {
 }
 
 test.describe('critical visual coverage', () => {
+  test.beforeEach(async ({ page }) => {
+    await registerAndLogin(page);
+  });
+
   test('markets page', async ({ page }) => {
     await page.goto('/markets');
 

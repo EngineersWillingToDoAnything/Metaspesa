@@ -2,7 +2,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 3000);
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${port}`;
 const shouldStartServer = process.env.PLAYWRIGHT_START_SERVER !== 'false';
 
 export default defineConfig({
@@ -39,7 +39,7 @@ export default defineConfig({
         env: {
           NEXT_PUBLIC_REST_API_URL:
             process.env.NEXT_PUBLIC_REST_API_URL ??
-            'http://127.0.0.1:4001/api/v1',
+            'http://localhost:4001/api/v1',
           NODE_ENV: 'test',
         },
         reuseExistingServer: true,
