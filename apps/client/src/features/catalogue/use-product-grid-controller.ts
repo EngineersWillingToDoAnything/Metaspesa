@@ -1,5 +1,6 @@
 'use client';
 
+import { useToast } from '@/app/(protected)/components/toast-provider';
 import { useRef, useState } from 'react';
 
 import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
@@ -8,9 +9,12 @@ import { MarketProductsResult } from '@/lib/market-contracts';
 import { ShoppingListClient } from '@/lib/shopping-list';
 import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 
-import { useToast } from '../../components/toast-provider';
-import { type Product } from './product-card-model';
 import { usePaginatedMarketProducts } from './use-paginated-market-products';
+
+export type ProductFormatSelection = {
+  formatId: string;
+  productName: string;
+};
 
 export function useProductGridController({
   filter,
@@ -22,7 +26,8 @@ export function useProductGridController({
   initialShoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<Product>();
+  const [selectedFormat, setSelectedFormat] =
+    useState<ProductFormatSelection>();
   const [shoppingListSummaries, setShoppingListSummaries] = useState(
     initialShoppingListSummaries,
   );
@@ -36,13 +41,13 @@ export function useProductGridController({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useInfiniteScroll({
-    hasMore,
-    onLoadMore: () => void loadNextPage(),
+    hasMore: hasMore && !hasFailed && !isLoading,
+    onLoadMore: loadNextPage,
     sentinelRef,
   });
 
-  function openAddToListModal(product: Product) {
-    setSelectedProduct(product);
+  function openAddToListModal(format: ProductFormatSelection) {
+    setSelectedFormat(format);
     setIsModalOpen(true);
   }
 
@@ -51,17 +56,13 @@ export function useProductGridController({
   }
 
   async function addSelectedProductToList(listId: string) {
-    if (!selectedProduct) {
+    if (!selectedFormat) {
       return;
     }
-    if (selectedProduct.productFormatUid === undefined) {
-      throw new Error('Product format UID is required to add an item.');
-    }
-
     await client.addItemsToList(listId, [
       {
         checked: false,
-        productFormatUid: selectedProduct.productFormatUid,
+        productFormatUid: selectedFormat.formatId,
       },
     ]);
     const summaries = await client.getShoppingListSummaries();
@@ -74,7 +75,6 @@ export function useProductGridController({
   }
 
   async function handleCreateList() {
-    closeAddToListModal();
     try {
       const id = await client.createShoppingList();
       await addSelectedProductToList(id);
@@ -90,7 +90,6 @@ export function useProductGridController({
   }
 
   async function handleSelectList(listId: string) {
-    closeAddToListModal();
     try {
       await addSelectedProductToList(listId);
     } catch (requestError) {
@@ -109,12 +108,13 @@ export function useProductGridController({
     handleCreateList,
     handleSelectList,
     hasFailed,
+    hasMore,
     isLoading,
     isModalOpen,
+    loadNextPage,
     openAddToListModal,
     products,
-    retry: () => void loadNextPage(),
-    selectedProduct,
+    selectedFormat,
     sentinelRef,
     shoppingListSummaries,
   };

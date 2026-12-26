@@ -14,11 +14,21 @@ test.describe('critical visual coverage', () => {
     await registerAndLogin(page);
   });
 
-  test('markets page', async ({ page }) => {
-    await page.goto('/markets');
+  for (const viewport of [
+    { height: 844, width: 390 },
+    { height: 900, width: 1440 },
+  ]) {
+    test(`seeded Catalogue at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/markets?query=Integration');
+      await expect(page.getByRole('article')).toHaveCount(3);
+      await page.mouse.move(0, 0);
 
-    await expectRenderedScreenshot(page);
-  });
+      await expect(page).toHaveScreenshot(`catalogue-${viewport.width}.png`, {
+        animations: 'disabled',
+      });
+    });
+  }
 
   test('shopping page', async ({ page }) => {
     await page.goto('/shopping');

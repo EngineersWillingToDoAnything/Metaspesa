@@ -43,6 +43,9 @@ src/infrastructure/openapi_generated/
 
 # tests
 test/
+test-results/
+prototypes/
+design-references/
 playwright.config.ts
 playwright-report/
 TESTING.md

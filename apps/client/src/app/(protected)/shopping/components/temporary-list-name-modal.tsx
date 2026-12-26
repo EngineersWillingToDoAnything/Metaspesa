@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { useState, type SubmitEvent } from 'react';
 
 export function TemporaryListNameModal({
   isSaving,
@@ -16,7 +16,7 @@ export function TemporaryListNameModal({
   const [name, setName] = useState('');
   const trimmedName = name.trim();
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!trimmedName || isSaving) {
       return;
