@@ -11,6 +11,7 @@ const productName = 'Integration Milk 1L';
 const catalogueUrl = '/markets?query=Integration+Milk';
 const noContent = 204;
 const unauthorized = 401;
+const unavailable = 503;
 
 async function selectList(page: Page, name: string) {
   await page.getByRole('button', { name: /^Switch shopping list:/ }).click();
@@ -30,6 +31,7 @@ async function prepareCatalogue(page: Page) {
   await page.goto(catalogueUrl);
   await selectList(page, 'Pantry');
   const add = page.getByRole('button', { name: /^Add Integration Milk 1L/ });
+  await expect(add).toBeEnabled();
   return { add, groceries, pantry, username };
 }
 
@@ -86,40 +88,30 @@ test('a late add refreshes its original list and persists after reload, and a du
   await selectList(page, 'Pantry');
   await add.click();
   await expect(page.getByRole('status')).toContainText('Already in Pantry');
-  await manage.click();
+  await page.getByRole('link', { name: 'Open Pantry' }).click();
   await expectMilkInPantry(page, pantry);
 });
 
-test('an accepted add resumes its original list after sign-in when refresh returns 401', async ({
-  baseURL,
-  context,
-  page,
-}) => {
-  await page.setViewportSize({ height: 844, width: 390 });
-  const { add, pantry, username } = await prepareCatalogue(page);
-  await expect(page.getByRole('link', { name: 'Manage lists' })).toBeHidden();
+async function expireSessionAfterAdd(page: Page, listId: string) {
   let submissions = 0;
-  await page.route(`**/api/v1/shopping-lists/${pantry}/items`, async route => {
+  await page.route(`**/api/v1/shopping-lists/${listId}/items`, async route => {
     submissions += 1;
     const response = await route.fetch();
     expect(response.status()).toBe(noContent);
-    await context.addCookies([
+    await page.context().addCookies([
       {
         httpOnly: true,
         name: 'metaspesa_session',
-        url: baseURL!,
+        url: new URL(page.url()).origin,
         value: 'expired-session',
       },
     ]);
     await route.fulfill({ response });
   });
-  const refreshed = page.waitForResponse(
-    response =>
-      response.url().endsWith(`/shopping-lists/${pantry}`) &&
-      response.request().method() === 'GET',
-  );
-  await add.click();
-  expect((await refreshed).status()).toBe(unauthorized);
+  return () => submissions;
+}
+
+async function signInToPantry(page: Page, username: string, pantry: string) {
   await expect(page).toHaveURL(
     url =>
       url.pathname === '/auth/login' &&
@@ -127,5 +119,79 @@ test('an accepted add resumes its original list after sign-in when refresh retur
   );
   await submitLogin(page, username);
   await expectMilkInPantry(page, pantry);
+}
+
+test('an accepted add resumes its original list after sign-in when refresh returns 401', async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 844, width: 390 });
+  const { add, pantry, username } = await prepareCatalogue(page);
+  await expect(page.getByRole('link', { name: 'Manage lists' })).toBeHidden();
+  const submissions = await expireSessionAfterAdd(page, pantry);
+  const refreshed = page.waitForResponse(
+    response =>
+      response.url().endsWith(`/shopping-lists/${pantry}`) &&
+      response.request().method() === 'GET',
+  );
+  await add.click();
+  expect((await refreshed).status()).toBe(unauthorized);
+  await signInToPantry(page, username, pantry);
+  expect(submissions()).toBe(1);
+});
+
+test('a concurrent Catalogue search still resumes the original list when it detects expiry first', async ({
+  page,
+}) => {
+  const { add, pantry, username } = await prepareCatalogue(page);
+  const submissions = await expireSessionAfterAdd(page, pantry);
+  const refreshResponse = Promise.withResolvers<number>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    `**/api/v1/shopping-lists/${pantry}`,
+    async route => {
+      const response = await route.fetch();
+      refreshResponse.resolve(response.status());
+      await release.promise;
+      await route.fulfill({ response }).catch(() => undefined);
+    },
+    { times: 1 },
+  );
+  await page.route(
+    '**/api/v1/products',
+    route => route.fulfill({ status: unauthorized }),
+    { times: 1 },
+  );
+
+  await add.click();
+  try {
+    expect(await refreshResponse.promise).toBe(unauthorized);
+    await page.getByRole('searchbox').fill('Integration Bread');
+    await signInToPantry(page, username, pantry);
+    expect(submissions()).toBe(1);
+  } finally {
+    release.resolve();
+  }
+});
+
+test('retrying after a failed list refresh reads the list without repeating the accepted add', async ({
+  page,
+}) => {
+  const { add, pantry } = await prepareCatalogue(page);
+  let submissions = 0;
+  await page.route(`**/api/v1/shopping-lists/${pantry}/items`, route => {
+    submissions += 1;
+    return route.continue();
+  });
+  await page.route(
+    `**/api/v1/shopping-lists/${pantry}`,
+    route => route.fulfill({ status: unavailable }),
+    { times: 1 },
+  );
+  await add.click();
+  await expect(page.getByRole('status')).toContainText('Item saved to Pantry');
+  await add.click();
+  await expect(page.getByRole('status')).toContainText('Refreshed Pantry');
   expect(submissions).toBe(1);
+  await page.getByRole('link', { name: 'Open Pantry' }).click();
+  await expectMilkInPantry(page, pantry);
 });

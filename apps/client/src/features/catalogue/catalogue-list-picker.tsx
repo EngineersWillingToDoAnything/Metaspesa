@@ -10,14 +10,14 @@ import type { CatalogueAddResult } from './use-catalogue-shopping-list';
 import styles from './catalogue.module.css';
 
 export function CatalogueListPicker({
-  isAdding,
   onSelect,
+  pendingMessage,
   result,
   selectedId,
   summaries,
 }: Readonly<{
-  isAdding: boolean;
   onSelect: (id: string) => void;
+  pendingMessage?: string;
   result?: CatalogueAddResult;
   selectedId?: string;
   summaries: ShoppingListSummaryMessage[];
@@ -48,13 +48,13 @@ export function CatalogueListPicker({
       </Link>
       <div className={styles.listFeedback}>
         <output>
-          {isAdding ? 'Adding item…' : !result?.isError && result?.message}
+          {pendingMessage ?? (!result?.isError && result?.message)}
         </output>
         {result?.isError && <p role="alert">{result.message}</p>}
         {result?.list && (
           <Link
             className={
-              result.list.id === selectedId
+              !result.offerOpenList && result.list.id === selectedId
                 ? `${styles.listLink} ${styles.currentListLink}`
                 : styles.listLink
             }

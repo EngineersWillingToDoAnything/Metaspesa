@@ -121,7 +121,7 @@ export default function ProductGrid({
   return (
     <div className={styles.catalogueBody}>
       <CatalogueListPicker
-        isAdding={shopping.isAdding}
+        pendingMessage={shopping.pendingMessage}
         result={shopping.result}
         selectedId={shopping.selectedId}
         summaries={shoppingListSummaries}
@@ -132,7 +132,9 @@ export default function ProductGrid({
         <MarketProducts
           key={query}
           filter={filter}
-          isAddDisabled={!shopping.selectedId || shopping.isAdding}
+          isAddDisabled={
+            !shopping.selectedId || Boolean(shopping.pendingMessage)
+          }
           onAddProduct={shopping.add}
         />
       </div>

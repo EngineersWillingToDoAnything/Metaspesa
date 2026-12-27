@@ -5,6 +5,7 @@ const unauthorized = 401;
 const confirmationTimeoutMs = 3_000;
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
+const pendingResumes = new Map<string, { destination: string }>();
 
 export async function fetchWithSessionRecovery(
   fetcher: Fetcher,
@@ -13,33 +14,51 @@ export async function fetchWithSessionRecovery(
   init: RequestInit,
   resumeAt?: string,
 ): Promise<Response> {
-  const requestUrl =
-    typeof window === 'undefined' ? undefined : window.location.href;
-  const response = await fetcher(`${baseUrl}${path}`, init);
-  if (
-    response.status !== unauthorized ||
-    !requestUrl ||
-    window.location.href !== requestUrl
-  ) {
+  const url = `${baseUrl}${path}`;
+  if (typeof window === 'undefined') return fetcher(url, init);
+
+  const requestUrl = new URL(window.location.href);
+  const { pathname, searchParams } = requestUrl;
+  const pending = resumeAt ? { destination: resumeAt } : undefined;
+  if (pending) pendingResumes.set(pathname, pending);
+
+  let destinationAfterWrite = resumeAt;
+  function destinationOnCurrentPage() {
+    if (window.location.pathname !== pathname) return undefined;
+    destinationAfterWrite =
+      pendingResumes.get(pathname)?.destination ?? destinationAfterWrite;
+    return (
+      destinationAfterWrite ??
+      (window.location.href === requestUrl.href
+        ? appDestination(pathname, searchParams)
+        : undefined)
+    );
+  }
+
+  try {
+    const response = await fetcher(url, init);
+    if (response.status !== unauthorized || !destinationOnCurrentPage()) {
+      return response;
+    }
+
+    const signIn = readBrowserSignIn();
+    const currentSession = await fetcher(`${baseUrl}/shopping-lists`, {
+      cache: 'no-store',
+      credentials: 'include',
+      signal: AbortSignal.timeout(confirmationTimeoutMs),
+    }).catch(() => undefined);
+    const destination = destinationOnCurrentPage();
+    if (
+      currentSession?.status === unauthorized &&
+      destination &&
+      readBrowserSignIn() === signIn
+    ) {
+      window.location.replace(authHref('/auth/login', destination));
+    }
     return response;
+  } finally {
+    if (pending && pendingResumes.get(pathname) === pending) {
+      pendingResumes.delete(pathname);
+    }
   }
-
-  const { pathname, searchParams } = new URL(requestUrl);
-  const destination = appDestination(pathname, searchParams);
-  if (!destination) return response;
-
-  const signIn = readBrowserSignIn();
-  const currentSession = await fetcher(`${baseUrl}/shopping-lists`, {
-    cache: 'no-store',
-    credentials: 'include',
-    signal: AbortSignal.timeout(confirmationTimeoutMs),
-  }).catch(() => undefined);
-  if (
-    currentSession?.status === unauthorized &&
-    window.location.href === requestUrl &&
-    readBrowserSignIn() === signIn
-  ) {
-    window.location.replace(authHref('/auth/login', resumeAt ?? destination));
-  }
-  return response;
 }
