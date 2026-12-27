@@ -294,6 +294,7 @@
 }
 
 .listFeedback {
+  display: grid;
   grid-column: 1 / -1;
 }
 
@@ -304,7 +305,9 @@
 .listLink {
   width: fit-content;
   padding-block: 0.625rem;
+  cursor: pointer;
   font-weight: 700;
+  text-align: left;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -315,15 +318,23 @@
 
 @media (width < 45.0625rem) {
   .catalogueBody {
+    --list-picker-offset: calc(
+      3.625rem + max(0.5rem, env(safe-area-inset-bottom))
+    );
+
     display: block;
-    padding-bottom: 7rem;
+  }
+
+  .catalogueBody:has(.listPicker[data-empty='false']) {
+    padding-bottom: calc(
+      var(--catalogue-picker-height, 3.5rem) + var(--list-picker-offset)
+    );
   }
 
   .listPicker {
     position: fixed;
     z-index: 20;
-    inset: auto 0.625rem
-      calc(3.625rem + max(0.5rem, env(safe-area-inset-bottom)));
+    inset: auto 0.625rem var(--list-picker-offset);
     padding: 0.375rem 0.75rem;
   }
 

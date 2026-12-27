@@ -1,7 +1,8 @@
 'use client';
 
+import { useRailListSummaries } from '@/features/shopping/rail-list-summaries';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
 import { MarketFilter } from '@/lib/market-api-service';
@@ -107,7 +108,10 @@ export default function ProductGrid({
   shoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const params = useSearchParams();
-  const shopping = useCatalogueShoppingList(shoppingListSummaries);
+  const summaries = useRailListSummaries()?.summaries ?? shoppingListSummaries;
+  const shopping = useCatalogueShoppingList(summaries);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const listPickerRef = useRef<HTMLElement>(null);
   const query = params.get('query') ?? '';
   const filter: MarketFilter = useMemo(
     () => ({
@@ -118,13 +122,33 @@ export default function ProductGrid({
     [query],
   );
 
+  useEffect(() => {
+    const body = bodyRef.current;
+    const picker = listPickerRef.current;
+    if (!body || !picker || typeof ResizeObserver === 'undefined') return;
+
+    const reservePickerHeight = () => {
+      body.style.setProperty(
+        '--catalogue-picker-height',
+        `${picker.getBoundingClientRect().height}px`,
+      );
+    };
+
+    const observer = new ResizeObserver(reservePickerHeight);
+    observer.observe(picker, { box: 'border-box' });
+    reservePickerHeight();
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className={styles.catalogueBody}>
+    <div ref={bodyRef} className={styles.catalogueBody}>
       <CatalogueListPicker
+        ref={listPickerRef}
         pendingMessage={shopping.pendingMessage}
         result={shopping.result}
         selectedId={shopping.selectedId}
-        summaries={shoppingListSummaries}
+        summaries={summaries}
+        onRetryRefresh={shopping.retryRefresh}
         onSelect={shopping.setChoice}
       />
       <div className={styles.results}>

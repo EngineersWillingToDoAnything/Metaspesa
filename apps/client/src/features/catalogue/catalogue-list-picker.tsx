@@ -1,5 +1,6 @@
 import { ListSwitcher } from '@/features/shopping/list-switcher';
 import Link from 'next/link';
+import type { Ref } from 'react';
 
 import { ShoppingListTabsViewModel } from '@/lib/shopping-list';
 import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
@@ -10,12 +11,16 @@ import type { CatalogueAddResult } from './use-catalogue-shopping-list';
 import styles from './catalogue.module.css';
 
 export function CatalogueListPicker({
+  ref,
+  onRetryRefresh,
   onSelect,
   pendingMessage,
   result,
   selectedId,
   summaries,
 }: Readonly<{
+  ref?: Ref<HTMLElement>;
+  onRetryRefresh: () => void;
   onSelect: (id: string) => void;
   pendingMessage?: string;
   result?: CatalogueAddResult;
@@ -27,6 +32,7 @@ export function CatalogueListPicker({
 
   return (
     <aside
+      ref={ref}
       aria-label="Add to shopping list"
       className={styles.listPicker}
       data-empty={!selectedId}
@@ -51,6 +57,15 @@ export function CatalogueListPicker({
           {pendingMessage ?? (!result?.isError && result?.message)}
         </output>
         {result?.isError && <p role="alert">{result.message}</p>}
+        {result?.canRetryRefresh && (
+          <button
+            className={styles.listLink}
+            type="button"
+            onClick={onRetryRefresh}
+          >
+            Retry refresh
+          </button>
+        )}
         {result?.list && (
           <Link
             className={

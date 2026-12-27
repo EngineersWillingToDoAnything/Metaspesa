@@ -15,7 +15,6 @@ import {
   ShoppingListMessage,
   ShoppingListSummaryMessage,
 } from '@/lib/shopping-list-contracts';
-import { shoppingListHref } from '@/lib/shopping-list/selection';
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -71,16 +70,8 @@ export default class RestShoppingApiService {
     await response.arrayBuffer();
   }
 
-  public async getShoppingList(
-    listId: string,
-    { resumeAfterSignIn = false } = {},
-  ): Promise<ShoppingListMessage> {
-    const response = await this.request(
-      `/shopping-lists/${listId}`,
-      'GET',
-      undefined,
-      resumeAfterSignIn ? shoppingListHref(listId) : undefined,
-    );
+  public async getShoppingList(listId: string): Promise<ShoppingListMessage> {
+    const response = await this.request(`/shopping-lists/${listId}`, 'GET');
     const body = shoppingDetailSchema.parse(await response.json());
     return {
       id: body.id,
@@ -156,7 +147,6 @@ export default class RestShoppingApiService {
     path: string,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     body?: unknown,
-    resumeAt?: string,
   ): Promise<Response> {
     const response = await fetchWithSessionRecovery(
       this.fetcher,
@@ -173,7 +163,6 @@ export default class RestShoppingApiService {
         method,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
-      resumeAt,
     );
     if (!response.ok) {
       let title = `Shopping request failed (${response.status}).`;
