@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 
 import type { PageSearchParams } from '@/lib/search-params';
 import { pageMetadata } from '@/lib/seo';
+import { loadShoppingListSummaries } from '@/lib/server/shopping-list-summaries';
 import { shoppingListIdParam } from '@/lib/shopping-list/selection';
 
 import { loadForShopper } from '../load-for-shopper';
@@ -23,7 +24,13 @@ export default async function ShoppingPage({
   const selectedListId = shoppingListIdParam(params);
   const destination = appDestination('/shopping', params) ?? '/shopping';
   const load = await loadForShopper(destination, shopping =>
-    loadShoppingPage(shopping, selectedListId),
+    loadShoppingPage(
+      {
+        getShoppingList: id => shopping.getShoppingList(id),
+        getShoppingListSummaries: loadShoppingListSummaries,
+      },
+      selectedListId,
+    ),
   );
   if (load.status === 'forbidden') {
     return <ShopperAccessDenied destination={destination} />;

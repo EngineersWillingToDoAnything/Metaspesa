@@ -2,6 +2,7 @@ import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
 
 import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
 import { pageMetadata } from '@/lib/seo';
+import { loadShoppingListSummaries } from '@/lib/server/shopping-list-summaries';
 
 import { loadForShopper } from '../load-for-shopper';
 import ChartCard from './components/chart-card';
@@ -19,9 +20,9 @@ export const metadata = pageMetadata({
 const serverErrorStatus = 500;
 
 export default async function EvolutionPage() {
-  const access = await loadForShopper('/evolution', async shopping => {
+  const access = await loadForShopper('/evolution', async () => {
     try {
-      await shopping.checkShopperSession();
+      await loadShoppingListSummaries();
       return 'allowed';
     } catch (error) {
       if (

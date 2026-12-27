@@ -83,7 +83,8 @@ export function ShoppingListView(props: Props) {
         </p>
       )}
       <ListHeader
-        canEdit={Boolean(viewModel) && !selectedListBusy}
+        canEdit={Boolean(viewModel)}
+        isBusy={selectedListBusy}
         isSavingName={isSavingName}
         label={title}
         tabs={tabs}

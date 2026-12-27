@@ -24,11 +24,19 @@ export function ListNameDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const trimmedName = name.trim();
   const isCreating = kind === 'create';
+  const pendingLabel = isCreating ? 'Creating list…' : 'Saving list…';
+  const submitLabel = isCreating ? 'Create list' : 'Save';
 
   useEffect(() => {
     const dialog = dialogRef.current;
+    const trigger = document.activeElement;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus();
+      }
+    };
   }, []);
 
   function submitName(event: SubmitEvent<HTMLFormElement>) {
@@ -85,6 +93,7 @@ export function ListNameDialog({
             {error}
           </p>
         )}
+        <output className="sr-only">{isSaving ? pendingLabel : ''}</output>
         <div className={styles.dialogActions}>
           {isCreating && (
             <button
@@ -101,7 +110,7 @@ export function ListNameDialog({
             disabled={!trimmedName || isSaving}
             type="submit"
           >
-            {isCreating ? 'Create list' : 'Save'}
+            {isSaving ? pendingLabel : submitLabel}
           </button>
         </div>
       </form>

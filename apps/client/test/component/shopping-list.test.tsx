@@ -206,6 +206,7 @@ describe('shopping list component', () => {
 
   it('keeps the selection and updates both labels after retrying a failed rename', async () => {
     window.history.replaceState(null, '', `/shopping?listId=${listId}`);
+    const save = Promise.withResolvers<Response>();
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(
@@ -216,8 +217,14 @@ describe('shopping list component', () => {
           httpStatus.conflict,
         ),
       )
+      .mockReturnValueOnce(save.promise)
       .mockResolvedValueOnce(
-        new Response(null, { status: httpStatus.noContent }),
+        jsonResponse({
+          id: listId,
+          isTemporary: false,
+          items: [],
+          name: 'Weekend',
+        }),
       );
     vi.stubGlobal('fetch', fetcher);
     const user = userEvent.setup();
@@ -244,8 +251,13 @@ describe('shopping list component', () => {
     const restoredName = screen.getByRole('textbox', { name: 'List name' });
     expect(restoredName).toHaveValue('  Pantry ');
     await user.clear(restoredName);
-    await user.type(restoredName, '  Weekend ');
+    await user.type(restoredName, '  Weekend 🛒 ');
     await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Saving list…' })).toBeDisabled();
+    await act(() => {
+      save.resolve(new Response(null, { status: httpStatus.noContent }));
+      return save.promise;
+    });
 
     expect(
       await screen.findByRole('heading', { name: 'Weekend' }),
@@ -258,9 +270,12 @@ describe('shopping list component', () => {
       'page',
     );
     expect(location.search).toBe(`?listId=${listId}`);
-    expect(fetcher).toHaveBeenLastCalledWith(
+    expect(fetcher).toHaveBeenCalledWith(
       expect.stringMatching(new RegExp(`/shopping-lists/${listId}$`)),
-      expect.objectContaining({ body: '{"name":"Weekend"}', method: 'PATCH' }),
+      expect.objectContaining({
+        body: '{"name":"Weekend 🛒"}',
+        method: 'PATCH',
+      }),
     );
   });
 
@@ -269,8 +284,16 @@ describe('shopping list component', () => {
       'fetch',
       vi
         .fn()
-        .mockResolvedValue(
+        .mockResolvedValueOnce(
           new Response(null, { status: httpStatus.noContent }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({
+            id: pantryListId,
+            isTemporary: false,
+            items: [],
+            name: 'Pantry',
+          }),
         ),
     );
     const user = userEvent.setup();

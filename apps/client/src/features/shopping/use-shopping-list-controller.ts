@@ -19,6 +19,8 @@ import {
   shoppingListIdParam,
 } from '@/lib/shopping-list/selection';
 
+import { recordListSummary, useRailListSummaries } from './rail-list-summaries';
+
 type ListNameEditor =
   { kind: 'create' } | { kind: 'rename'; id: string; name: string };
 type ListDetail = { list: ShoppingListMessage } | { error: string };
@@ -69,6 +71,7 @@ export function useShoppingListController({
   const [isSavingName, setIsSavingName] = useState(false);
   const savingName = useRef(false);
   const { showToast } = useToast();
+  const rail = useRailListSummaries();
 
   const selectedListId = requestedListId ?? defaultShoppingListId(summaries);
   const selectedSummary = summaries.find(
@@ -134,19 +137,38 @@ export function useShoppingListController({
     setEditor(nextEditor);
   }
 
+  async function refreshSavedList(id: string) {
+    try {
+      const list = await client.getShoppingList(id);
+      const summary = { id, isTemporary: !list.name, name: list.name };
+      setDetail(id, { list });
+      setSummaries(current => recordListSummary(current, summary));
+      rail?.setSummaries(current =>
+        recordListSummary(current ?? summaries, summary),
+      );
+      return true;
+    } catch {
+      showToast({
+        message:
+          'The change was saved, but the shopping list could not be refreshed.',
+        tone: 'error',
+      });
+      return false;
+    }
+  }
+
   async function createList(name: string) {
     const originalUrl = window.location.href;
     const id = await client.createShoppingList(name);
-    setSummaries(current => [...current, { id, isTemporary: false, name }]);
-    if (window.location.href === originalUrl) openList(id);
+    const refreshed = await refreshSavedList(id);
+    if (window.location.href === originalUrl) {
+      if (refreshed) openList(id);
+      else window.location.assign(shoppingListHref(id));
+    }
     showToast({ message: 'Shopping list created.', tone: 'success' });
   }
 
-  async function renameList(
-    id: string,
-    name: string,
-    list: ShoppingListMessage,
-  ) {
+  async function renameList(id: string, name: string) {
     const originalUrl = window.location.href;
     const wasImplicitTemporaryList =
       requestedListId === undefined && selectedSummary?.isTemporary;
@@ -154,19 +176,14 @@ export function useShoppingListController({
     if (wasImplicitTemporaryList && window.location.href === originalUrl) {
       window.history.replaceState(null, '', shoppingListHref(id));
     }
-    setDetail(id, { list: { ...list, name } });
-    setSummaries(current =>
-      current.map(summary =>
-        summary.id === id ? { ...summary, isTemporary: false, name } : summary,
-      ),
-    );
+    await refreshSavedList(id);
   }
 
   function persistName(target: ListNameEditor, name: string) {
     if (target.kind === 'create') return createList(name);
     const { id } = target;
     if (shoppingList && selectedListId === id) {
-      return writeList(id, () => renameList(id, name, shoppingList));
+      return writeList(id, () => renameList(id, name));
     }
   }
 

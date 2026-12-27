@@ -6,6 +6,7 @@ import styles from './shopping.module.css';
 
 export function ListHeader({
   canEdit,
+  isBusy,
   isSavingName,
   label,
   onCreateList,
@@ -14,6 +15,7 @@ export function ListHeader({
   tabs,
 }: Readonly<{
   canEdit: boolean;
+  isBusy: boolean;
   isSavingName: boolean;
   label: string;
   onCreateList: () => void;
@@ -34,7 +36,7 @@ export function ListHeader({
         <button
           aria-label="List details"
           className={styles.iconButton}
-          disabled={isSavingName}
+          disabled={isSavingName || isBusy}
           title="List details"
           type="button"
           onClick={onEditListName}
