@@ -32,21 +32,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => navigationMocks.searchParams,
 }));
 
-async function renderAuthenticatedProductGrid() {
-  render(
-    <ToastProvider>
-      <ProductGrid
-        shoppingListSummaries={[
-          { id: 'temporary', isTemporary: true },
-          { id: 'weekly', name: 'Weekly' },
-        ]}
-      />
-    </ToastProvider>,
-  );
-
-  fireEvent.click(await screen.findByRole('button', { name: /add/i }));
-}
-
 function product(name: string, market = 'Mercadona'): MarketProductMessage {
   return {
     brand: 'Hacendado',
@@ -95,18 +80,53 @@ describe('product grid component', () => {
   });
   afterEach(cleanup);
 
-  it('opens add-to-list dialog when a Shopper adds a Product Format', async () => {
-    await renderAuthenticatedProductGrid();
+  it('lets a Shopper switch from the default list to a named destination', async () => {
+    render(
+      <ProductGrid
+        shoppingListSummaries={[
+          { id: 'temporary', isTemporary: true },
+          { id: 'weekly', name: 'Weekly' },
+        ]}
+      />,
+    );
 
-    expect(screen.getByRole('dialog')).toBeVisible();
+    const picker = screen.getByRole('button', {
+      name: 'Switch shopping list: Temporary List',
+    });
+    fireEvent.click(picker);
+    const choices = within(screen.getByRole('group', { name: 'List choices' }));
+    expect(
+      choices.queryByRole('button', { name: 'Create shopping list' }),
+    ).toBeNull();
+    const weekly = choices.getByRole('button', { name: 'Weekly' });
+    weekly.focus();
+    fireEvent.keyDown(weekly, { key: 'Escape' });
+    expect(picker).toHaveFocus();
+    expect(picker).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(picker);
+    fireEvent.click(weekly);
+    expect(
+      screen.getByRole('button', { name: 'Switch shopping list: Weekly' }),
+    ).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Manage lists' })).toHaveAttribute(
+      'href',
+      '/shopping?listId=weekly',
+    );
+    expect(
+      await screen.findByRole('button', { name: /^Add Whole Milk/ }),
+    ).toBeEnabled();
   });
 
-  it('shows selected product name in add-to-list dialog', async () => {
-    await renderAuthenticatedProductGrid();
+  it('offers Shopping when a Shopper has no destination list', async () => {
+    render(grid());
 
+    expect(screen.getByRole('link', { name: 'Manage lists' })).toHaveAttribute(
+      'href',
+      '/shopping',
+    );
     expect(
-      within(screen.getByRole('dialog')).getByText('Whole Milk'),
-    ).toBeVisible();
+      await screen.findByRole('button', { name: /^Add Whole Milk/ }),
+    ).toBeDisabled();
   });
 
   it('renders each Product Format as a separate card with its own quantity and pack price', async () => {
@@ -164,7 +184,9 @@ describe('product grid component', () => {
     const { rerender } = render(grid());
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Loading products');
+    expect(
+      screen.getByText('Loading products', { exact: false }),
+    ).toBeVisible();
     navigationMocks.searchParams = new URLSearchParams(
       'query=olive+oil&brand=Old&marketId=1&sort=priceDesc',
     );

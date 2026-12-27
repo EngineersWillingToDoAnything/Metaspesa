@@ -36,3 +36,12 @@ export async function registerAndLogin(page: Page) {
   await submitLogin(page, username);
   await expect(page).toHaveURL(/\/markets$/);
 }
+
+export async function createShoppingList(page: Page, name: string) {
+  const response = await page.request.post('/api/v1/shopping-lists', {
+    data: { name },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { id: string }).id;
+}
