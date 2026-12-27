@@ -9,6 +9,9 @@ import {
 } from './e2e-helpers';
 
 async function prepareListCreation(page: Page, mobile = false) {
+  await expect(
+    page.getByRole('heading', { name: 'No shopping lists yet' }),
+  ).toBeVisible();
   if (mobile) {
     await page.getByRole('button', { name: /^Switch shopping list:/ }).click();
   }
