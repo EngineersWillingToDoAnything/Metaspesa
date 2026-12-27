@@ -30,8 +30,10 @@ export default async function MarketsPage({
 
   return (
     <div className={styles.catalogue}>
-      <CatalogueSearch />
-      <ProductGrid shoppingListSummaries={load.data} />
+      <ProductGrid
+        header={<CatalogueSearch />}
+        shoppingListSummaries={load.data}
+      />
     </div>
   );
 }

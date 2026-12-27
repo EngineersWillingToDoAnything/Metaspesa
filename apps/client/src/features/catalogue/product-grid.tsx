@@ -1,59 +1,61 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
 import { MarketFilter } from '@/lib/market-api-service';
 import { MarketProductsResult } from '@/lib/market-contracts';
 import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 
+import { CatalogueListPicker } from './catalogue-list-picker';
 import { LoadingState, RetryButton } from './product-grid-states';
 import { ProductGridView } from './product-grid-view';
+import { useCatalogueShoppingList } from './use-catalogue-shopping-list';
 import { useProductGridController } from './use-product-grid-controller';
+
+import styles from './catalogue.module.css';
 
 const PAGE_SIZE = 24;
 
 function LoadedProductGrid({
   filter,
   initialPage,
-  shoppingListSummaries,
+  isAddDisabled,
+  onAddProduct,
 }: Readonly<{
   filter: MarketFilter;
   initialPage: MarketProductsResult;
-  shoppingListSummaries: ShoppingListSummaryMessage[];
+  isAddDisabled: boolean;
+  onAddProduct: (formatId: string) => void;
 }>) {
   const controller = useProductGridController({
     filter,
     initialPage,
-    initialShoppingListSummaries: shoppingListSummaries,
   });
 
   return (
     <ProductGridView
       hasFailed={controller.hasFailed}
       hasMore={controller.hasMore}
+      isAddDisabled={isAddDisabled}
       isLoading={controller.isLoading}
-      isModalOpen={controller.isModalOpen}
       products={controller.products}
-      selectedFormat={controller.selectedFormat}
       sentinelRef={controller.sentinelRef}
-      shoppingListSummaries={controller.shoppingListSummaries}
-      onAddProduct={controller.openAddToListModal}
-      onCloseModal={controller.closeAddToListModal}
-      onCreateList={controller.handleCreateList}
+      onAddProduct={onAddProduct}
       onLoadPage={controller.loadNextPage}
-      onSelectList={controller.handleSelectList}
     />
   );
 }
 
 function MarketProducts({
   filter,
-  shoppingListSummaries,
+  isAddDisabled,
+  onAddProduct,
 }: Readonly<{
   filter: MarketFilter;
-  shoppingListSummaries: ShoppingListSummaryMessage[];
+  isAddDisabled: boolean;
+  onAddProduct: (formatId: string) => void;
 }>) {
   const [page, setPage] = useState<MarketProductsResult>();
   const [error, setError] = useState(false);
@@ -91,17 +93,21 @@ function MarketProducts({
     <LoadedProductGrid
       filter={filter}
       initialPage={page}
-      shoppingListSummaries={shoppingListSummaries}
+      isAddDisabled={isAddDisabled}
+      onAddProduct={onAddProduct}
     />
   );
 }
 
 export default function ProductGrid({
+  header,
   shoppingListSummaries,
 }: Readonly<{
+  header?: ReactNode;
   shoppingListSummaries: ShoppingListSummaryMessage[];
 }>) {
   const params = useSearchParams();
+  const shopping = useCatalogueShoppingList(shoppingListSummaries);
   const query = params.get('query') ?? '';
   const filter: MarketFilter = useMemo(
     () => ({
@@ -113,10 +119,23 @@ export default function ProductGrid({
   );
 
   return (
-    <MarketProducts
-      key={query}
-      filter={filter}
-      shoppingListSummaries={shoppingListSummaries}
-    />
+    <div className={styles.catalogueBody}>
+      <CatalogueListPicker
+        isAdding={shopping.isAdding}
+        result={shopping.result}
+        selectedId={shopping.selectedId}
+        summaries={shoppingListSummaries}
+        onSelect={shopping.setChoice}
+      />
+      <div className={styles.results}>
+        {header}
+        <MarketProducts
+          key={query}
+          filter={filter}
+          isAddDisabled={!shopping.selectedId || shopping.isAdding}
+          onAddProduct={shopping.add}
+        />
+      </div>
+    </div>
   );
 }

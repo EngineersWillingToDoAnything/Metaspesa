@@ -9,10 +9,12 @@ import styles from './catalogue.module.css';
 
 export default function ProductCard({
   format,
+  isAddDisabled,
   onAdd,
   product,
 }: Readonly<{
   format: MarketProductFormatMessage;
+  isAddDisabled?: boolean;
   onAdd: () => void;
   product: MarketProductMessage;
 }>) {
@@ -61,6 +63,7 @@ export default function ProductCard({
       <button
         aria-label={`Add ${product.name}, ${packageQuantity}, from ${product.market.name} to a list`}
         className={styles.add}
+        disabled={isAddDisabled}
         type="button"
         onClick={onAdd}
       >

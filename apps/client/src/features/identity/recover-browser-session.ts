@@ -11,6 +11,7 @@ export async function fetchWithSessionRecovery(
   baseUrl: string,
   path: string,
   init: RequestInit,
+  resumeAt?: string,
 ): Promise<Response> {
   const requestUrl =
     typeof window === 'undefined' ? undefined : window.location.href;
@@ -38,7 +39,7 @@ export async function fetchWithSessionRecovery(
     window.location.href === requestUrl &&
     readBrowserSignIn() === signIn
   ) {
-    window.location.replace(authHref('/auth/login', destination));
+    window.location.replace(authHref('/auth/login', resumeAt ?? destination));
   }
   return response;
 }
