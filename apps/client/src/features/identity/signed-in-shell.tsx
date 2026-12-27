@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import FieldNotesBrand from './field-notes-brand';
 
@@ -25,39 +27,53 @@ const links = [
   },
 ];
 
+const RailContentTarget = createContext<HTMLDivElement | null>(null);
+
+export function SignedInRailContent({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  const target = useContext(RailContentTarget);
+  return target ? createPortal(children, target) : null;
+}
+
 export default function SignedInShell({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
+  const [railContentTarget, setRailContentTarget] =
+    useState<HTMLDivElement | null>(null);
 
   return (
-    <div className={styles.shell}>
-      <header className={styles.rail}>
-        <Link className={styles.railBrand} href="/markets">
-          <FieldNotesBrand />
-        </Link>
-        <nav className={styles.navigation} aria-label="Main navigation">
-          {links.map(({ href, label, path }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={pathname === href ? 'page' : undefined}
-              aria-label={label}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
+    <RailContentTarget.Provider value={railContentTarget}>
+      <div className={styles.shell}>
+        <header className={styles.rail}>
+          <Link className={styles.railBrand} href="/markets">
+            <FieldNotesBrand />
+          </Link>
+          <nav className={styles.navigation} aria-label="Main navigation">
+            {links.map(({ href, label, path }) => (
+              <Link
+                key={href}
+                href={href}
+                aria-current={pathname === href ? 'page' : undefined}
+                aria-label={label}
               >
-                <path d={path} />
-              </svg>
-              <span>{label}</span>
-            </Link>
-          ))}
-        </nav>
-      </header>
-      <main className={styles.main}>{children}</main>
-    </div>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d={path} />
+                </svg>
+                <span>{label}</span>
+              </Link>
+            ))}
+          </nav>
+          <div ref={setRailContentTarget} className={styles.railContent} />
+        </header>
+        <main className={styles.main}>{children}</main>
+      </div>
+    </RailContentTarget.Provider>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useToast } from '@/app/(protected)/components/toast-provider';
+import { useRailListSummaries } from '@/features/shopping/rail-list-summaries';
 import { useRef, useState } from 'react';
 
 import { useInfiniteScroll } from '@/lib/hooks/use-infinite-scroll';
@@ -32,6 +33,7 @@ export function useProductGridController({
     initialShoppingListSummaries,
   );
   const { showToast } = useToast();
+  const rail = useRailListSummaries();
   const client = new ShoppingListClient();
   const { hasFailed, hasMore, isLoading, loadNextPage, products } =
     usePaginatedMarketProducts({
@@ -67,6 +69,7 @@ export function useProductGridController({
     ]);
     const summaries = await client.getShoppingListSummaries();
     setShoppingListSummaries(summaries);
+    rail?.setSummaries(summaries);
     const listName = summaries.find(summary => summary.id === listId)?.name;
     showToast({
       message: `Item added to ${listName ?? 'Temporary List'}.`,

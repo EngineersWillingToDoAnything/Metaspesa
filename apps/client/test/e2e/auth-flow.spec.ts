@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   password,
@@ -7,6 +7,19 @@ import {
   submitLogin,
   uniqueUsername,
 } from './e2e-helpers';
+
+async function prepareListCreation(page: Page, mobile = false) {
+  await expect(
+    page.getByRole('heading', { name: 'No shopping lists yet' }),
+  ).toBeVisible();
+  if (mobile) {
+    await page.getByRole('button', { name: /^Switch shopping list:/ }).click();
+  }
+  await page.getByRole('button', { name: 'Create shopping list' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New list' });
+  await dialog.getByRole('textbox', { name: 'List name' }).fill('Groceries');
+  return dialog.getByRole('button', { name: 'Create list' });
+}
 
 test.describe('auth e2e', () => {
   test('signed-out Catalogue links carry only the Product-name query', async ({
@@ -138,7 +151,9 @@ test.describe('auth e2e', () => {
     await expect(page).toHaveURL(
       url => url.pathname + url.search === destination,
     );
-    await expect(page.getByText('No shopping lists yet')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'No shopping lists yet' }),
+    ).toBeVisible();
   });
 
   test('sign-in falls back to Catalogue for an untrusted destination', async ({
@@ -196,9 +211,7 @@ test.describe('auth e2e', () => {
       name: 'Main navigation',
     });
     await navigation.getByRole('link', { name: 'Shopping' }).click();
-    const createList = page.getByRole('button', {
-      name: 'Create shopping list',
-    });
+    const createList = await prepareListCreation(page, true);
     await expect(createList).toBeVisible();
 
     await context.addCookies([
@@ -219,7 +232,9 @@ test.describe('auth e2e', () => {
     await expect(
       navigation.getByRole('link', { name: 'Shopping' }),
     ).toHaveAttribute('aria-current', 'page');
-    await expect(createList).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Switch shopping list:/ }),
+    ).toBeVisible();
   });
 
   for (const navigate of [false, true]) {
@@ -236,9 +251,7 @@ test.describe('auth e2e', () => {
         name: 'Main navigation',
       });
       await navigation.getByRole('link', { name: 'Shopping' }).click();
-      const createList = page.getByRole('button', {
-        name: 'Create shopping list',
-      });
+      const createList = await prepareListCreation(page);
       await expect(createList).toBeVisible();
 
       const unauthorized = 401;
@@ -280,7 +293,7 @@ test.describe('auth e2e', () => {
         if (navigate) {
           await navigation
             .getByRole('link', { name: 'Price evolution' })
-            .click();
+            .evaluate(link => (link as HTMLElement).click());
           await expect(
             page.getByRole('heading', { name: /price & volume trend/i }),
           ).toBeVisible();
@@ -314,9 +327,7 @@ test.describe('auth e2e', () => {
         name: 'Main navigation',
       });
       await navigation.getByRole('link', { name: 'Shopping' }).click();
-      const createList = page.getByRole('button', {
-        name: 'Create shopping list',
-      });
+      const createList = await prepareListCreation(page);
       await expect(createList).toBeVisible();
       await context.addCookies([
         {

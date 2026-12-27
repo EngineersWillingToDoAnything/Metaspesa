@@ -51,13 +51,14 @@ internal class PostgreSqlShoppingListRepository(
   public async Task<bool> ExistsAsync(
     Guid ownerId, string? name, CancellationToken cancellationToken
   ) {
+    string? trimmedName = name?.Trim();
     return await context.ShoppingListOwnerships.AnyAsync(
       ownership => ownership.UserUid == ownerId &&
         ownership.ShoppingList.DeletedAt == null && (
-        ownership.ShoppingList.Name == null && name == null ||
+        ownership.ShoppingList.Name == null && trimmedName == null ||
         ownership.ShoppingList.Name != null &&
-        name != null &&
-        ownership.ShoppingList.Name == EscapeLike(name).Trim()
+        trimmedName != null &&
+        ownership.ShoppingList.Name == trimmedName
       ),
       cancellationToken);
   }
@@ -124,11 +125,6 @@ internal class PostgreSqlShoppingListRepository(
 
     await transaction.CommitAsync(cancellationToken);
   }
-
-  private static string EscapeLike(string value) => value
-    .Replace("\\", "\\\\", StringComparison.Ordinal)
-    .Replace("%", "\\%", StringComparison.Ordinal)
-    .Replace("_", "\\_", StringComparison.Ordinal);
 
   public async Task<GetShoppingList.Response?> GetWithPricesAsync(
     Guid ownerId, Guid shoppingListId, CancellationToken cancellationToken

@@ -1,12 +1,14 @@
 import { appDestination } from '@/features/identity/destination';
 import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
+import ShoppingLists from '@/features/shopping/shopping-lists';
 import type { Metadata } from 'next';
 
-import { stringParam, type PageSearchParams } from '@/lib/search-params';
+import type { PageSearchParams } from '@/lib/search-params';
 import { pageMetadata } from '@/lib/seo';
+import { loadShoppingListSummaries } from '@/lib/server/shopping-list-summaries';
+import { shoppingListIdParam } from '@/lib/shopping-list/selection';
 
 import { loadForShopper } from '../load-for-shopper';
-import ShoppingListContainer from './components/shopping-list-container';
 import { loadShoppingPage } from './shopping-page-loader';
 
 export const metadata: Metadata = pageMetadata({
@@ -19,10 +21,16 @@ export default async function ShoppingPage({
   searchParams,
 }: Readonly<{ searchParams: Promise<PageSearchParams> }>) {
   const params = await searchParams;
-  const selectedListId = stringParam(params, 'listId');
+  const selectedListId = shoppingListIdParam(params);
   const destination = appDestination('/shopping', params) ?? '/shopping';
   const load = await loadForShopper(destination, shopping =>
-    loadShoppingPage(shopping, selectedListId),
+    loadShoppingPage(
+      {
+        getShoppingList: id => shopping.getShoppingList(id),
+        getShoppingListSummaries: loadShoppingListSummaries,
+      },
+      selectedListId,
+    ),
   );
   if (load.status === 'forbidden') {
     return <ShopperAccessDenied destination={destination} />;
@@ -30,7 +38,10 @@ export default async function ShoppingPage({
   const pageData = load.data;
 
   return (
-    <ShoppingListContainer
+    <ShoppingLists
+      key={
+        selectedListId === undefined ? '/shopping' : `list:${selectedListId}`
+      }
       initialSelectedListId={pageData.selectedListId}
       initialShoppingList={pageData.shoppingList}
       initialShoppingListSummaries={pageData.shoppingListSummaries}
