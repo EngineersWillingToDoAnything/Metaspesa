@@ -1,12 +1,13 @@
 import { ToastProvider } from '@/app/(protected)/components/toast-provider';
-import ShoppingListContainer from '@/app/(protected)/shopping/components/shopping-list-container';
 import AddToListModal from '@/features/catalogue/add-to-list-modal';
 import { ProductGridView } from '@/features/catalogue/product-grid-view';
+import ShoppingLists from '@/features/shopping/shopping-lists';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 describe('component smoke tests', () => {
@@ -71,7 +72,7 @@ describe('component smoke tests', () => {
   it('renders shopping list container summary state', () => {
     const markup = renderToStaticMarkup(
       <ToastProvider>
-        <ShoppingListContainer
+        <ShoppingLists
           initialShoppingList={{
             name: 'Groceries',
             products: [
@@ -83,7 +84,7 @@ describe('component smoke tests', () => {
               },
             ],
           }}
-          initialShoppingListSummaries={[{ name: 'Groceries' }]}
+          initialShoppingListSummaries={[{ id: '7', name: 'Groceries' }]}
           initialSelectedListId="7"
         />
       </ToastProvider>,

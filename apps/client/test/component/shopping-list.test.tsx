@@ -1,21 +1,34 @@
 /* @vitest-environment jsdom */
 import { ToastProvider } from '@/app/(protected)/components/toast-provider';
-import ShoppingListContainer from '@/app/(protected)/shopping/components/shopping-list-container';
-import { cleanup, render, screen } from '@testing-library/react';
+import ShoppingLists from '@/features/shopping/shopping-lists';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const httpStatus = { conflict: 409, created: 201, ok: 200 } as const;
+const httpStatus = {
+  conflict: 409,
+  created: 201,
+  noContent: 204,
+  ok: 200,
+} as const;
 const listId = '00000000-0000-7000-8000-000000000007';
-const temporaryListId = '00000000-0000-7000-8000-000000000009';
+const pantryListId = '00000000-0000-7000-8000-000000000009';
 const milkItemId = '00000000-0000-7000-8000-000000000001';
 const breadItemId = '00000000-0000-7000-8000-000000000002';
 
-const navigationMocks = vi.hoisted(() => ({ push: vi.fn() }));
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: navigationMocks.push }),
-}));
+vi.mock('next/navigation', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (notify: () => void) => {
+    window.addEventListener('popstate', notify);
+    return () => window.removeEventListener('popstate', notify);
+  };
+  return {
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(subscribe, () => location.search),
+      ),
+  };
+});
 
 function jsonResponse(body: unknown, status: number = httpStatus.ok): Response {
   return new Response(JSON.stringify(body), {
@@ -24,10 +37,10 @@ function jsonResponse(body: unknown, status: number = httpStatus.ok): Response {
   });
 }
 
-function renderShoppingList() {
+function renderShoppingList(includePantry = false) {
   render(
     <ToastProvider>
-      <ShoppingListContainer
+      <ShoppingLists
         initialSelectedListId={listId}
         initialShoppingList={{
           id: listId,
@@ -50,6 +63,9 @@ function renderShoppingList() {
         }}
         initialShoppingListSummaries={[
           { id: listId, isTemporary: false, name: 'Groceries' },
+          ...(includePantry
+            ? [{ id: pantryListId, isTemporary: false, name: 'Pantry' }]
+            : []),
         ]}
       />
     </ToastProvider>,
@@ -59,7 +75,7 @@ function renderShoppingList() {
 function renderUserWithoutShoppingLists() {
   render(
     <ToastProvider>
-      <ShoppingListContainer
+      <ShoppingLists
         initialShoppingList={{ products: [] }}
         initialShoppingListSummaries={[]}
       />
@@ -68,10 +84,21 @@ function renderUserWithoutShoppingLists() {
 }
 
 describe('shopping list component', () => {
+  beforeEach(() => {
+    for (const method of ['pushState', 'replaceState'] as const) {
+      const update = window.history[method].bind(window.history);
+      vi.spyOn(window.history, method).mockImplementation((...args) => {
+        update(...args);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    }
+  });
+
   afterEach(() => {
     cleanup();
+    window.history.replaceState(null, '', '/shopping');
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    vi.clearAllMocks();
   });
 
   it('renders selected shopping list and totals', () => {
@@ -90,61 +117,223 @@ describe('shopping list component', () => {
     ).toBeVisible();
   });
 
-  it('creates temporary list and navigates by stable ID', async () => {
+  it('creates a named list from trimmed input and navigates by stable ID', async () => {
     const fetcher = vi
       .fn()
       .mockResolvedValueOnce(
-        jsonResponse({ id: temporaryListId }, httpStatus.created),
+        jsonResponse({ id: pantryListId }, httpStatus.created),
       )
       .mockResolvedValueOnce(
-        jsonResponse({ id: temporaryListId, isTemporary: true, items: [] }),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ items: [{ id: temporaryListId, isTemporary: true }] }),
+        jsonResponse({
+          id: pantryListId,
+          isTemporary: false,
+          items: [],
+          name: 'Pantry',
+        }),
       );
     vi.stubGlobal('fetch', fetcher);
     const user = userEvent.setup();
     renderUserWithoutShoppingLists();
 
     await user.click(
+      screen.getByRole('button', { name: /^Switch shopping list:/ }),
+    );
+    await user.click(
       screen.getByRole('button', { name: 'Create shopping list' }),
     );
+    const name = screen.getByRole('textbox', { name: 'List name' });
+    const create = screen.getByRole('button', { name: 'Create list' });
+    await user.type(name, '   ');
+    expect(create).toBeDisabled();
+    expect(fetcher).not.toHaveBeenCalled();
+    await user.type(name, 'Pantry  ');
+    await user.click(create);
 
     expect(
-      await screen.findByRole('heading', { name: 'Temporary List' }),
+      await screen.findByRole('heading', { name: 'Pantry' }),
     ).toBeVisible();
-    expect(navigationMocks.push).toHaveBeenCalledWith(
-      `/shopping?listId=${temporaryListId}`,
+    expect(location.search).toBe(`?listId=${pantryListId}`);
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringMatching(/\/shopping-lists$/),
+      expect.objectContaining({ body: '{"name":"Pantry"}', method: 'POST' }),
     );
   });
 
-  it('offers naming when temporary list already exists', async () => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValueOnce(
-        jsonResponse(
-          {
-            code: 'ShoppingList.Temporary.AlreadyExists',
-            title: 'Temporary shopping list already exists',
-          },
-          httpStatus.conflict,
-        ),
-      )
-      .mockResolvedValueOnce(
-        jsonResponse({ items: [{ id: temporaryListId, isTemporary: true }] }),
-      );
+  it('shows duplicate-name feedback and keeps the failed create input', async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(
+      jsonResponse(
+        {
+          title: 'A shopping list with this name already exists.',
+        },
+        httpStatus.conflict,
+      ),
+    );
     vi.stubGlobal('fetch', fetcher);
     const user = userEvent.setup();
     renderShoppingList();
 
     await user.click(
+      screen.getByRole('button', { name: /^Switch shopping list:/ }),
+    );
+    await user.click(
       screen.getByRole('button', { name: 'Create shopping list' }),
     );
+    const name = screen.getByRole('textbox', { name: 'List name' });
+    await user.type(name, '  Groceries ');
+    await user.click(screen.getByRole('button', { name: 'Create list' }));
 
     expect(
-      await screen.findByText(
-        'Temporary list already exists. Name it and create a new one?',
-      ),
+      await screen.findByText('A shopping list with this name already exists.'),
     ).toBeVisible();
+    expect(name).toHaveValue('  Groceries ');
+  });
+
+  it('preloads the current list name and skips an unchanged trimmed value', async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList();
+
+    await user.click(screen.getByRole('button', { name: 'List details' }));
+    const name = screen.getByRole('textbox', { name: 'List name' });
+    expect(name).toHaveValue('Groceries');
+    await user.type(name, '  ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selection and updates both labels after retrying a failed rename', async () => {
+    window.history.replaceState(null, '', `/shopping?listId=${listId}`);
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            title: 'A shopping list with this name already exists.',
+          },
+          httpStatus.conflict,
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(null, { status: httpStatus.noContent }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList();
+
+    await user.click(screen.getByRole('button', { name: 'List details' }));
+    const name = screen.getByRole('textbox', { name: 'List name' });
+    await user.clear(name);
+    await user.type(name, '  Pantry ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A shopping list with this name already exists.',
+    );
+    expect(name).toHaveValue('  Pantry ');
+
+    act(() =>
+      window.history.replaceState(null, '', `/shopping?listId=${pantryListId}`),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() =>
+      window.history.replaceState(null, '', `/shopping?listId=${listId}`),
+    );
+
+    const restoredName = screen.getByRole('textbox', { name: 'List name' });
+    expect(restoredName).toHaveValue('  Pantry ');
+    await user.clear(restoredName);
+    await user.type(restoredName, '  Weekend ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Weekend' }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Switch shopping list: Weekend' }),
+    );
+    expect(screen.getByRole('link', { name: 'Weekend' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(location.search).toBe(`?listId=${listId}`);
+    expect(fetcher).toHaveBeenLastCalledWith(
+      expect.stringMatching(new RegExp(`/shopping-lists/${listId}$`)),
+      expect.objectContaining({ body: '{"name":"Weekend"}', method: 'PATCH' }),
+    );
+  });
+
+  it('keeps the default temporary list selected when naming it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(null, { status: httpStatus.noContent }),
+        ),
+    );
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ShoppingLists
+          initialSelectedListId={pantryListId}
+          initialShoppingList={{ id: pantryListId, products: [] }}
+          initialShoppingListSummaries={[
+            { id: listId, isTemporary: false, name: 'Groceries' },
+            { id: pantryListId, isTemporary: true },
+          ]}
+        />
+      </ToastProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'List details' }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'List name' }),
+      'Pantry',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Pantry' }),
+    ).toBeVisible();
+    expect(location.search).toBe(`?listId=${pantryListId}`);
+  });
+
+  it('keeps the current selection when another list finishes loading', async () => {
+    const pantry = Promise.withResolvers<Response>();
+    const fetcher = vi.fn().mockReturnValue(pantry.promise);
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList(true);
+    async function selectList(label: string) {
+      await user.click(
+        screen.getByRole('button', { name: /^Switch shopping list:/ }),
+      );
+      await user.click(screen.getByRole('link', { name: label }));
+    }
+
+    await selectList('Pantry');
+    expect(await screen.findByText('Loading current list...')).toBeVisible();
+    await selectList('Groceries');
+
+    await act(() => {
+      pantry.resolve(
+        jsonResponse({
+          id: pantryListId,
+          isTemporary: false,
+          items: [],
+          name: 'Pantry',
+        }),
+      );
+      return pantry.promise;
+    });
+    expect(screen.getByRole('heading', { name: 'Groceries' })).toBeVisible();
+    expect(location.search).toBe(`?listId=${listId}`);
+    await selectList('Pantry');
+    expect(
+      await screen.findByRole('heading', { name: 'Pantry' }),
+    ).toBeVisible();
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,8 +1,11 @@
-import RestShoppingApiService from '@/infrastructure/rest-shopping-api-service';
+import RestShoppingApiService, {
+  ShoppingApiError,
+} from '@/infrastructure/rest-shopping-api-service';
 import {
   ShoppingListMessage,
   ShoppingListSummaryMessage,
 } from '@/lib/shopping-list-contracts';
+import { defaultShoppingListId } from '@/lib/shopping-list/selection';
 
 export type ShoppingPageData = {
   selectedListId?: string;
@@ -11,6 +14,8 @@ export type ShoppingPageData = {
 };
 
 const emptyShoppingList: ShoppingListMessage = { products: [] };
+const unavailableListStatus = { forbidden: 403, gone: 410, notFound: 404 };
+const unavailableListStatuses = new Set(Object.values(unavailableListStatus));
 
 export async function loadShoppingPage(
   service: Pick<
@@ -20,34 +25,41 @@ export async function loadShoppingPage(
   requestedListId?: string,
 ): Promise<ShoppingPageData> {
   const shoppingListSummaries = await service.getShoppingListSummaries();
-  const selectedListId = selectListId(shoppingListSummaries, requestedListId);
+  const selectedListId =
+    requestedListId === undefined
+      ? defaultShoppingListId(shoppingListSummaries)
+      : shoppingListSummaries.find(summary => summary.id === requestedListId)
+          ?.id;
 
-  if (shoppingListSummaries.length === 0) {
+  if (!selectedListId) {
     return {
-      selectedListId,
+      selectedListId: undefined,
       shoppingList: emptyShoppingList,
       shoppingListSummaries,
     };
   }
 
-  return {
-    selectedListId,
-    shoppingList: await service.getShoppingList(selectedListId!),
-    shoppingListSummaries,
-  };
-}
+  try {
+    return {
+      selectedListId,
+      shoppingList: await service.getShoppingList(selectedListId),
+      shoppingListSummaries,
+    };
+  } catch (error) {
+    if (
+      requestedListId === undefined ||
+      !(error instanceof ShoppingApiError) ||
+      !unavailableListStatuses.has(error.status)
+    ) {
+      throw error;
+    }
 
-function selectListId(
-  summaries: ShoppingListSummaryMessage[],
-  requestedListId?: string,
-): string | undefined {
-  if (
-    requestedListId &&
-    summaries.some(summary => summary.id === requestedListId)
-  ) {
-    return requestedListId;
+    return {
+      selectedListId: undefined,
+      shoppingList: emptyShoppingList,
+      shoppingListSummaries: shoppingListSummaries.filter(
+        summary => summary.id !== selectedListId,
+      ),
+    };
   }
-
-  const temporaryList = summaries.find(summary => summary.isTemporary);
-  return temporaryList?.id ?? summaries[0]?.id;
 }

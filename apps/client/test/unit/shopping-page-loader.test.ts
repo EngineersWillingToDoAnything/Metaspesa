@@ -1,7 +1,11 @@
 import { loadShoppingPage } from '@/app/(protected)/shopping/shopping-page-loader';
 import { describe, expect, it, vi } from 'vitest';
 
-import RestShoppingApiService from '@/infrastructure/rest-shopping-api-service';
+import RestShoppingApiService, {
+  ShoppingApiError,
+} from '@/infrastructure/rest-shopping-api-service';
+
+const unavailableListStatus = { forbidden: 403, gone: 410, notFound: 404 };
 
 function createService({
   lists,
@@ -80,6 +84,35 @@ describe('shopping page loader', () => {
       ],
     });
   });
+
+  it('keeps available choices when the requested list is missing from the summaries', async () => {
+    const lists = [{ id: '7', isTemporary: false, name: 'Groceries' }];
+    const service = createService({ lists });
+
+    await expect(loadShoppingPage(service, '8')).resolves.toMatchObject({
+      selectedListId: undefined,
+      shoppingList: { products: [] },
+      shoppingListSummaries: lists,
+    });
+    expect(service.getShoppingList).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.values(unavailableListStatus))(
+    'reports an unavailable link if detail access fails with %i',
+    async status => {
+      const lists = [{ id: '7', isTemporary: false, name: 'Groceries' }];
+      const service = createService({ lists });
+      service.getShoppingList.mockRejectedValue(
+        new ShoppingApiError('Unavailable', status),
+      );
+
+      await expect(loadShoppingPage(service, '7')).resolves.toMatchObject({
+        selectedListId: undefined,
+        shoppingList: { products: [] },
+        shoppingListSummaries: [],
+      });
+    },
+  );
 
   it('returns an empty page model when no shopping lists exist', async () => {
     const service = createService({ lists: [] });
