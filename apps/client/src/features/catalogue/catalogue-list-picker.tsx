@@ -1,12 +1,9 @@
 import { ListSwitcher } from '@/features/shopping/list-switcher';
 import { ShoppingIcon } from '@/features/shopping/shopping-icon';
 import Link from 'next/link';
-import { useEffect, useState, type Ref } from 'react';
+import type { Ref } from 'react';
 
-import {
-  ShoppingListClient,
-  ShoppingListTabsViewModel,
-} from '@/lib/shopping-list';
+import { ShoppingListTabsViewModel } from '@/lib/shopping-list';
 import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 import {
   shoppingCheckoutHref,
@@ -17,24 +14,10 @@ import type { CatalogueAddResult } from './use-catalogue-shopping-list';
 
 import styles from './catalogue.module.css';
 
-function CatalogueCheckout({ listId }: Readonly<{ listId: string }>) {
-  const [canCheckout, setCanCheckout] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void new ShoppingListClient().getShoppingList(listId).then(
-      list => {
-        if (active) setCanCheckout(list.products.some(item => item.checked));
-      },
-      () => {
-        if (active) setCanCheckout(false);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [listId]);
-
+function CatalogueCheckout({
+  canCheckout,
+  listId,
+}: Readonly<{ canCheckout: boolean; listId: string }>) {
   const label = (
     <>
       <ShoppingIcon kind="checkout" />
@@ -58,6 +41,7 @@ function CatalogueCheckout({ listId }: Readonly<{ listId: string }>) {
 
 export function CatalogueListPicker({
   ref,
+  canCheckout,
   onRetryRefresh,
   onSelect,
   pendingMessage,
@@ -66,6 +50,7 @@ export function CatalogueListPicker({
   summaries,
 }: Readonly<{
   ref?: Ref<HTMLElement>;
+  canCheckout: boolean;
   onRetryRefresh: () => void;
   onSelect: (id: string) => void;
   pendingMessage?: string;
@@ -99,7 +84,7 @@ export function CatalogueListPicker({
         Manage lists
       </Link>
       {selectedId && selected && (
-        <CatalogueCheckout key={selectedId} listId={selectedId} />
+        <CatalogueCheckout canCheckout={canCheckout} listId={selectedId} />
       )}
       <div className={styles.listFeedback}>
         <output>

@@ -234,6 +234,54 @@ for (const { height, name, width } of viewports) {
   });
 }
 
+test('checkout stays disabled when returning to a list that is still submitting', async ({
+  page,
+}) => {
+  await registerAndLogin(page);
+  const listId = await seedShoppingList(page);
+  await page.goto(`/shopping?listId=${listId}`);
+  await page
+    .getByRole('button', { name: `Mark ${milkName} as checked` })
+    .click();
+  await page.getByRole('button', { exact: true, name: 'Checkout' }).click();
+
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(`**/shopping-lists/${listId}/checkouts`, async route => {
+    started.resolve();
+    await release.promise;
+    await route.continue();
+  });
+
+  try {
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await started.promise;
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Catalogue' })
+      .click();
+    const picker = page.getByRole('complementary', {
+      name: 'Add to shopping list',
+    });
+    await expect(
+      picker.getByRole('button', { name: 'Checkout' }),
+    ).toBeDisabled();
+    await page
+      .getByRole('navigation', { name: 'My lists' })
+      .getByRole('link', { name: 'Groceries' })
+      .click();
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Checkout' }),
+    ).toBeDisabled();
+  } finally {
+    release.resolve();
+  }
+  await expect(
+    page.getByText('Checkout submitted', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('0 of 2 checked')).toBeVisible();
+});
+
 for (const { height, name: viewportName, width } of viewports) {
   test(`a Shopper can create, switch and rename lists on ${viewportName}`, async ({
     page,

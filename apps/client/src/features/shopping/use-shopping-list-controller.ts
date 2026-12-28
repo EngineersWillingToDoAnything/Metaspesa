@@ -22,11 +22,16 @@ import {
   shoppingListIdParam,
 } from '@/lib/shopping-list/selection';
 
+import {
+  getCheckoutActivity,
+  runCheckout,
+  useCheckoutActivity,
+  type ListDetail,
+} from './checkout-activity';
 import { recordListSummary, useRailListSummaries } from './rail-list-summaries';
 
 type ListNameEditor =
   { kind: 'create' } | { kind: 'rename'; id: string; name: string };
-type ListDetail = { list: ShoppingListMessage } | { error: string };
 type PendingDeletion = { listId: string; name: string; shoppingItemId: string };
 
 const checkoutRejectedStatus = {
@@ -56,6 +61,24 @@ function openList(id: string) {
   }
 }
 
+function checkoutChecksCleared(
+  previous: ShoppingListMessage,
+  refreshed: ShoppingListMessage,
+) {
+  const items = new Map(
+    refreshed.products.map(item => [item.shoppingItemId, item]),
+  );
+  return (
+    refreshed.products.length === previous.products.length &&
+    previous.products.every(item => {
+      const current = items.get(item.shoppingItemId);
+      return (
+        current?.amount === item.amount && (!item.checked || !current.checked)
+      );
+    })
+  );
+}
+
 export function useShoppingListController({
   initialCheckout,
   initialSelectedListId,
@@ -74,6 +97,7 @@ export function useShoppingListController({
       ),
   );
   const readsInFlight = useRef(new Set<string>());
+  const observedCheckouts = useRef(new Set<string>());
   const writesInFlight = useRef(new Set<string>());
   const [writingLists, setWritingLists] = useState<ReadonlySet<string>>(
     new Set(),
@@ -91,6 +115,7 @@ export function useShoppingListController({
   const rail = useRailListSummaries();
 
   const selectedListId = requestedListId ?? defaultShoppingListId(summaries);
+  const checkoutActivity = useCheckoutActivity(selectedListId);
   const selectedSummary = summaries.find(
     summary => summary.id === selectedListId,
   );
@@ -99,7 +124,8 @@ export function useShoppingListController({
     selectedListId && selectedSummary ? details.get(selectedListId) : undefined;
   const { list: shoppingList } = detail && 'list' in detail ? detail : {};
   const selectedListBusy =
-    selectedListId !== undefined && writingLists.has(selectedListId);
+    checkoutActivity.pending ||
+    (selectedListId !== undefined && writingLists.has(selectedListId));
   const tabs = summaries.length
     ? new ShoppingListTabsViewModel(summaries, selectedListId).tabs
     : [];
@@ -136,8 +162,24 @@ export function useShoppingListController({
     }
   }, [detail, loadList, selectedListId, selectedSummary]);
 
+  useEffect(() => {
+    if (!selectedListId) return;
+    if (checkoutActivity.pending) {
+      observedCheckouts.current.add(selectedListId);
+      return;
+    }
+    if (
+      observedCheckouts.current.delete(selectedListId) &&
+      checkoutActivity.detail
+    ) {
+      setDetail(selectedListId, checkoutActivity.detail);
+    }
+  }, [checkoutActivity, selectedListId, setDetail]);
+
   async function writeList(id: string, write: () => Promise<void>) {
-    if (writesInFlight.current.has(id)) return;
+    if (writesInFlight.current.has(id) || getCheckoutActivity(id).pending) {
+      return;
+    }
     writesInFlight.current.add(id);
     setWritingLists(new Set(writesInFlight.current));
     try {
@@ -160,8 +202,9 @@ export function useShoppingListController({
     const id = selectedListId;
     if (!id || id !== checkoutListId || !shoppingList) return;
     if (!shoppingList.products.some(item => item.checked)) return;
+    if (writesInFlight.current.has(id)) return;
 
-    await writeList(id, async () => {
+    await runCheckout(id, async () => {
       let failure: string | undefined;
       try {
         await client.checkoutShoppingList(id);
@@ -189,16 +232,25 @@ export function useShoppingListController({
         if (list.id !== id) {
           throw new Error('Checkout refreshed a different list.');
         }
-        setDetail(id, { list });
+        if (!failure && !checkoutChecksCleared(shoppingList, list)) {
+          throw new Error(
+            'The shopping list did not reflect the accepted checkout.',
+          );
+        }
         if (failure) showToast({ message: failure, tone: 'error' });
         else closeCheckout(id);
+        const refreshedDetail = { list };
+        setDetail(id, refreshedDetail);
+        return refreshedDetail;
       } catch {
-        setDetail(id, {
+        const refreshedDetail = {
           error: failure
             ? 'Could not refresh the shopping list after checkout. Reload it before trying again.'
             : 'Checkout submitted. Reload this shopping list to see the latest checks.',
-        });
+        };
+        setDetail(id, refreshedDetail);
         closeCheckout(id);
+        return refreshedDetail;
       }
     });
   }

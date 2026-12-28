@@ -144,6 +144,7 @@ export default function ProductGrid({
     <div ref={bodyRef} className={styles.catalogueBody}>
       <CatalogueListPicker
         ref={listPickerRef}
+        canCheckout={shopping.canCheckout}
         pendingMessage={shopping.pendingMessage}
         result={shopping.result}
         selectedId={shopping.selectedId}

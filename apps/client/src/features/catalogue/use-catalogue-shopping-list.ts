@@ -1,12 +1,19 @@
 import { withBrowserSessionResume } from '@/features/identity/recover-browser-session';
-import { useEffect, useRef, useState } from 'react';
+import {
+  getCheckoutActivity,
+  useCheckoutActivity,
+} from '@/features/shopping/checkout-activity';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
 import {
   ShoppingListClient,
   ShoppingListTabViewModel,
 } from '@/lib/shopping-list';
-import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
+import type {
+  ShoppingListMessage,
+  ShoppingListSummaryMessage,
+} from '@/lib/shopping-list-contracts';
 import {
   defaultShoppingListId,
   shoppingListHref,
@@ -15,6 +22,10 @@ import {
 const conflictStatus = 409;
 
 type ListTarget = { id: string; name: string };
+type CheckoutAvailability = {
+  activity: ReturnType<typeof getCheckoutActivity>;
+  canCheckout: boolean;
+};
 
 export type CatalogueAddResult = {
   message: string;
@@ -36,12 +47,55 @@ export function useCatalogueShoppingList(
   const selectedId = summaries.some(list => list.id === choice)
     ? choice
     : defaultShoppingListId(summaries);
+  const checkoutActivity = useCheckoutActivity(selectedId);
+  const [availability, setAvailability] = useState(
+    () => new Map<string, CheckoutAvailability>(),
+  );
+  const selectedAvailability = selectedId
+    ? availability.get(selectedId)
+    : undefined;
+  const canCheckout =
+    !checkoutActivity.pending &&
+    selectedAvailability?.activity === checkoutActivity &&
+    selectedAvailability.canCheckout;
+
+  const rememberCheckoutAvailability = useCallback(
+    (
+      id: string,
+      list: ShoppingListMessage,
+      activity: CheckoutAvailability['activity'],
+    ) => {
+      if (getCheckoutActivity(id) !== activity) return;
+      const state = {
+        activity,
+        canCheckout: list.products.some(item => item.checked),
+      };
+      setAvailability(current => new Map(current).set(id, state));
+    },
+    [],
+  );
 
   useEffect(() => {
     const lifetime = new AbortController();
     workflow.current = lifetime;
     return () => lifetime.abort();
   }, []);
+
+  useEffect(() => {
+    if (!selectedId || checkoutActivity.pending) return;
+    let active = true;
+    void client
+      .getShoppingList(selectedId)
+      .then(list => {
+        if (active) {
+          rememberCheckoutAvailability(selectedId, list, checkoutActivity);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [checkoutActivity, client, rememberCheckoutAvailability, selectedId]);
 
   function add(formatId: string) {
     if (!selectedId) return;
@@ -94,11 +148,13 @@ export function useCatalogueShoppingList(
       if (signal.aborted || window.location.pathname !== pathname) return;
 
       try {
+        const activity = getCheckoutActivity(list.id);
         const detail = await withBrowserSessionResume(
           shoppingListHref(list.id),
           signal,
           () => client.getShoppingList(list.id),
         );
+        rememberCheckoutAvailability(list.id, detail, activity);
         const { label } = new ShoppingListTabViewModel({
           id: list.id,
           name: detail.name,
@@ -122,5 +178,13 @@ export function useCatalogueShoppingList(
     }
   }
 
-  return { add, pendingMessage, result, retryRefresh, selectedId, setChoice };
+  return {
+    add,
+    canCheckout,
+    pendingMessage,
+    result,
+    retryRefresh,
+    selectedId,
+    setChoice,
+  };
 }

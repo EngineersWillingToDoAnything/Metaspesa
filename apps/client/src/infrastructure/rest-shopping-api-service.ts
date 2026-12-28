@@ -140,7 +140,9 @@ export default class RestShoppingApiService {
     );
   }
 
-  public async checkoutShoppingList(listId: string): Promise<string> {
+  public async checkoutShoppingList(
+    listId: string,
+  ): Promise<string | undefined> {
     const response = await this.request(
       `/shopping-lists/${listId}/checkouts`,
       'POST',
@@ -148,8 +150,13 @@ export default class RestShoppingApiService {
     if (response.status !== checkoutAcceptedStatus) {
       throw new Error(`Unexpected checkout response (${response.status}).`);
     }
-    return zCheckoutShoppingListResponse.parse(await response.json())
-      .checkoutId;
+    try {
+      return zCheckoutShoppingListResponse.parse(await response.json())
+        .checkoutId;
+    } catch {
+      // The accepted status is authoritative even when the checkout ID is unreadable.
+      return undefined;
+    }
   }
 
   private async request(
