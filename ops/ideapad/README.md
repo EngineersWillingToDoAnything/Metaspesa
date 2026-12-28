@@ -73,6 +73,8 @@ sudo journalctl -u metaspesa-image-pull.service -n 100 --no-pager
 
 The timer selects the highest published immutable version with the manifest, migration YAML and scrape YAML. It pulls all four digests into K3s containerd and saves those assets in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the web root and `/api/v1/markets` through the local proxy. It then points the ingestion CronJob at the target console image and YAML. Adoption also configures the schedule when the scrape YAML is present alongside the bootstrap manifest. `deployment.json` records the active and previous manifests. Use the private HTTPS origin for an additional browser check.
 
+Before migration or any workload switch, the poller runs a read-only count of active temporary Shopping Lists in the IdeaPad database. A verified zero lets deployment proceed. If the count is nonzero, name the lists in the currently serving release. If the count cannot be verified, check the service journal and restore database access. The timer checks again on its next poll. The same preflight applies to planned maintenance deployments.
+
 ## Run and verify ingestion
 
 The `scrape-mercadona` CronJob runs daily at 04:00 Atlantic/Canary time using the release's Mercadona configuration for postal code `38320`. Create the Mercadona market and the required brands in the catalogue before verifying ingestion.

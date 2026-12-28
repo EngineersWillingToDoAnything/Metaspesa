@@ -81,6 +81,16 @@ class DeploymentTests(unittest.TestCase):
         self.replicas = 1
         self.connection = sqlite3.connect(":memory:")
         self.addCleanup(self.connection.close)
+        if self.postgres:
+            self.sql("CREATE SCHEMA IF NOT EXISTS shopping;")
+        else:
+            self.connection.execute("ATTACH DATABASE ':memory:' AS shopping")
+        self.sql(
+            "DROP TABLE IF EXISTS shopping.shopping_lists;"
+            " CREATE TABLE shopping.shopping_lists ("
+            "name text, is_temporary boolean NOT NULL, deleted_at text);"
+            " INSERT INTO shopping.shopping_lists VALUES ('Groceries', false, NULL);"
+        )
         self.sql(
             f'DROP TABLE IF EXISTS {TABLE}; CREATE TABLE {TABLE} ("MigrationId" text PRIMARY KEY, "ProductVersion" text);'
             f" INSERT INTO {TABLE} VALUES ('001_initial', '1');"
@@ -116,7 +126,7 @@ class DeploymentTests(unittest.TestCase):
             ).stdout
         if sql.startswith("SELECT"):
             return "".join(
-                "|".join(row) + "\n"
+                "|".join(map(str, row)) + "\n"
                 for row in self.connection.execute(sql.replace("public.", ""))
             )
         self.connection.executescript(sql)
@@ -189,7 +199,12 @@ class DeploymentTests(unittest.TestCase):
                     }
                 )
             case ("exec", "deployment/db"):
-                output = self.sql(rest[-1])
+                if "shopping.shopping_lists" in rest[-1]:
+                    self.events.append("count temporary lists")
+                try:
+                    output = self.sql(rest[-1])
+                except sqlite3.Error as error:
+                    raise subprocess.CalledProcessError(1, args) from error
             case ("create", "-f"):
                 data = kwargs["input"]
                 if data.startswith("{"):
@@ -277,6 +292,59 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "adopt"):
             self.main([])
         self.assertEqual(self.events, [])
+
+    def test_zero_active_temporary_lists_allows_release_switch(self) -> None:
+        self.adopt()
+        target = self.publish("0.1.2")
+
+        self.main([])
+
+        self.assertLess(
+            self.events.index("count temporary lists"),
+            self.events.index("switch client"),
+        )
+        self.assertEqual(self.state()["active"], target)
+
+    def test_active_temporary_lists_hold_release_until_they_are_named(self) -> None:
+        self.adopt()
+        target = self.publish("0.1.2")
+        self.sql("INSERT INTO shopping.shopping_lists VALUES (NULL, true, NULL);")
+        original_state = self.state()
+
+        with self.assertRaisesRegex(RuntimeError, "active temporary list count is 1"):
+            self.main([])
+
+        self.assertEqual(self.state(), original_state)
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.jobs, {})
+        self.assertEqual(
+            self.sql(
+                "SELECT count(*) FROM shopping.shopping_lists WHERE is_temporary"
+            ).strip(),
+            "1",
+        )
+        self.sql(
+            "UPDATE shopping.shopping_lists"
+            " SET name = 'Weekly shop', is_temporary = false WHERE is_temporary;"
+        )
+        self.main([])
+        self.assertEqual(self.state()["active"], target)
+
+    def test_failed_temporary_list_check_leaves_current_release_serving(self) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.sql("DROP TABLE shopping.shopping_lists;")
+        original_state = self.state()
+
+        with self.assertRaisesRegex(
+            RuntimeError, "could not verify the active temporary list count"
+        ):
+            self.main(["--maintenance", "v0.1.2"])
+
+        self.assertEqual(self.state(), original_state)
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.replicas, 1)
+        self.assertEqual(self.jobs, {})
 
     def test_complete_release_skips_intermediate_release_and_accumulates_migrations(
         self,

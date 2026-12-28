@@ -16,6 +16,10 @@ from release_images import Manifest
 ROOT = Path(__file__).parent / "k3s"
 WORKLOADS = ("scraper", "server", "client")
 HISTORY_SQL = 'SELECT * FROM public."__EFMigrationsHistory" ORDER BY "MigrationId"'
+TEMPORARY_LIST_COUNT_SQL = (
+    "SELECT count(*) FROM shopping.shopping_lists "
+    "WHERE is_temporary AND deleted_at IS NULL"
+)
 SCRAPE_CONFIG = "scrape-mercadona.yaml"
 
 
@@ -68,9 +72,9 @@ def kubectl(*args: str, data: str = "") -> str:
     ).stdout
 
 
-def history() -> str:
+def query_database(sql: str) -> str:
     # psql runs in the database pod over its local socket. Keep credentials out
-    # of argv and fail closed if the history cannot be queried.
+    # of argv and fail closed if the database cannot be queried.
     return kubectl(
         "exec",
         "deployment/db",
@@ -84,8 +88,32 @@ def history() -> str:
         "-d",
         "metaspesa",
         "-c",
-        HISTORY_SQL,
+        sql,
     )
+
+
+def history() -> str:
+    return query_database(HISTORY_SQL)
+
+
+def verify_no_temporary_lists(version: str) -> None:
+    try:
+        count = query_database(TEMPORARY_LIST_COUNT_SQL).strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(
+            f"Cannot deploy v{version}: could not verify the active temporary list count: "
+            f"{error}"
+        ) from error
+    if not (count.isascii() and count.isdecimal()):
+        raise RuntimeError(
+            f"Cannot deploy v{version}: could not verify the active temporary list count "
+            "(unexpected database output)."
+        )
+    if count != "0":
+        raise RuntimeError(
+            f"Cannot deploy v{version}: active temporary list count is {count}. "
+            "Name the temporary lists in the current release before retrying."
+        )
 
 
 def deployment(name: str) -> dict[str, Any]:
@@ -248,6 +276,7 @@ def deploy(
     if replicas < 1:
         raise ValueError("Expected a serving API before deployment")
     before = history()
+    verify_no_temporary_lists(target["version"])
     name = f"migrate-{target['version'].replace('.', '-')}-{uuid4().hex[:8]}"
     attempt = Attempt(
         target=target,
