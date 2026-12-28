@@ -9,9 +9,11 @@ import {
   ShoppingListTabsViewModel,
   ShoppingListViewModel,
 } from '@/lib/shopping-list';
-import type {
-  ShoppingListMessage,
-  ShoppingListSummaryMessage,
+import {
+  MAX_SHOPPING_ITEM_AMOUNT,
+  type ShoppingItemUpdateMessage,
+  type ShoppingListMessage,
+  type ShoppingListSummaryMessage,
 } from '@/lib/shopping-list-contracts';
 import {
   defaultShoppingListId,
@@ -275,9 +277,9 @@ export function useShoppingListController({
     );
   }
 
-  async function handleToggleItemChecked(
+  async function updateItem(
     shoppingItemId: string,
-    checked: boolean,
+    update: ShoppingItemUpdateMessage,
   ) {
     if (!selectedListId || !shoppingList) return;
     await updateItems(
@@ -285,10 +287,10 @@ export function useShoppingListController({
       shoppingList,
       shoppingList.products.map(product =>
         product.shoppingItemId === shoppingItemId
-          ? { ...product, checked }
+          ? { ...product, ...update }
           : product,
       ),
-      () => client.updateItem(selectedListId, shoppingItemId, { checked }),
+      () => client.updateItem(selectedListId, shoppingItemId, update),
       'Could not update item.',
     );
   }
@@ -301,6 +303,15 @@ export function useShoppingListController({
   return {
     detailError: detail && 'error' in detail ? detail.error : undefined,
     handleCancelDeleteItem: () => setItemPendingDelete(undefined),
+    handleChangeItemAmount: (id: string, amount: number) => {
+      if (
+        Number.isInteger(amount) &&
+        amount > 0 &&
+        amount <= MAX_SHOPPING_ITEM_AMOUNT
+      ) {
+        return updateItem(id, { amount });
+      }
+    },
     handleConfirmDeleteItem,
     handleCreateList: () => openNameEditor({ kind: 'create' }),
     handleEditListName: () => {
@@ -327,12 +338,13 @@ export function useShoppingListController({
       setItemPendingDelete(undefined);
       openList(id);
     },
-    handleToggleItemChecked,
+    handleToggleItemChecked: (id: string, checked: boolean) =>
+      updateItem(id, { checked }),
     isLoading: Boolean(selectedSummary && !detail),
     isSavingName,
     itemPendingDelete:
       itemPendingDelete?.listId === selectedListId
-        ? itemPendingDelete?.name
+        ? itemPendingDelete?.shoppingItemId
         : undefined,
     listUnavailable,
     nameEditor: visibleEditor && {

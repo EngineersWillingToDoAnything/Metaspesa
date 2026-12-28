@@ -1,4 +1,4 @@
-﻿.shopping {
+.shopping {
   width: min(100%, 88rem);
   margin-inline: auto;
   padding: 1.25rem clamp(0.625rem, 3vw, 2.5rem);
@@ -17,7 +17,8 @@
 .header {
   justify-content: space-between;
   flex-wrap: wrap;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.625rem;
+  padding-top: 0.3125rem;
 }
 
 .title,
@@ -67,6 +68,7 @@
   margin-top: 0.25rem;
   border: 1px dashed #b6d2be;
   background: #ffffff0b;
+  display: flex;
 }
 
 .railCreate:hover {
@@ -143,10 +145,6 @@
   min-height: 2.75rem;
   border-radius: 8px 4px 10px 5px;
   font-weight: 700;
-}
-
-.railCreate {
-  display: flex;
 }
 
 .choice {
@@ -231,15 +229,425 @@
   background: var(--field-paper);
 }
 
-.itemCount {
-  margin-bottom: 0.75rem;
-  color: #465e54;
+.listTrigger {
+  padding: 0;
+  gap: 0.5625rem;
+}
+
+.listStamp {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  aspect-ratio: 1;
+  border-radius: 48% 55% 52% 43%;
+  background: #d2edb5;
+  color: #164433;
+}
+
+.detail {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.sheet {
+  position: relative;
+  min-width: 0;
+  padding: 0.875rem 1.375rem;
+  border: 1px solid #b9cbb5;
+  border-radius: 5px;
+  background: var(--field-paper);
+  box-shadow:
+    0 2px #fffef2,
+    0 3px #99ab97,
+    0 7px 12px #163d3014;
+}
+
+.sheet::before {
+  position: absolute;
+  inset: -0.5rem auto auto calc(50% - 2.0625rem);
+  width: 4.125rem;
+  height: 1rem;
+  rotate: -3deg;
+  background:
+    repeating-linear-gradient(45deg, #d9bd6c69 0 4px, #ebd99475 4px 9px),
+    #f9e9a98c;
+  content: '';
+  pointer-events: none;
+}
+
+.listToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.875rem;
+}
+
+.listToolbar strong,
+.listToolbar small {
+  display: block;
+}
+
+.listToolbar strong {
   font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.listToolbar small {
+  font-size: 0.8125rem;
+}
+
+.addProducts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 8px 4px 10px 5px;
+  background: var(--field-leaf);
+  box-shadow: 0 2px #113023;
+  color: var(--field-paper);
   font-weight: 700;
+}
+
+.addProducts:hover {
+  background: #134532;
+}
+
+.progressBar {
+  display: block;
+  width: 100%;
+  height: 0.3125rem;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  background: #dce6d6;
+}
+
+.progressBar::-webkit-progress-bar {
+  background: #dce6d6;
+}
+
+.progressBar::-webkit-progress-value {
+  border-radius: 4px;
+  background: var(--field-leaf);
+}
+
+.progressBar::-moz-progress-bar {
+  border-radius: 4px;
+  background: var(--field-leaf);
 }
 
 .items {
   min-width: 0;
+}
+
+.emptyItems {
+  padding: 1.5rem 0;
+  color: #465e54;
+}
+
+.itemRow {
+  display: grid;
+  grid-template-columns:
+    2.75rem 3.75rem minmax(0, 1fr)
+    max-content max-content 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 6.5rem;
+  padding-block: 1.0625rem;
+  scroll-margin-bottom: 10rem;
+}
+
+.itemRow + .itemRow {
+  border-top: 1px solid #adcbcc;
+}
+
+.itemRow[data-checked='true'] {
+  background: #e8ede269;
+}
+
+.itemRow[data-checked='true'] .itemPack {
+  filter: grayscale(0.7);
+  opacity: 0.74;
+}
+
+.itemInfo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.itemInfo small {
+  display: block;
+  color: #465e54;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.itemInfo .itemBrand {
+  margin-bottom: 0.0625rem;
+  color: #466353;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+
+.itemName {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  font-weight: 700;
+  background: linear-gradient(
+    transparent 53%,
+    #fff09a 53% 96%,
+    transparent 96%
+  );
+}
+
+.itemRow[data-checked='true'] .itemName {
+  background: none;
+  color: #47584f;
+  text-decoration: line-through;
+  text-decoration-color: #486254;
+  text-decoration-thickness: 1.5px;
+}
+
+.itemPrice {
+  color: #1c2724;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  border-radius: 6px 8px 4px 7px;
+  box-shadow: inset 0 0 0 1px #98ae9e;
+  color: #1c2724;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.stepper span {
+  min-width: 1.2em;
+  text-align: center;
+}
+
+.stepper button,
+.checkButton,
+.removeItem {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  border-radius: 6px;
+  color: var(--field-leaf);
+}
+
+.stepper button:not(:disabled):hover {
+  background: #d9ebcb;
+}
+
+.checkButton span {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  aspect-ratio: 1;
+  rotate: -3deg;
+  border: 2px solid currentColor;
+  border-radius: 15% 11% 18% 13%;
+  background: #fffef6;
+}
+
+.checkButton:not(:disabled):hover span {
+  box-shadow: inset 0 0 0 2px var(--field-leaf);
+}
+
+.itemRow[data-checked='true'] .checkButton span {
+  border-width: 1px;
+  background: #fff6b8;
+  color: #19499d;
+}
+
+.checkButton svg {
+  translate: 2px -3px;
+  rotate: -9deg;
+  scale: 1.4;
+  stroke-width: 2.4px;
+}
+
+.removeItem {
+  color: #a6251c;
+}
+
+.removeItem:hover {
+  background: #ffe6de;
+}
+
+.removalPrompt {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid #d5bd62;
+  border-radius: 6px 3px 8px 4px;
+  background: #fff2ba;
+}
+
+.removalActions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.removalActions .outlineButton {
+  background: var(--field-paper);
+}
+
+.totals {
+  position: sticky;
+  bottom: 0.9375rem;
+  z-index: 20;
+  padding: 1.0625rem 1.5rem;
+  border: 1px solid #133b2d;
+  border-radius: 8px;
+  outline: 1px dashed #a8c9af;
+  outline-offset: -5px;
+  background: #194e3c;
+  box-shadow: 0 5px 10px #133d2e23;
+  color: white;
+}
+
+.totals dt,
+.totals small {
+  color: #e1f4dd;
+  font-size: 0.875rem;
+}
+
+.totals dd {
+  overflow-wrap: anywhere;
+  font-size: clamp(1.375rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.checkedEstimate {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem 1rem;
+  flex-wrap: wrap;
+}
+
+@media (width < 45.0625rem) {
+  .shopping {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 7.0625rem - env(safe-area-inset-bottom));
+  }
+
+  .header {
+    margin-bottom: 1.125rem;
+  }
+
+  .detail {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .sheet {
+    padding-inline: 0.5625rem;
+  }
+
+  .addProducts {
+    font-size: 0.92rem;
+  }
+
+  .itemRow {
+    grid-template-columns:
+      1.8125rem 2.1875rem minmax(0, 1fr)
+      max-content 1.9375rem;
+    grid-template-areas:
+      'check pack description step remove'
+      'check pack cost step remove';
+    gap: 0.1875rem 0.25rem;
+    min-height: 6.25rem;
+    padding-block: 0.8125rem;
+  }
+
+  .checkButton {
+    grid-area: check;
+    width: 100%;
+  }
+
+  .checkButton span {
+    width: 1.5625rem;
+  }
+
+  .itemPack {
+    grid-area: pack;
+  }
+
+  .itemInfo {
+    grid-area: description;
+  }
+
+  .itemInfo small {
+    font-size: 0.79rem;
+  }
+
+  .itemPrice {
+    grid-area: cost;
+    font-size: 0.92rem;
+  }
+
+  .stepper {
+    grid-area: step;
+  }
+
+  .stepper button,
+  .removeItem {
+    width: 1.9375rem;
+  }
+
+  .stepper svg,
+  .removeItem svg {
+    width: 1rem;
+  }
+
+  .removeItem {
+    grid-area: remove;
+  }
+
+  .removalPrompt {
+    padding: 0.625rem;
+  }
+
+  .totals {
+    bottom: calc(4.1875rem + env(safe-area-inset-bottom));
+    padding: 0.75rem 0.875rem;
+  }
+}
+
+@media (width < 22rem) {
+  .itemRow {
+    grid-template-columns: 1.8125rem minmax(0, 1fr) max-content 1.9375rem;
+    grid-template-areas:
+      'check description step remove'
+      'check cost step remove';
+  }
+
+  .itemRow .itemPack {
+    display: none;
+  }
 }
 
 .dialog {

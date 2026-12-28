@@ -78,81 +78,6 @@
     0 7px 12px #163d3014;
 }
 
-.pack {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1.25;
-  overflow: hidden;
-  border-radius: 5px 13px 4px 11px;
-}
-
-.pack[data-unit] {
-  --pack-wash: #ffebc9;
-  --pack-paint: #88401e;
-
-  background:
-    repeating-linear-gradient(135deg, #fff3 0 2px, transparent 2px 5px),
-    var(--pack-wash);
-  box-shadow: inset 0 0 0 2px #fff9;
-  container-type: inline-size;
-}
-
-.pack img {
-  object-fit: contain;
-}
-
-.illustration {
-  display: grid;
-  place-items: center;
-  width: 44%;
-  height: 65%;
-  rotate: -5deg;
-  padding-inline: 0.1875rem;
-  background:
-    linear-gradient(90deg, transparent 75%, #0002 75%),
-    linear-gradient(#fff9 15%, transparent 15% 82%, #fff5 82%),
-    var(--pack-paint);
-  clip-path: polygon(0 16%, 19% 0, 85% 0, 100% 16%, 100% 100%, 0 100%);
-  color: white;
-  font-size: clamp(0.625rem, 8cqi, 1.25rem);
-  font-weight: 700;
-  line-height: 1.05;
-  text-align: center;
-}
-
-.illustration::after {
-  content: attr(data-quantity);
-}
-
-.pack:is([data-unit='l'], [data-unit='ml']) {
-  --pack-wash: #ddebff;
-  --pack-paint: #2964bc;
-}
-
-.pack:is([data-unit='g'], [data-unit='kg']) {
-  --pack-wash: #e2f1d8;
-  --pack-paint: #33734f;
-}
-
-.pack:is([data-unit='g'], [data-unit='kg']) .illustration {
-  width: 52%;
-  height: 58%;
-  border-radius: 12% 18% 14% 9%;
-  clip-path: polygon(0 4%, 100% 0, 94% 48%, 100% 96%, 0 100%, 6% 52%);
-}
-
-.pack:not(
-    :is([data-unit='l'], [data-unit='ml'], [data-unit='g'], [data-unit='kg'])
-  )
-  .illustration {
-  width: 67%;
-  height: 40%;
-  border-radius: 22% 25% 12% 16%;
-  clip-path: none;
-  rotate: 4deg;
-}
-
 .description {
   overflow-wrap: anywhere;
 }
@@ -376,7 +301,7 @@
   }
 
   .pack {
-    aspect-ratio: 1.1;
+    --product-pack-aspect-ratio: 1.1;
   }
 
   .packPrice strong {

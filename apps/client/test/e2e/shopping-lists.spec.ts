@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { registerAndLogin } from './e2e-helpers';
+import type { ProductPageResponse } from '@/infrastructure/openapi_generated/types.gen';
+
+import { createShoppingList, registerAndLogin } from './e2e-helpers';
 
 async function showListChoices(page: Page, mobile: boolean) {
   if (!mobile) return page.getByRole('navigation', { name: 'My lists' });
@@ -38,6 +40,111 @@ const viewports = [
   { height: 900, name: 'desktop', width: 1440 },
   { height: 844, name: 'mobile', width: 390 },
 ];
+
+const milkName = 'Integration Milk 1L';
+const breadName = 'Integration Bread';
+const milkVolumeMl = 1000;
+
+async function seedShoppingList(page: Page) {
+  const listId = await createShoppingList(page, 'Groceries');
+  const response = await page.request.fetch('/api/v1/products', {
+    data: { query: 'Integration' },
+    method: 'QUERY',
+  });
+  expect(response.ok()).toBe(true);
+  const { items } = (await response.json()) as ProductPageResponse;
+  const milk = items
+    .find(product => product.name === milkName)
+    ?.formats.find(
+      format =>
+        format.quantity.amount === milkVolumeMl &&
+        format.quantity.unit === 'ml',
+    );
+  const bread = items.find(product => product.name === breadName)?.formats[0];
+  if (!milk || !bread) {
+    throw new Error('Missing milk or bread in the integration seed.');
+  }
+
+  const add = await page.request.post(
+    `/api/v1/shopping-lists/${listId}/items`,
+    {
+      data: {
+        items: [
+          { amount: 2, checked: false, productFormatId: milk.id },
+          { amount: 1, checked: false, productFormatId: bread.id },
+        ],
+      },
+      headers: { Origin: new URL(page.url()).origin },
+    },
+  );
+  expect(add.ok()).toBe(true);
+  return listId;
+}
+
+for (const { height, name, width } of viewports) {
+  test(`a Shopper can edit persisted Shopping Items on ${name}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height, width });
+    await registerAndLogin(page);
+    const listId = await seedShoppingList(page);
+    await page.goto(`/shopping?listId=${listId}`);
+    const milk = page.getByRole('article', { name: milkName });
+    const packages = milk.getByRole('group', {
+      name: `Package count for ${milkName}`,
+    });
+    const increase = milk.getByRole('button', { name: `Increase ${milkName}` });
+    const decrease = milk.getByRole('button', { name: `Decrease ${milkName}` });
+    const check = milk.getByRole('button', {
+      name: `Mark ${milkName} as checked`,
+    });
+    const uncheck = milk.getByRole('button', {
+      name: `Mark ${milkName} as unchecked`,
+    });
+
+    await expect(
+      milk.getByText('1000 ml · Integration Market A'),
+    ).toBeVisible();
+    await expect(packages.getByText('2', { exact: true })).toBeVisible();
+    await expect(page.getByText('0 of 2 checked')).toBeVisible();
+    await increase.click();
+    await expect(packages.getByText('3', { exact: true })).toBeVisible();
+    await expect(milk.getByText('€3.75')).toBeVisible();
+    await check.click();
+    await expect(uncheck).toBeEnabled();
+
+    await page.reload();
+    await expect(page).toHaveURL(
+      url => url.searchParams.get('listId') === listId,
+    );
+    await expect(packages.getByText('3', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 of 2 checked')).toBeVisible();
+    await expect(
+      page.getByText('Checked estimate').locator('..'),
+    ).toContainText('€3.75');
+    await page.screenshot({ path: testInfo.outputPath('shopping-detail.png') });
+
+    await decrease.click();
+    await expect(packages.getByText('2', { exact: true })).toBeVisible();
+    await uncheck.click();
+    await expect(check).toBeEnabled();
+    await page.reload();
+    await expect(check).toBeVisible();
+    await expect(packages.getByText('2', { exact: true })).toBeVisible();
+
+    await milk.getByRole('button', { name: `Remove ${milkName}` }).click();
+    await page
+      .getByRole('group', { name: `Remove ${milkName}?` })
+      .getByRole('button', { exact: true, name: 'Remove' })
+      .click();
+    await expect(page.getByRole('status')).toContainText(
+      `${milkName} deleted.`,
+    );
+    await page.reload();
+    await expect(milk).toHaveCount(0);
+    await expect(page.getByRole('article', { name: breadName })).toBeVisible();
+  });
+}
 
 for (const { height, name: viewportName, width } of viewports) {
   test(`a Shopper can create, switch and rename lists on ${viewportName}`, async ({

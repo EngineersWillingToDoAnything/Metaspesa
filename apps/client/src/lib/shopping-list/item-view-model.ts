@@ -1,76 +1,17 @@
-import { ShoppingItemMessage } from '@/lib/shopping-list-contracts';
+import type { ShoppingItemMessage } from '@/lib/shopping-list-contracts';
 
-import { ShoppingPriceViewModel } from './price-view-model';
+import { formatShoppingPrice } from './price-view-model';
 
-export type ShoppingItemBadgeTone = 'item';
-
-export type ShoppingItemBadgeViewModel = {
-  label: string;
-  tone: ShoppingItemBadgeTone;
-};
-
-export class CheckedShoppingItemViewModel {
-  public constructor(private readonly product: ShoppingItemMessage) {}
-
-  public get id(): string {
-    return String(this.shoppingItemId);
-  }
-
-  public get shoppingItemId(): string {
-    return this.product.shoppingItemId;
-  }
-
-  public get name(): string {
-    return this.product.name;
-  }
+export class ShoppingItemViewModel {
+  public constructor(public readonly item: ShoppingItemMessage) {}
 
   public get price(): string {
-    return new ShoppingPriceViewModel(this.product.price).displayValue;
-  }
-}
-
-export class UncheckedShoppingItemViewModel {
-  public constructor(private readonly product: ShoppingItemMessage) {}
-
-  public get badge(): ShoppingItemBadgeViewModel {
-    return {
-      label: 'Item',
-      tone: 'item',
-    };
+    const { amount, unitPrice } = this.item;
+    return formatShoppingPrice(amount * unitPrice.amount, unitPrice.currency);
   }
 
-  public get categorySection(): string {
-    return 'To buy';
+  public get packageSize(): string {
+    const { amount, unit } = this.item.quantity;
+    return `${amount} ${unit}`;
   }
-
-  public get id(): string {
-    return String(this.shoppingItemId);
-  }
-
-  public get shoppingItemId(): string {
-    return this.product.shoppingItemId;
-  }
-
-  public get lowStock(): boolean {
-    return false;
-  }
-
-  public get name(): string {
-    return this.product.name;
-  }
-
-  public get price(): string {
-    return new ShoppingPriceViewModel(this.product.price).displayValue;
-  }
-
-  public get qty(): string {
-    return this.product.quantity ?? '-';
-  }
-}
-
-export class ShoppingItemSectionViewModel {
-  public constructor(
-    public readonly label: string,
-    public readonly items: UncheckedShoppingItemViewModel[],
-  ) {}
 }

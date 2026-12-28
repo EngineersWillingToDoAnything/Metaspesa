@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import { ToastProvider } from '@/app/(protected)/components/toast-provider';
 import ShoppingLists from '@/features/shopping/shopping-lists';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -47,17 +47,24 @@ function renderShoppingList(includePantry = false) {
           name: 'Groceries',
           products: [
             {
+              amount: 1,
+              brand: 'Brand',
               checked: false,
+              marketName: 'Market',
               name: 'Milk',
-              price: 1.25,
-              quantity: '1 l',
+              quantity: { amount: 1, unit: 'l' },
               shoppingItemId: milkItemId,
+              unitPrice: { amount: 1.25, currency: 'EUR' },
             },
             {
+              amount: 1,
+              brand: 'Brand',
               checked: true,
+              marketName: 'Market',
               name: 'Bread',
-              price: 2.35,
+              quantity: { amount: 1, unit: 'unit' },
               shoppingItemId: breadItemId,
+              unitPrice: { amount: 2.35, currency: 'EUR' },
             },
           ],
         }}
@@ -105,8 +112,45 @@ describe('shopping list component', () => {
     renderShoppingList();
 
     expect(screen.getByRole('heading', { name: 'Groceries' })).toBeVisible();
-    expect(screen.getByText('2 items')).toBeVisible();
-    expect(screen.getByText('$3.60')).toBeVisible();
+    expect(screen.getByText('1 of 2 checked')).toBeVisible();
+    expect(screen.getByRole('definition')).toHaveTextContent('€2.35');
+  });
+
+  it('restores the package count and row price after an item update is rejected', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { title: 'The item could not be updated.' },
+          httpStatus.conflict,
+        ),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList();
+
+    expect(
+      screen.getByRole('button', { name: 'Decrease Milk' }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Increase Milk' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The item could not be updated.',
+    );
+    const packages = screen.getByRole('group', {
+      name: 'Package count for Milk',
+    });
+    expect(within(packages).getByText('1')).toBeVisible();
+    expect(
+      within(screen.getByRole('article', { name: 'Milk' })).getByText('€1.25'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Increase Milk' })).toBeEnabled();
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        new RegExp(`/shopping-lists/${listId}/items/${milkItemId}$`),
+      ),
+      expect.objectContaining({ body: '{"amount":2}', method: 'PATCH' }),
+    );
   });
 
   it('guides users without shopping lists', () => {
@@ -115,6 +159,26 @@ describe('shopping list component', () => {
     expect(
       screen.getByRole('heading', { name: 'No shopping lists yet' }),
     ).toBeVisible();
+  });
+
+  it('cancels inline removal with Escape and returns focus to the remove button', async () => {
+    const fetcher = vi.fn();
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList();
+
+    const remove = screen.getByRole('button', { name: 'Remove Milk' });
+    await user.click(remove);
+    const prompt = screen.getByRole('group', { name: 'Remove Milk?' });
+    await user.tab();
+    expect(
+      within(prompt).getByRole('button', { name: 'Cancel' }),
+    ).toHaveFocus();
+    await user.keyboard('{Escape}');
+
+    expect(prompt).not.toBeInTheDocument();
+    expect(remove).toHaveFocus();
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it('creates a named list from trimmed input and navigates by stable ID', async () => {
@@ -358,5 +422,71 @@ describe('shopping list component', () => {
       await screen.findByRole('heading', { name: 'Pantry' }),
     ).toBeVisible();
     expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes the edited list without changing the selection when a write finishes late', async () => {
+    const write = Promise.withResolvers<Response>();
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === 'PATCH') return await write.promise;
+      if (url.endsWith(pantryListId)) {
+        return jsonResponse({
+          id: pantryListId,
+          isTemporary: false,
+          items: [],
+          name: 'Pantry',
+        });
+      }
+      return jsonResponse({
+        id: listId,
+        isTemporary: false,
+        items: [
+          {
+            amount: 2,
+            brand: 'Brand',
+            checked: false,
+            id: milkItemId,
+            market: { id: breadItemId, name: 'Market' },
+            productName: 'Milk',
+            quantity: { amount: 1, unit: 'l' },
+            unitPrice: { amount: 1.5, currency: 'EUR' },
+          },
+        ],
+        name: 'Groceries',
+      });
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList(true);
+
+    await user.click(screen.getByRole('button', { name: 'Increase Milk' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Switch shopping list: Groceries' }),
+    );
+    await user.click(screen.getByRole('link', { name: 'Pantry' }));
+    expect(await screen.findByText('No products yet')).toBeVisible();
+
+    await act(() => {
+      write.resolve(new Response(null, { status: httpStatus.noContent }));
+      return write.promise;
+    });
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeVisible();
+    expect(location.search).toBe(`?listId=${pantryListId}`);
+    expect(screen.queryByText('Milk')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Switch shopping list: Pantry' }),
+    );
+    await user.click(screen.getByRole('link', { name: 'Groceries' }));
+    const packages = await screen.findByRole('group', {
+      name: 'Package count for Milk',
+    });
+    expect(within(packages).getByText('2')).toBeVisible();
+    expect(
+      within(screen.getByRole('article', { name: 'Milk' })).getByText('€3.00'),
+    ).toBeVisible();
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringMatching(new RegExp(`/shopping-lists/${listId}$`)),
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 });

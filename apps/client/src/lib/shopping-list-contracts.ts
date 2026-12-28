@@ -1,3 +1,10 @@
+import type {
+  ShoppingMoneyResponse,
+  ShoppingQuantityResponse,
+} from '@/infrastructure/openapi_generated/types.gen';
+
+export const MAX_SHOPPING_ITEM_AMOUNT = 2_147_483_647;
+
 export interface ProductMessage {
   productFormatUid: string;
   name: string;
@@ -9,8 +16,12 @@ export interface ProductMessage {
 export interface ShoppingItemMessage {
   shoppingItemId: string;
   name: string;
-  quantity?: string;
-  price?: number;
+  amount: number;
+  brand: string;
+  imageUrl?: string;
+  marketName: string;
+  quantity: ShoppingQuantityResponse;
+  unitPrice: ShoppingMoneyResponse;
   checked: boolean;
 }
 

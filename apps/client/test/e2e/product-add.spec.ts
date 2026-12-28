@@ -41,7 +41,11 @@ async function expectMilkInPantry(page: Page, pantry: string) {
   );
   await expect(page.getByRole('heading', { name: 'Pantry' })).toBeVisible();
   await expect(page.getByText(productName, { exact: true })).toHaveCount(1);
-  await expect(page.getByText(/^Qty: 1 × /)).toBeVisible();
+  await expect(
+    page
+      .getByRole('group', { name: `Package count for ${productName}` })
+      .getByText('1', { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('button', { name: `Mark ${productName} as checked` }),
   ).toBeVisible();

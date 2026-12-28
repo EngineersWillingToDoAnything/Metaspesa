@@ -3,6 +3,8 @@
 import type { ShoppingListTabViewModel } from '@/lib/shopping-list';
 import { shoppingListHref } from '@/lib/shopping-list/selection';
 
+import { ShoppingIcon } from './shopping-icon';
+
 import styles from './shopping.module.css';
 
 function ListChoice({
@@ -139,10 +141,17 @@ export function ListSwitcher({
       aria-controls={choicesId}
       aria-expanded={isOpen}
       aria-label={`Switch shopping list: ${label}`}
-      className={styles.trigger}
+      className={
+        isCatalogue ? styles.trigger : `${styles.trigger} ${styles.listTrigger}`
+      }
       type="button"
       onClick={() => setIsOpen(open => !open)}
     >
+      {!isCatalogue && tabs.length > 0 && (
+        <span className={styles.listStamp}>
+          <ShoppingIcon kind="list" />
+        </span>
+      )}
       <span className={styles.highlight}>{label}</span>
       <span aria-hidden="true" className={styles.chevron} />
     </button>
