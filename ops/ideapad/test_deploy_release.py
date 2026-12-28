@@ -199,10 +199,11 @@ class DeploymentTests(unittest.TestCase):
                     }
                 )
             case ("exec", "deployment/db"):
-                if "shopping.shopping_lists" in rest[-1]:
+                sql = rest[-1]
+                if "shopping.shopping_lists" in sql and "count(" in sql.lower():
                     self.events.append("count temporary lists")
                 try:
-                    output = self.sql(rest[-1])
+                    output = self.sql(sql)
                 except sqlite3.Error as error:
                     raise subprocess.CalledProcessError(1, args) from error
             case ("create", "-f"):
@@ -299,10 +300,17 @@ class DeploymentTests(unittest.TestCase):
 
         self.main([])
 
-        self.assertLess(
-            self.events.index("count temporary lists"),
-            self.events.index("switch client"),
+        count = self.events.index("count temporary lists")
+        migration_job = next(
+            index for index, event in enumerate(self.events) if "kind: Job" in event
         )
+        first_switch = next(
+            index
+            for index, event in enumerate(self.events)
+            if event.startswith("switch ")
+        )
+        self.assertLess(count, migration_job)
+        self.assertLess(count, first_switch)
         self.assertEqual(self.state()["active"], target)
 
     def test_active_temporary_lists_hold_release_until_they_are_named(self) -> None:

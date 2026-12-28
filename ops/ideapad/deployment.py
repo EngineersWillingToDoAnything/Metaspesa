@@ -96,7 +96,7 @@ def history() -> str:
     return query_database(HISTORY_SQL)
 
 
-def verify_no_temporary_lists(version: str) -> None:
+def verify_no_active_temporary_lists(version: str) -> None:
     try:
         count = query_database(TEMPORARY_LIST_COUNT_SQL).strip()
     except (OSError, subprocess.SubprocessError) as error:
@@ -276,7 +276,7 @@ def deploy(
     if replicas < 1:
         raise ValueError("Expected a serving API before deployment")
     before = history()
-    verify_no_temporary_lists(target["version"])
+    verify_no_active_temporary_lists(target["version"])
     name = f"migrate-{target['version'].replace('.', '-')}-{uuid4().hex[:8]}"
     attempt = Attempt(
         target=target,
