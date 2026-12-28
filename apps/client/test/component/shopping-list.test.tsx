@@ -69,10 +69,8 @@ function renderShoppingList(includePantry = false, seedListId = listId) {
           ],
         }}
         initialShoppingListSummaries={[
-          { id: seedListId, isTemporary: false, name: 'Groceries' },
-          ...(includePantry
-            ? [{ id: pantryListId, isTemporary: false, name: 'Pantry' }]
-            : []),
+          { id: seedListId, name: 'Groceries' },
+          ...(includePantry ? [{ id: pantryListId, name: 'Pantry' }] : []),
         ]}
       />
     </ToastProvider>,
@@ -82,10 +80,7 @@ function renderShoppingList(includePantry = false, seedListId = listId) {
 function renderUserWithoutShoppingLists() {
   render(
     <ToastProvider>
-      <ShoppingLists
-        initialShoppingList={{ products: [] }}
-        initialShoppingListSummaries={[]}
-      />
+      <ShoppingLists initialShoppingListSummaries={[]} />
     </ToastProvider>,
   );
 }
@@ -160,7 +155,6 @@ describe('shopping list component', () => {
       .mockResolvedValueOnce(
         jsonResponse({
           id: pantryListId,
-          isTemporary: false,
           items: [],
           name: 'Pantry',
         }),
@@ -168,7 +162,6 @@ describe('shopping list component', () => {
       .mockResolvedValueOnce(
         jsonResponse({
           id: returningListId,
-          isTemporary: false,
           items: [],
           name: 'Groceries',
         }),
@@ -223,7 +216,6 @@ describe('shopping list component', () => {
       .mockResolvedValueOnce(
         jsonResponse({
           id: listId,
-          isTemporary: false,
           items: [
             {
               amount: 1,
@@ -333,7 +325,6 @@ describe('shopping list component', () => {
       .mockResolvedValueOnce(
         jsonResponse({
           id: pantryListId,
-          isTemporary: false,
           items: [],
           name: 'Pantry',
         }),
@@ -428,7 +419,6 @@ describe('shopping list component', () => {
       .mockResolvedValueOnce(
         jsonResponse({
           id: listId,
-          isTemporary: false,
           items: [],
           name: 'Weekend',
         }),
@@ -486,7 +476,7 @@ describe('shopping list component', () => {
     );
   });
 
-  it('keeps the default temporary list selected when naming it', async () => {
+  it('keeps the default list selected when renaming it', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -497,7 +487,6 @@ describe('shopping list component', () => {
         .mockResolvedValueOnce(
           jsonResponse({
             id: pantryListId,
-            isTemporary: false,
             items: [],
             name: 'Pantry',
           }),
@@ -508,20 +497,23 @@ describe('shopping list component', () => {
       <ToastProvider>
         <ShoppingLists
           initialSelectedListId={pantryListId}
-          initialShoppingList={{ id: pantryListId, products: [] }}
+          initialShoppingList={{
+            id: pantryListId,
+            name: 'Cupboard',
+            products: [],
+          }}
           initialShoppingListSummaries={[
-            { id: listId, isTemporary: false, name: 'Groceries' },
-            { id: pantryListId, isTemporary: true },
+            { id: pantryListId, name: 'Cupboard' },
+            { id: listId, name: 'Groceries' },
           ]}
         />
       </ToastProvider>,
     );
 
     await user.click(screen.getByRole('button', { name: 'List details' }));
-    await user.type(
-      screen.getByRole('textbox', { name: 'List name' }),
-      'Pantry',
-    );
+    const name = screen.getByRole('textbox', { name: 'List name' });
+    await user.clear(name);
+    await user.type(name, 'Pantry');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
@@ -551,7 +543,6 @@ describe('shopping list component', () => {
       pantry.resolve(
         jsonResponse({
           id: pantryListId,
-          isTemporary: false,
           items: [],
           name: 'Pantry',
         }),
@@ -574,14 +565,12 @@ describe('shopping list component', () => {
       if (url.endsWith(pantryListId)) {
         return jsonResponse({
           id: pantryListId,
-          isTemporary: false,
           items: [],
           name: 'Pantry',
         });
       }
       return jsonResponse({
         id: listId,
-        isTemporary: false,
         items: [
           {
             amount: 2,

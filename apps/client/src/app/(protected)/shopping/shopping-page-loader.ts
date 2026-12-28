@@ -9,11 +9,10 @@ import { defaultShoppingListId } from '@/lib/shopping-list/selection';
 
 export type ShoppingPageData = {
   selectedListId?: string;
-  shoppingList: ShoppingListMessage;
+  shoppingList?: ShoppingListMessage;
   shoppingListSummaries: ShoppingListSummaryMessage[];
 };
 
-const emptyShoppingList: ShoppingListMessage = { products: [] };
 const unavailableListStatus = { forbidden: 403, gone: 410, notFound: 404 };
 const unavailableListStatuses = new Set(Object.values(unavailableListStatus));
 
@@ -34,7 +33,6 @@ export async function loadShoppingPage(
   if (!selectedListId) {
     return {
       selectedListId: undefined,
-      shoppingList: emptyShoppingList,
       shoppingListSummaries,
     };
   }
@@ -56,7 +54,6 @@ export async function loadShoppingPage(
 
     return {
       selectedListId: undefined,
-      shoppingList: emptyShoppingList,
       shoppingListSummaries: shoppingListSummaries.filter(
         summary => summary.id !== selectedListId,
       ),

@@ -18,7 +18,7 @@ export class ShoppingListViewModel {
   }
 
   public get listName(): string {
-    return this.shoppingList.name || 'Temporary List';
+    return this.shoppingList.name;
   }
 
   public get progress(): ShoppingProgressViewModel {

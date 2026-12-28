@@ -315,7 +315,7 @@ paths:
       tags:
         - Shopping
       summary: List the shopper's shopping lists.
-      description: Return named and temporary lists owned by the authenticated shopper. Requires the Shopper role.
+      description: Return the lists owned by the authenticated shopper. Requires the Shopper role.
       operationId: GetShoppingLists
       responses:
         '200':
@@ -338,10 +338,10 @@ paths:
       tags:
         - Shopping
       summary: Create a shopping list.
-      description: Supply a name for a named list or null for a temporary list. Requires the Shopper role.
+      description: Supply a non-blank name. Surrounding whitespace is trimmed. Requires the Shopper role.
       operationId: CreateShoppingList
       requestBody:
-        description: Details for a new named or temporary shopping list.
+        description: Details for a new named shopping list.
         content:
           application/json:
             schema:
@@ -365,7 +365,7 @@ paths:
         '403':
           description: The authenticated user lacks the Shopper role.
         '409':
-          description: A list with this name or a temporary list already exists.
+          description: A list with this name already exists.
           content:
             application/problem+json:
               schema:
@@ -424,7 +424,7 @@ paths:
       tags:
         - Shopping
       summary: Rename a shopping list.
-      description: 'Assign a non-blank name to an owned list, including a temporary list. Requires the Shopper role.'
+      description: Assign a non-blank name to an owned list. Requires the Shopper role.
       operationId: RenameShoppingList
       parameters:
         - name: listId
@@ -747,11 +747,9 @@ components:
       type: object
       properties:
         name:
-          type:
-            - 'null'
-            - string
-          description: 'List name, or null to create a temporary list.'
-      description: Details for a new named or temporary shopping list.
+          type: string
+          description: Required non-blank list name. Surrounding whitespace is trimmed.
+      description: Details for a new named shopping list.
     CredentialsRequest:
       required:
         - username
@@ -1095,7 +1093,6 @@ components:
       required:
         - id
         - name
-        - isTemporary
         - items
       type: object
       properties:
@@ -1104,13 +1101,8 @@ components:
           description: Stable shopping list ID.
           format: uuid
         name:
-          type:
-            - 'null'
-            - string
-          description: 'List name, omitted for a temporary list.'
-        isTemporary:
-          type: boolean
-          description: Whether this is an unnamed temporary list.
+          type: string
+          description: List name.
         items:
           type: array
           items:
@@ -1121,7 +1113,6 @@ components:
       required:
         - id
         - name
-        - isTemporary
       type: object
       properties:
         id:
@@ -1129,13 +1120,8 @@ components:
           description: Stable shopping list ID.
           format: uuid
         name:
-          type:
-            - 'null'
-            - string
-          description: 'List name, omitted for a temporary list.'
-        isTemporary:
-          type: boolean
-          description: Whether this is the shopper's unnamed temporary list.
+          type: string
+          description: List name.
       description: Shopping list identity and display information.
     ShoppingMarketResponse:
       required:

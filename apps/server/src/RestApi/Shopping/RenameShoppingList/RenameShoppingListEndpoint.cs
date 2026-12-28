@@ -22,7 +22,7 @@ internal static class RenameShoppingListEndpoint {
   }
 
   /// <summary>Rename a shopping list.</summary>
-  /// <remarks>Assign a non-blank name to an owned list, including a temporary list. Requires the Shopper role.</remarks>
+  /// <remarks>Assign a non-blank name to an owned list. Requires the Shopper role.</remarks>
   /// <param name="listId">ID of the shopping list to rename.</param>
   /// <param name="request">New list name.</param>
   /// <param name="context">Authenticated request context.</param>

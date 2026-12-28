@@ -117,10 +117,10 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     Assert.Null(result);
   }
 
-  [Fact(DisplayName = "Orders named lists before temporary list")]
-  public async Task GetByOwnerAsync_OrdersNamedListsBeforeTemporaryList() {
+  [Fact(DisplayName = "Orders lists by name")]
+  public async Task GetByOwnerAsync_OrdersListsByName() {
     Guid ownerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(ownerId, null),
+    await _repository.SaveAsync(ShoppingList.Create(ownerId, "Groceries"),
       TestContext.Current.CancellationToken);
     await _repository.SaveAsync(ShoppingList.Create(ownerId,
       "Weekly"), TestContext.Current.CancellationToken);
@@ -130,8 +130,8 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
 
     Assert.Collection(
       result,
-      list => Assert.Equal("Weekly", list.Name),
-      list => Assert.True(list.IsTemporary));
+      list => Assert.Equal("Groceries", list.Name),
+      list => Assert.Equal("Weekly", list.Name));
   }
 
   [Fact(DisplayName = "Doesn't find named list case-insensitively")]
@@ -166,11 +166,11 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task ExistsAsync_IsolatesOwners() {
     Guid ownerId = await SeedUserAsync();
     Guid otherOwnerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(otherOwnerId, null),
+    await _repository.SaveAsync(ShoppingList.Create(otherOwnerId, "Groceries"),
       TestContext.Current.CancellationToken);
 
     bool exists = await _repository.ExistsAsync(
-      ownerId, null, TestContext.Current.CancellationToken);
+      ownerId, "Groceries", TestContext.Current.CancellationToken);
 
     Assert.False(exists);
   }
@@ -193,7 +193,6 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
         .Select(row => new {
           row.Id,
           row.Name,
-          row.IsTemporary,
           row.DeletedAt,
         })
         .SingleAsync(TestContext.Current.CancellationToken),
@@ -219,7 +218,6 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
       List = new {
         Id = list.Id.Value,
         Name = "Weekly",
-        IsTemporary = false,
         DeletedAt = (DateTime?)null,
       },
       Owners = new[] { ownerId },
@@ -256,7 +254,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
       .Where(row => row.Id == list.Id.Value)
       .Select(row => row.Name)
       .ToArrayAsync(TestContext.Current.CancellationToken);
-    string?[] expectedNames = ["Renamed"];
+    string[] expectedNames = ["Renamed"];
     Assert.Equal(expectedNames, persistedNames);
   }
 
@@ -464,9 +462,9 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   }
 
   [Fact(DisplayName = "Saves temporary aggregate without items")]
-  public async Task SaveAsync_PersistsTemporaryEmptyAggregateSnapshot() {
+  public async Task SaveAsync_PersistsEmptyAggregateSnapshot() {
     Guid ownerId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, null);
+    var list = ShoppingList.Create(ownerId, "Groceries");
 
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
@@ -475,14 +473,12 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
       .Where(row => row.Id == list.Id.Value)
       .Select(row => new {
         row.Name,
-        row.IsTemporary,
         OwnerCount = row.Ownerships.Count,
         ItemCount = row.Items.Count,
       })
       .SingleAsync(TestContext.Current.CancellationToken);
     var expected = new {
-      Name = (string?)null,
-      IsTemporary = true,
+      Name = "Groceries",
       OwnerCount = 1,
       ItemCount = 0,
     };
@@ -545,7 +541,6 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
         .Where(row => row.Id == replacement.Id.Value)
         .Select(row => new {
           row.Name,
-          row.IsTemporary,
           row.DeletedAt,
         })
         .SingleAsync(TestContext.Current.CancellationToken),
@@ -574,7 +569,6 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     var expected = new {
       List = new {
         Name = "Replacement",
-        IsTemporary = false,
         DeletedAt = (DateTime?)null,
       },
       Owners = new[] { newOwnerId, sharedOwnerId }.Order().ToArray(),
@@ -662,7 +656,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     };
     var expected = new {
       Id = list.Id.Value,
-      ShoppingListName = (string?)"Weekly",
+      ShoppingListName = "Weekly",
       Item = new {
         Id = itemId,
         ProductName = "Coffee",
@@ -684,7 +678,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   [Fact(DisplayName = "Returns empty projection for owned empty list")]
   public async Task GetWithPricesAsync_ReturnsEmptyProjection_WhenListHasNoItems() {
     Guid ownerId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, null);
+    var list = ShoppingList.Create(ownerId, "Groceries");
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
     GetShoppingList.Response? result = await _repository.GetWithPricesAsync(
@@ -697,7 +691,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     };
     var expected = new {
       Id = list.Id.Value,
-      ShoppingListName = (string?)null,
+      ShoppingListName = "Groceries",
       ItemCount = 0,
     };
     Assert.Equal(expected, actual);
@@ -723,7 +717,6 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     var entity = new ShoppingListDbEntity {
       Id = Uid.Create(),
       Name = "   ",
-      IsTemporary = false,
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = ownerId }],
     };
     _context.ShoppingLists.Add(entity);
@@ -734,7 +727,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
       ownerId, TestContext.Current.CancellationToken);
 
     // Assert
-    Assert.Equal(new GetShoppingListSummaries.Response(entity.Name, entity.Id, entity.IsTemporary),
+    Assert.Equal(new GetShoppingListSummaries.Response(entity.Name, entity.Id),
       Assert.Single(result));
   }
 
@@ -748,11 +741,11 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
       _repository.GetAsync(ownerId, Guid.Parse("00000000-0000-7000-8000-000000000001"), source.Token));
   }
 
-  [Fact(DisplayName = "Resets temporary list selected by ID")]
-  public async Task SaveAsync_PersistsCheckoutResetForTemporaryList() {
+  [Fact(DisplayName = "Resets the list selected by ID")]
+  public async Task SaveAsync_PersistsCheckoutResetForSelectedList() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, null);
+    var list = ShoppingList.Create(ownerId, "Groceries");
     var item = new AddItemsParams(formatId.Value, 1, true);
     list.AddItems([item]);
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);

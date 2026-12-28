@@ -5,7 +5,7 @@ namespace Metaspesa.Application.Shopping;
 
 public static class GetShoppingListSummaries {
   public record Query(Guid UserUid);
-  public record Response(string? Name, Guid Id, bool IsTemporary);
+  public record Response(string Name, Guid Id);
 
   public class Handler(
     IShoppingListRepository repository

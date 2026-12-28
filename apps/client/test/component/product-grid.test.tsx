@@ -109,7 +109,6 @@ describe('product grid component', () => {
     pending.resolve(
       Response.json({
         id: listId,
-        isTemporary: false,
         items: [
           {
             amount: 1,
@@ -142,14 +141,14 @@ describe('product grid component', () => {
     render(
       <ProductGrid
         shoppingListSummaries={[
-          { id: 'temporary', isTemporary: true },
+          { id: 'groceries', name: 'Groceries' },
           { id: 'weekly', name: 'Weekly' },
         ]}
       />,
     );
 
     const picker = screen.getByRole('button', {
-      name: 'Switch shopping list: Temporary List',
+      name: 'Switch shopping list: Groceries',
     });
     fireEvent.click(picker);
     const choices = within(screen.getByRole('group', { name: 'List choices' }));

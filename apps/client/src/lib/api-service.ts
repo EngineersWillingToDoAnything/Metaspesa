@@ -11,7 +11,7 @@ export default interface ApiService {
     shoppingListName: string | undefined,
     products: ProductMessage[],
   ): Promise<void>;
-  createShoppingList(name?: string): Promise<void>;
+  createShoppingList(name: string): Promise<void>;
   getShoppingList(name?: string): Promise<ShoppingListMessage>;
   getShoppingListSummaries(): Promise<ShoppingListSummaryMessage[]>;
   removeItem(

@@ -7,12 +7,14 @@ import {
 } from '@/lib/shopping-list';
 
 describe('ShoppingListViewModel', () => {
-  it('creates an empty temporary list view model', () => {
+  it('creates an empty named list view model', () => {
     const viewModel = new ShoppingListViewModel({
+      id: '7',
+      name: 'Groceries',
       products: [],
     });
 
-    expect(viewModel.listName).toBe('Temporary List');
+    expect(viewModel.listName).toBe('Groceries');
     expect(viewModel.progress.checkedCount).toBe(0);
     expect(viewModel.progress.totalCount).toBe(0);
     expect(viewModel.checkedTotal).toBe('—');
@@ -20,6 +22,7 @@ describe('ShoppingListViewModel', () => {
 
   it('formats totals by currency, package quantities, and check progress', () => {
     const viewModel = new ShoppingListViewModel({
+      id: '7',
       name: 'Groceries',
       products: [
         {
@@ -76,21 +79,17 @@ describe('ShoppingListViewModel', () => {
 describe('ShoppingListTabsViewModel', () => {
   it('creates one tab per shopping list summary', () => {
     const viewModel = new ShoppingListTabsViewModel([
-      {},
-      { name: 'Groceries' },
+      { id: '8', name: 'Pantry' },
+      { id: '7', name: 'Groceries' },
     ]);
 
     expect(viewModel.tabs).toHaveLength(2);
   });
 
-  it('formats the temporary list tab label', () => {
-    const viewModel = new ShoppingListTabsViewModel([{}]);
-
-    expect(viewModel.tabs[0].label).toBe('Temporary List');
-  });
-
   it('formats named list tab label', () => {
-    const viewModel = new ShoppingListTabsViewModel([{ name: 'Groceries' }]);
+    const viewModel = new ShoppingListTabsViewModel([
+      { id: '7', name: 'Groceries' },
+    ]);
 
     expect(viewModel.tabs[0].label).toBe('Groceries');
   });
@@ -104,30 +103,25 @@ describe('ShoppingListTabsViewModel', () => {
     expect(viewModel.tabs[0].active).toBe(true);
   });
 
-  it('marks the temporary tab active when no list name is selected', () => {
-    const viewModel = new ShoppingListTabsViewModel([{}]);
+  it('has no tabs when there are no shopping lists', () => {
+    const viewModel = new ShoppingListTabsViewModel([]);
 
-    expect(viewModel.tabs[0].active).toBe(true);
+    expect(viewModel.tabs).toEqual([]);
   });
 
-  it('uses the current shopping list as a fallback tab', () => {
-    const viewModel = new ShoppingListTabsViewModel([], undefined, {
-      products: [],
-    });
-
-    expect(viewModel.tabs[0].label).toBe('Temporary List');
-  });
-
-  it('sorts tabs with temporary list first and then alphabetically', () => {
+  it('sorts tabs alphabetically', () => {
     const viewModel = new ShoppingListTabsViewModel(
-      [{ name: 'Vegetables' }, {}, { name: 'Fruits' }, { name: 'Dairy' }],
+      [
+        { id: '7', name: 'Vegetables' },
+        { id: '8', name: 'Fruits' },
+        { id: '9', name: 'Dairy' },
+      ],
       undefined,
     );
 
-    expect(viewModel.tabs).toHaveLength(4);
-    expect(viewModel.tabs[0].label).toBe('Temporary List');
-    expect(viewModel.tabs[1].label).toBe('Dairy');
-    expect(viewModel.tabs[2].label).toBe('Fruits');
-    expect(viewModel.tabs[3].label).toBe('Vegetables');
+    expect(viewModel.tabs).toHaveLength(3);
+    expect(viewModel.tabs[0].label).toBe('Dairy');
+    expect(viewModel.tabs[1].label).toBe('Fruits');
+    expect(viewModel.tabs[2].label).toBe('Vegetables');
   });
 });

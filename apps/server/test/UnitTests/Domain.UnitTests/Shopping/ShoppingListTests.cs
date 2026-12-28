@@ -9,7 +9,7 @@ public class ShoppingListTests {
   public void Rehydrate_PreservesAnInvalidPersistedNameWithoutNormalization() {
     // Arrange
     const string storedName = " ";
-    var persisted = new ShoppingListPrimitives(Guid.Empty, storedName, false, null, [], []);
+    var persisted = new ShoppingListPrimitives(Guid.Empty, storedName, null, [], []);
 
     // Act
     var list = ShoppingList.Rehydrate(persisted);
@@ -21,7 +21,8 @@ public class ShoppingListTests {
   [Fact]
   public void Rehydrate_RestoresRawOwnersWithoutCreationValidation() {
     // Arrange
-    var persisted = new ShoppingListPrimitives(Guid.Empty, null, true, null, [Guid.Empty, Guid.Empty], []);
+    var persisted = new ShoppingListPrimitives(
+      Guid.Empty, "Weekly", null, [Guid.Empty, Guid.Empty], []);
 
     // Act
     var list = ShoppingList.Rehydrate(persisted);
@@ -33,9 +34,12 @@ public class ShoppingListTests {
   [Fact]
   public void Rehydrate_RestoresRawItemsWithoutCreationValidation() {
     // Arrange
-    var persistedItem = new ShoppingItemPrimitives(Guid.Empty, Guid.Empty, 0, true, null);
-    var expected = new AddItemsParams(persistedItem.ProductFormatId, persistedItem.Amount, persistedItem.IsChecked);
-    var persisted = new ShoppingListPrimitives(Guid.Empty, null, true, null, [], [persistedItem]);
+    var persistedItem = new ShoppingItemPrimitives(
+      Guid.Empty, Guid.Empty, 0, true, null);
+    var expected = new AddItemsParams(
+      persistedItem.ProductFormatId, persistedItem.Amount, persistedItem.IsChecked);
+    var persisted = new ShoppingListPrimitives(
+      Guid.Empty, "Weekly", null, [], [persistedItem]);
 
     // Act
     var list = ShoppingList.Rehydrate(persisted);
@@ -114,10 +118,10 @@ public class ShoppingListTests {
     Assert.True(list.IncludesItem(replacement));
   }
 
-  [Fact(DisplayName = "Renames temporary list")]
-  public void Rename_SetsNameAndClearsTemporaryState() {
+  [Fact(DisplayName = "Renames a list")]
+  public void Rename_SetsNewName() {
     // Arrange
-    var list = ShoppingList.Create(Guid.CreateVersion7(), null);
+    var list = ShoppingList.Create(Guid.CreateVersion7(), "Groceries");
 
     // Act
     list.Update("Weekly");
@@ -157,7 +161,7 @@ public class ShoppingListTests {
   [Fact(DisplayName = "Rejects duplicate primitive batch atomically")]
   public void AddItems_ThrowsWhenPrimitiveBatchHasDuplicate() {
     // Arrange
-    var list = ShoppingList.Create(Guid.CreateVersion7(), null);
+    var list = ShoppingList.Create(Guid.CreateVersion7(), "Groceries");
     var duplicateId = Guid.CreateVersion7();
     IEnumerable<AddItemsParams> items = [
       new AddItemsParams(duplicateId, 1, false),
@@ -174,7 +178,7 @@ public class ShoppingListTests {
   [Fact(DisplayName = "Rejects existing primitive item")]
   public void AddItems_ThrowsWhenPrimitiveItemExists() {
     // Arrange
-    var list = ShoppingList.Create(Guid.CreateVersion7(), null);
+    var list = ShoppingList.Create(Guid.CreateVersion7(), "Groceries");
     var existingId = Guid.CreateVersion7();
     list.AddItems([new AddItemsParams(existingId, 1, false)]);
 
@@ -245,7 +249,7 @@ public class ShoppingListTests {
   public void Checkout_RejectsEmptyList() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var checkoutAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
 
     // Assert
@@ -262,7 +266,7 @@ public class ShoppingListTests {
   ) {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var checkoutAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
     var item = new AddItemsParams(Guid.CreateVersion7(), 2, isChecked);
     list.AddItems([item]);
@@ -280,7 +284,7 @@ public class ShoppingListTests {
   public void Checkout_PreservesUncheckedItemState_WhenOtherItemIsChecked() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var checkoutAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
     var uncheckedItem = new AddItemsParams(Guid.CreateVersion7(), 2, false);
     list.AddItems([
@@ -300,7 +304,7 @@ public class ShoppingListTests {
   public void Checkout_UnchecksAllItems() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var item = new AddItemsParams(Guid.CreateVersion7(), 1, true);
     list.AddItems([item]);
 
@@ -316,7 +320,7 @@ public class ShoppingListTests {
   public void Checkout_DoesNotRemoveItems() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var item = new AddItemsParams(Guid.CreateVersion7(), 1, true);
     list.AddItems([item]);
 
@@ -366,7 +370,7 @@ public class ShoppingListTests {
   public void Checkout_RecordsCheckoutAt() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var checkoutAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
     list.AddItems([new AddItemsParams(
       Guid.CreateVersion7(), 2, true)]);
@@ -383,7 +387,7 @@ public class ShoppingListTests {
   public void Checkout_RecordsActiveCheckedProductFormats() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var firstId = Guid.CreateVersion7();
     var secondId = Guid.CreateVersion7();
     var uncheckedId = Guid.CreateVersion7();
@@ -410,7 +414,7 @@ public class ShoppingListTests {
   public void Checkout_RecordsCheckedAmounts() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var firstId = Guid.CreateVersion7();
     var secondId = Guid.CreateVersion7();
     var uncheckedId = Guid.CreateVersion7();
@@ -436,7 +440,7 @@ public class ShoppingListTests {
   public void Checkout_ExcludesUncheckedItemsFromEvent() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var firstId = Guid.CreateVersion7();
     var secondId = Guid.CreateVersion7();
     var uncheckedId = Guid.CreateVersion7();
@@ -463,7 +467,7 @@ public class ShoppingListTests {
   public void Checkout_ExcludesDeletedItemsFromEvent() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var firstId = Guid.CreateVersion7();
     var secondId = Guid.CreateVersion7();
     var uncheckedId = Guid.CreateVersion7();
@@ -490,7 +494,7 @@ public class ShoppingListTests {
   public void Checkout_PreservesDeletedItemState() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var checkoutAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
     var removedItem = new AddItemsParams(Guid.CreateVersion7(), 2, true);
     list.AddItems([removedItem]);
@@ -508,7 +512,7 @@ public class ShoppingListTests {
   public void Checkout_EventLinesSurviveSubsequentItemChanges() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var formatId = Guid.CreateVersion7();
     var item = new AddItemsParams(formatId, 2, true);
     list.AddItems([item]);
@@ -527,7 +531,7 @@ public class ShoppingListTests {
   public void Checkout_GeneratesDistinctCheckoutIdsForEachOccurrence() {
     // Arrange
     var buyerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(buyerId, null);
+    var list = ShoppingList.Create(buyerId, "Groceries");
     var checkoutAt = new DateTime(2026, 10, 12, 12, 0, 0, DateTimeKind.Utc);
     var item = new AddItemsParams(Guid.CreateVersion7(), 2, true);
     list.AddItems([item]);
@@ -583,27 +587,9 @@ public class ShoppingListTests {
   [InlineData(null)]
   [InlineData("")]
   [InlineData(" ")]
-  public void Create_CreatesTemporaryList_WhenNameIsBlank(string? name) {
-    // Arrange
-    var ownerId = Guid.CreateVersion7();
-
-    // Act
-    var list = ShoppingList.Create(ownerId, name);
-
-    // Assert
-    Assert.True(list.IsTemporary());
-  }
-
-  [Fact]
-  public void Update_MakesTemporaryListPermanent() {
-    // Arrange
-    var list = ShoppingList.Create(Guid.CreateVersion7(), null);
-
-    // Act
-    list.Update("Weekly");
-
-    // Assert
-    Assert.False(list.IsTemporary());
+  public void Create_RejectsMissingOrBlankName(string? name) {
+    Assert.Throws<InvalidShoppingListNameException>(
+      () => ShoppingList.Create(Guid.CreateVersion7(), name!));
   }
 
   [Fact]

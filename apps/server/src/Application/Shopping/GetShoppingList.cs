@@ -22,10 +22,8 @@ public static class GetShoppingList {
   );
 
   public record Response(
-    Guid Id, string? ShoppingListName, IReadOnlyCollection<ResponseItem> Items
-  ) {
-    public bool IsTemporary => ShoppingListName is null;
-  };
+    Guid Id, string ShoppingListName, IReadOnlyCollection<ResponseItem> Items
+  );
 
   public record Query(Guid UserUid, Guid ShoppingListId);
 

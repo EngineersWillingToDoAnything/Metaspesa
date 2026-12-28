@@ -20,18 +20,10 @@ type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 const checkoutAcceptedStatus = 202;
 
-const shoppingSummarySchema = zShoppingListCollectionResponse.extend({
-  items: z.array(
-    zShoppingListCollectionResponse.shape.items.element.extend({
-      name: z.string().nullish(),
-    }),
-  ),
-});
 const shoppingDetailSchema = zShoppingListResponse.extend({
   items: z.array(
     zShoppingItemResponse.extend({ imageUrl: z.string().nullish() }),
   ),
-  name: z.string().nullish(),
 });
 
 export class ShoppingApiError extends Error {
@@ -59,12 +51,7 @@ export default class RestShoppingApiService {
     ShoppingListSummaryMessage[]
   > {
     const response = await this.request('/shopping-lists', 'GET');
-    const body = shoppingSummarySchema.parse(await response.json());
-    return body.items.map(item => ({
-      id: item.id,
-      isTemporary: item.isTemporary,
-      name: item.name ?? undefined,
-    }));
+    return zShoppingListCollectionResponse.parse(await response.json()).items;
   }
 
   public async checkShopperSession(): Promise<void> {
@@ -77,7 +64,7 @@ export default class RestShoppingApiService {
     const body = shoppingDetailSchema.parse(await response.json());
     return {
       id: body.id,
-      name: body.name ?? undefined,
+      name: body.name,
       products: body.items.map(item => ({
         amount: item.amount,
         brand: item.brand,
@@ -92,12 +79,8 @@ export default class RestShoppingApiService {
     };
   }
 
-  public async createShoppingList(name?: string): Promise<string> {
-    const response = await this.request(
-      '/shopping-lists',
-      'POST',
-      name === undefined ? {} : { name },
-    );
+  public async createShoppingList(name: string): Promise<string> {
+    const response = await this.request('/shopping-lists', 'POST', { name });
     return zCreateShoppingListResponse.parse(await response.json()).id;
   }
 

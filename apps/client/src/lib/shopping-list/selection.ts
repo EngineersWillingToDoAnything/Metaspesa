@@ -21,7 +21,7 @@ export function shoppingListIdParam(
 export function defaultShoppingListId(
   summaries: ShoppingListSummaryMessage[],
 ): string | undefined {
-  return summaries.find(summary => summary.isTemporary)?.id ?? summaries[0]?.id;
+  return summaries[0]?.id;
 }
 
 export function shoppingListHref(id: string) {

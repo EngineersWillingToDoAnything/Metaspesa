@@ -16,7 +16,7 @@ internal static class GetShoppingListsEndpoint {
   }
 
   /// <summary>List the shopper's shopping lists.</summary>
-  /// <remarks>Return named and temporary lists owned by the authenticated shopper. Requires the Shopper role.</remarks>
+  /// <remarks>Return the lists owned by the authenticated shopper. Requires the Shopper role.</remarks>
   /// <param name="context">Authenticated request context.</param>
   /// <param name="handler">Get shopping list summaries use case.</param>
   /// <param name="cancellationToken">Request cancellation token.</param>
@@ -36,6 +36,6 @@ internal static class GetShoppingListsEndpoint {
   }
 
   private static ShoppingListSummaryResponse ToSummary(
-    GetShoppingListSummaries.Response list) =>
-    new(list.Id, list.Name, list.IsTemporary);
+    GetShoppingListSummaries.Response list
+  ) => new(list.Id, list.Name);
 }

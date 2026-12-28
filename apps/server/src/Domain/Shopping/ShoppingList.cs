@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Metaspesa.Domain.Identity;
-using Metaspesa.Domain.Markets;
 using Metaspesa.Domain.SharedKernel;
 using Metaspesa.Domain.Shopping.Errors;
 using Metaspesa.Domain.Shopping.Events;
@@ -10,7 +9,7 @@ namespace Metaspesa.Domain.Shopping;
 public record AddItemsParams(Guid ProductFormatUid, int Amount, bool IsChecked);
 
 public sealed class ShoppingList : AggregateRoot {
-  private ShoppingListName? _name;
+  private ShoppingListName _name;
   private readonly DateTime? _deletedAt;
   private readonly List<UserId> _ownerIds;
   private readonly List<ShoppingItem> _items;
@@ -20,7 +19,7 @@ public sealed class ShoppingList : AggregateRoot {
   private ShoppingList(
     ShoppingListId id,
     IEnumerable<UserId> ownerIds,
-    ShoppingListName? name,
+    ShoppingListName name,
     IEnumerable<ShoppingItem>? items,
     DateTime? deletedAt
   ) : base() {
@@ -33,12 +32,11 @@ public sealed class ShoppingList : AggregateRoot {
 
   public static ShoppingList Create(
     Guid primitiveOwnerId,
-    string? primitiveName
+    string primitiveName
   ) {
     var id = ShoppingListId.Create(Uid.Create());
     var ownerId = UserId.Create(primitiveOwnerId);
-    ShoppingListName? name = string.IsNullOrWhiteSpace(primitiveName)
-      ? null : ShoppingListName.Create(primitiveName);
+    var name = ShoppingListName.Create(primitiveName);
 
     return new ShoppingList(id, [ownerId], name, [], null);
   }
@@ -49,7 +47,7 @@ public sealed class ShoppingList : AggregateRoot {
     return new ShoppingList(
       new ShoppingListId(primitives.Id),
       primitives.OwnerIds.Select(id => new UserId(id)),
-      primitives.Name is null ? null : new ShoppingListName(primitives.Name),
+      new ShoppingListName(primitives.Name),
       primitives.Items.Select(ShoppingItem.Rehydrate),
       primitives.DeletedAt);
   }
@@ -61,7 +59,7 @@ public sealed class ShoppingList : AggregateRoot {
     ];
 
     return new ShoppingListPrimitives(
-      Id.Value, _name?.Value, _name is null, _deletedAt, ownerIds, items);
+      Id.Value, _name.Value, _deletedAt, ownerIds, items);
   }
 
   public void Update(string name) {
@@ -146,13 +144,11 @@ public sealed class ShoppingList : AggregateRoot {
     }
   }
 
-  public bool IsNamed(string? name) => _name?.Value == name;
+  public bool IsNamed(string name) => _name.Value == name;
 
   public bool IsOwnedBy(Guid ownerId) {
     return _ownerIds.Any(owner => owner.Value == ownerId);
   }
-
-  public bool IsTemporary() => _name is null;
 
   public bool WasDeleted() => _deletedAt is not null;
 
@@ -178,8 +174,7 @@ public sealed class ShoppingList : AggregateRoot {
 
 public sealed record ShoppingListPrimitives(
   Guid Id,
-  string? Name,
-  bool IsTemporary,
+  string Name,
   DateTime? DeletedAt,
   ImmutableArray<Guid> OwnerIds,
   ImmutableArray<ShoppingItemPrimitives> Items
