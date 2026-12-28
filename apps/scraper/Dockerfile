@@ -1,4 +1,4 @@
-FROM python:3.15.2-slim AS builder
+FROM python:3.15.3-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
@@ -12,7 +12,7 @@ RUN apt-get update \
 
 RUN uv sync --frozen --no-dev --no-install-project
 
-FROM python:3.15.2-slim
+FROM python:3.15.3-slim
 
 WORKDIR /app
 
