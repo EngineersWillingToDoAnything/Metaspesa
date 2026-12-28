@@ -1,4 +1,3 @@
-using Metaspesa.Infrastructure;
 using Metaspesa.RestApi.Security;
 using CreateListUseCase = Metaspesa.Application.Shopping.CreateShoppingList;
 
@@ -39,7 +38,7 @@ internal static class CreateShoppingListEndpoint {
   ) {
     Guid id = await handler.Handle(new CreateListUseCase.Command(
       ShoppingUser.GetUid(context),
-      TextSanitizer.Sanitize(request.Name)),
+      request.Name),
       cancellationToken);
     return Results.Created($"/api/v1/shopping-lists/{id}", new IdResponse(id));
   }

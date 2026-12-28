@@ -50,7 +50,7 @@ internal class PostgreSqlShoppingListRepository(
   public async Task<bool> ExistsAsync(
     Guid ownerId, string name, CancellationToken cancellationToken
   ) {
-    string trimmedName = name.Trim();
+    string? trimmedName = name?.Trim();
     return await context.ShoppingListOwnerships.AnyAsync(
       ownership => ownership.UserUid == ownerId &&
         ownership.ShoppingList.DeletedAt == null &&

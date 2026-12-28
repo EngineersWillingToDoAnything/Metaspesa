@@ -14,20 +14,13 @@ async function showListChoices(page: Page, mobile: boolean) {
   return page.getByRole('navigation', { name: 'List choices' });
 }
 
-async function createList(
-  page: Page,
-  name: string,
-  mobile: boolean,
-  persistedName = name,
-) {
+async function createList(page: Page, name: string, mobile: boolean) {
   const choices = await showListChoices(page, mobile);
   await choices.getByRole('button', { name: 'Create shopping list' }).click();
   const editor = page.getByRole('dialog', { name: 'New list' });
   await editor.getByRole('textbox', { name: 'List name' }).fill(`  ${name}  `);
   await editor.getByRole('button', { name: 'Create list' }).click();
-  await expect(
-    page.getByRole('heading', { exact: true, name: persistedName }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { exact: true, name })).toBeVisible();
 
   const listId = new URL(page.url()).searchParams.get('listId');
   if (!listId) throw new Error('The shopping list URL has no list ID.');
@@ -254,12 +247,8 @@ for (const { height, name: viewportName, width } of viewports) {
     await page.setViewportSize({ height, width });
     await registerAndLogin(page);
     if (mobile) await page.goto('/shopping');
-    const groceriesId = await createList(
-      page,
-      'Groceries 🛒',
-      mobile,
-      'Groceries',
-    );
+    const groceriesName = 'Groceries 🛒';
+    const groceriesId = await createList(page, groceriesName, mobile);
     const pantryName = 'Pantry_100%';
     const pantryId = await createList(page, pantryName, mobile);
     expect(pantryId).not.toBe(groceriesId);
@@ -274,40 +263,41 @@ for (const { height, name: viewportName, width } of viewports) {
     await expect(duplicate.getByRole('alert')).toBeVisible();
     await duplicate.getByRole('button', { name: 'Cancel' }).click();
 
-    await switchList(page, 'Groceries', mobile);
+    await switchList(page, groceriesName, mobile);
     await expect(page).toHaveURL(
       url => url.searchParams.get('listId') === groceriesId,
     );
     await expect(
-      page.getByRole('heading', { exact: true, name: 'Groceries' }),
+      page.getByRole('heading', { exact: true, name: groceriesName }),
     ).toBeVisible();
     await page.goBack();
     await expect(
       page.getByRole('heading', { exact: true, name: pantryName }),
     ).toBeVisible();
-    await switchList(page, 'Groceries', mobile);
+    await switchList(page, groceriesName, mobile);
 
     const listDetails = page.getByRole('button', { name: 'List details' });
     await listDetails.click();
     const editor = page.getByRole('dialog', { name: 'List details' });
     const name = editor.getByRole('textbox', { name: 'List name' });
-    await expect(name).toHaveValue('Groceries');
+    await expect(name).toHaveValue(groceriesName);
     await name.fill(`  ${pantryName}  `);
     await editor.getByRole('button', { name: 'Save' }).click();
     await expect(editor.getByRole('alert')).toBeVisible();
     await expect(name).toHaveValue(`  ${pantryName}  `);
 
-    await name.fill('  Weekend shop 🛒  ');
+    const savedName = 'Weekend shop 🛒';
+    await name.fill(`  ${savedName}  `);
     await editor.getByRole('button', { name: 'Save' }).click();
     await expect(
-      page.getByRole('heading', { exact: true, name: 'Weekend shop' }),
+      page.getByRole('heading', { exact: true, name: savedName }),
     ).toBeVisible();
     await expect(listDetails).toBeFocused();
     const switcher = page.getByRole('button', {
-      name: 'Switch shopping list: Weekend shop',
+      name: `Switch shopping list: ${savedName}`,
     });
     const choices = await showListChoices(page, mobile);
-    const selected = choices.getByRole('link', { name: 'Weekend shop' });
+    const selected = choices.getByRole('link', { name: savedName });
     await expect(selected).toHaveAttribute(
       'href',
       `/shopping?listId=${groceriesId}`,
@@ -330,28 +320,28 @@ for (const { height, name: viewportName, width } of viewports) {
       await navigation.getByRole('link', { name: 'Catalogue' }).click();
       await expect(page).toHaveURL(/\/markets$/);
       await expect(
-        choices.getByRole('link', { name: 'Weekend shop' }),
+        choices.getByRole('link', { name: savedName }),
       ).toBeVisible();
       await navigation.getByRole('link', { name: 'Price evolution' }).click();
       await expect(page).toHaveURL(/\/evolution$/);
       await expect(
-        choices.getByRole('link', { name: 'Weekend shop' }),
+        choices.getByRole('link', { name: savedName }),
       ).toBeVisible();
       await expect(
         choices.getByRole('button', { name: 'Create shopping list' }),
       ).toBeVisible();
-      await choices.getByRole('link', { name: 'Weekend shop' }).click();
+      await choices.getByRole('link', { name: savedName }).click();
       await expect(page).toHaveURL(
         url => url.searchParams.get('listId') === groceriesId,
       );
       await expect(
-        page.getByRole('heading', { exact: true, name: 'Weekend shop' }),
+        page.getByRole('heading', { exact: true, name: savedName }),
       ).toBeVisible();
     }
 
     await page.reload();
     await expect(
-      page.getByRole('heading', { exact: true, name: 'Weekend shop' }),
+      page.getByRole('heading', { exact: true, name: savedName }),
     ).toBeVisible();
     await expect(switcher).toBeVisible();
 

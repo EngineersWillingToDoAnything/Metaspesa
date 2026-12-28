@@ -1,5 +1,4 @@
 using Metaspesa.Application.Shopping;
-using Metaspesa.Infrastructure;
 using Metaspesa.RestApi.Security;
 
 namespace Metaspesa.RestApi.Shopping.RenameShoppingList;
@@ -45,7 +44,7 @@ internal static class RenameShoppingListEndpoint {
     var command = new UpdateShoppingList.Command(
       ShoppingUser.GetUid(context),
       listId,
-      TextSanitizer.Sanitize(request.Name)
+      request.Name
     );
     await handler.Handle(command, cancellationToken);
     return Results.NoContent();
