@@ -228,6 +228,7 @@ def main():
             "version": tag[1:],
             "commit": target,
             "images": images,
+            "requires_named_shopping_lists": True,
         }
         if manifest.name in assets:
             download_asset(tag, manifest.name, temporary)

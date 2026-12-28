@@ -75,6 +75,16 @@ The timer selects the highest published immutable version with the manifest, mig
 
 Install the updated poller on the IdeaPad before publishing the Field Notes v9 cutover release. The installed poller runs a read-only count of active temporary Shopping Lists in the IdeaPad database before migration or any workload switch, including during planned maintenance. A verified zero lets deployment proceed. If the count is nonzero, name the lists in the currently serving release. If the count cannot be verified, check the service journal and restore database access. The timer checks again on its next poll.
 
+### Require names when creating Shopping Lists
+
+Publish and verify the current-API Field Notes v9 cutover release separately before publishing a release whose manifest sets `requires_named_shopping_lists`. Install the poller that understands this flag on the IdeaPad before publishing that release.
+
+Once the legacy frontend is retired as a rollback target, record the tag of the earliest release approved for rollback whose frontend always supplies a non-blank list name. Write the tag as a single line to `/var/lib/metaspesa-release-pull/named-list-rollback-floor`. The current active release must be that version or newer. The poller uses the active release's images for automatic recovery, so it holds the first flagged release when the record is missing or invalid, or the active release predates it.
+
+Use planned maintenance for the first flagged release. The poller counts temporary lists before stopping the old API and repeats the count after its pods drain. If the second check fails, the poller restores and verifies the old API before reporting the reason in the service journal. This lets a Shopper name any remaining temporary list before a retry.
+
+The migration removes the temporary-list column. The poller then rolls out the new frontend while the API is still stopped and resumes the API with the new image. Automatic image rollback requires unchanged migration history, so a failed rollout after this migration requires operator recovery. Later polls detect the new schema and check for unnamed active lists. After promotion, verify on the private HTTPS origin that a Shopper can create a named list, rename it and reload the saved name. Shoppers with a tab open from before maintenance can reload it to pick up the new frontend.
+
 ## Run and verify ingestion
 
 The `scrape-mercadona` CronJob runs daily at 04:00 Atlantic/Canary time using the release's Mercadona configuration for postal code `38320`. Create the Mercadona market and the required brands in the catalogue before verifying ingestion.

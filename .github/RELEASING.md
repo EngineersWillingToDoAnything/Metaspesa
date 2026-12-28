@@ -32,3 +32,5 @@ Mount the release's `migrate.yaml` read-only at `/jobs/migrate.yaml` and pass th
 After the web and API health checks pass, the deployer applies the Mercadona CronJob with the same console digest and mounts the release's `scrape-mercadona.yaml` from an immutable ConfigMap.
 
 The client uses `/api/v1` on the private HTTPS origin. Route that path to the API. At runtime set the API's `BrowserSecurity__AllowedOrigins__0` to the exact HTTPS origin and `ASPNETCORE_ENVIRONMENT=Production`. Set the client's server-side `REST_API_URL` to the internal API service URL including `/api/v1`.
+
+Manifests with `requires_named_shopping_lists: true` identify releases whose create API requires a name. Install the updated IdeaPad poller before publishing the first flagged release. The deployer requires an approved rollback target and a fresh zero count of active temporary Shopping Lists. Follow the [IdeaPad rollout procedure](../ops/ideapad/README.md#require-names-when-creating-shopping-lists).

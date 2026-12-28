@@ -99,6 +99,7 @@ class PublishReleaseTests(unittest.TestCase):
             {
                 "version": "0.1.1",
                 "commit": TARGET,
+                "requires_named_shopping_lists": True,
                 "images": {
                     name: f"gianluisdiana/{repo}@{digests[repo]}"
                     for name, repo in REPOSITORIES.items()

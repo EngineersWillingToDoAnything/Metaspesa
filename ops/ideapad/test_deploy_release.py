@@ -78,6 +78,7 @@ class DeploymentTests(unittest.TestCase):
         self.fail_migration = False
         self.fail_pull = False
         self.fail_cron_apply = False
+        self.create_temporary_list_during_drain = False
         self.replicas = 1
         self.connection = sqlite3.connect(":memory:")
         self.addCleanup(self.connection.close)
@@ -124,6 +125,11 @@ class DeploymentTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
             ).stdout
+        if "FROM information_schema.columns" in sql:
+            columns = self.connection.execute(
+                "PRAGMA shopping.table_info(shopping_lists)"
+            )
+            return f"{sum(column[1] == 'is_temporary' for column in columns)}\n"
         if sql.startswith("SELECT"):
             return "".join(
                 "|".join(map(str, row)) + "\n"
@@ -137,7 +143,9 @@ class DeploymentTests(unittest.TestCase):
             return json.dumps(self.metadata)
         return self.assets[url]
 
-    def publish(self, version: str) -> dict[str, Any]:
+    def publish(
+        self, version: str, *, requires_named_shopping_lists: bool = False
+    ) -> dict[str, Any]:
         base = f"{RELEASE_URL}/v{version}"
         digit = hex(int(version.split(".")[-1]))[-1]
         manifest = {
@@ -148,6 +156,8 @@ class DeploymentTests(unittest.TestCase):
                 for name, image in MANIFEST["images"].items()
             },
         }
+        if requires_named_shopping_lists:
+            manifest["requires_named_shopping_lists"] = True
         self.metadata.append(
             {
                 "immutable": True,
@@ -251,6 +261,10 @@ class DeploymentTests(unittest.TestCase):
             case ("scale", "deployment/server"):
                 self.replicas = int(rest[0].split("=")[1])
                 self.events.append(f"scale {self.replicas}")
+                if self.replicas == 0 and self.create_temporary_list_during_drain:
+                    self.sql(
+                        "INSERT INTO shopping.shopping_lists VALUES (NULL, true, NULL);"
+                    )
             case ("get", "pods"):
                 output = '{"items":[]}'
             case ("apply", "-f"):
@@ -296,6 +310,25 @@ class DeploymentTests(unittest.TestCase):
             self.main([])
         self.assertEqual(self.events, [])
 
+    def test_named_creation_waits_for_legacy_rollback_retirement(self) -> None:
+        self.adopt()
+        self.publish("0.1.3", requires_named_shopping_lists=True)
+        original_state = self.state()
+
+        with self.assertRaisesRegex(RuntimeError, "legacy.*rollback"):
+            self.main([])
+
+        (self.root / "named-list-rollback-floor").write_text("v0.1.2\n")
+        with self.assertRaisesRegex(
+            RuntimeError, "rollback target v0.1.1 predates v0.1.2"
+        ):
+            self.main([])
+
+        self.assertEqual(self.state(), original_state)
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.jobs, {})
+        self.assertNotIn("count temporary lists", self.events)
+
     def test_zero_active_temporary_lists_allows_release_switch(self) -> None:
         self.adopt()
         target = self.publish("0.1.2")
@@ -317,7 +350,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_active_temporary_lists_hold_release_until_they_are_named(self) -> None:
         self.adopt()
-        target = self.publish("0.1.2")
+        (self.root / "named-list-rollback-floor").write_text("v0.1.1\n")
+        target = self.publish("0.1.2", requires_named_shopping_lists=True)
         self.sql("INSERT INTO shopping.shopping_lists VALUES (NULL, true, NULL);")
         original_state = self.state()
 
@@ -337,12 +371,44 @@ class DeploymentTests(unittest.TestCase):
             "UPDATE shopping.shopping_lists"
             " SET name = 'Weekly shop', is_temporary = false WHERE is_temporary;"
         )
-        self.main([])
+        with self.assertRaisesRegex(RuntimeError, "requires planned maintenance"):
+            self.main([])
+        self.assertEqual(self.state(), original_state)
+        self.assertEqual(self.jobs, {})
+        self.main(["--maintenance", "v0.1.2"])
         self.assertEqual(self.state()["active"], target)
+        drain = self.events.index("scale 0")
+        migration = self.events.index("migration Complete")
+        self.assertIn("count temporary lists", self.events[drain:migration])
+        self.assertLess(
+            self.events.index("switch client"), self.events.index("scale 1")
+        )
+
+    def test_temporary_list_created_during_drain_restores_the_serving_api(self) -> None:
+        self.adopt()
+        (self.root / "named-list-rollback-floor").write_text("v0.1.1\n")
+        self.publish("0.1.2", requires_named_shopping_lists=True)
+        self.create_temporary_list_during_drain = True
+        original_state = self.state()
+
+        with self.assertRaisesRegex(RuntimeError, "active temporary list count is 1"):
+            self.main(["--maintenance", "v0.1.2"])
+
+        self.assertEqual(self.state(), original_state)
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.replicas, 1)
+        self.assertEqual(self.jobs, {})
+        self.assertEqual(
+            self.sql(
+                "SELECT count(*) FROM shopping.shopping_lists WHERE is_temporary"
+            ).strip(),
+            "1",
+        )
 
     def test_failed_temporary_list_check_leaves_current_release_serving(self) -> None:
         self.adopt()
-        self.publish("0.1.2")
+        (self.root / "named-list-rollback-floor").write_text("v0.1.1\n")
+        self.publish("0.1.2", requires_named_shopping_lists=True)
         self.sql("DROP TABLE shopping.shopping_lists;")
         original_state = self.state()
 
@@ -355,6 +421,23 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.images, MANIFEST["images"])
         self.assertEqual(self.replicas, 1)
         self.assertEqual(self.jobs, {})
+
+    def test_flagged_releases_deploy_automatically_after_column_removal(self) -> None:
+        self.adopt()
+        floor = self.root / "named-list-rollback-floor"
+        floor.write_text("v0.1.1\n")
+        self.sql("ALTER TABLE shopping.shopping_lists DROP COLUMN is_temporary;")
+        self.publish("0.1.2", requires_named_shopping_lists=True)
+        self.main([])
+        floor.unlink()
+        self.events.clear()
+
+        target = self.publish("0.1.3", requires_named_shopping_lists=True)
+        self.main([])
+
+        self.assertIn("count temporary lists", self.events)
+        self.assertEqual(self.state()["active"], target)
+        self.assertNotIn("scale 0", self.events)
 
     def test_complete_release_skips_intermediate_release_and_accumulates_migrations(
         self,
