@@ -20,7 +20,9 @@ SETTINGS = {
 BrowserPhase = Literal["capture", "candidate", "recovery"]
 
 
-def verify_browser(state_path: Path, job: str, phase: BrowserPhase) -> None:
+def verify_browser(
+    state_path: Path, job: str, phase: BrowserPhase, origin: str
+) -> None:
     config_path = state_path.with_name("browser-gate.json")
     try:
         body: object = json.loads(config_path.read_text(encoding="utf-8"))
@@ -53,6 +55,10 @@ def verify_browser(state_path: Path, job: str, phase: BrowserPhase) -> None:
         raise RuntimeError(
             f"Check the private browser gate settings in {config_path}."
         ) from None
+    if env["METASPESA_BROWSER_ORIGIN"] != origin:
+        raise RuntimeError(
+            f"The private browser origin in {config_path} differs from the serving API."
+        )
 
     log_path = state_path.with_name(f"browser-{job}.log")
     try:

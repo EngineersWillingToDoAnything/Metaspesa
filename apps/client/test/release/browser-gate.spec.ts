@@ -49,7 +49,7 @@ function catalogueLink() {
 }
 
 async function open(page: Page, path: string) {
-  const response = await page.goto(path);
+  const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
   expect(response?.ok(), `Browser reached ${path}`).toBe(true);
   expect(new URL(page.url()).origin).toBe(setting('ORIGIN'));
 }
@@ -225,6 +225,16 @@ async function save(capture: Capture) {
   await rename(next, path);
 }
 
+async function loadCapture(): Promise<Capture | undefined> {
+  const json = await readFile(setting('STATE'), 'utf8').catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined;
+      throw error;
+    },
+  );
+  return json === undefined ? undefined : (JSON.parse(json) as Capture);
+}
+
 async function captureServingSession(page: Page) {
   await open(page, '/auth/login');
   const legacy = page.getByRole('heading', { exact: true, name: 'Sign In' });
@@ -235,6 +245,15 @@ async function captureServingSession(page: Page) {
   await expect(legacy.or(fieldNotes)).toBeVisible();
   const frontend = (await legacy.isVisible()) ? 'legacy' : 'field-notes';
   await signIn(page, frontend, '/markets');
+  const previous = await loadCapture();
+  if (previous?.pendingCheckout) {
+    // A previous attempt can exit before the post-submit refresh completes.
+    // Refresh its list on the serving release before replacing the capture.
+    expect(previous.origin).toBe(setting('ORIGIN'));
+    await open(page, shoppingLink(previous.pendingCheckout));
+    const refreshed = await listDetail(page, previous.pendingCheckout);
+    expect(refreshed.id).toBe(previous.pendingCheckout);
+  }
   const allStorage = await page.context().storageState();
   const cookies = allStorage.cookies.filter(
     cookie => cookie.name === sessionName,
@@ -412,9 +431,8 @@ test('verify the IdeaPad release through the browser', async ({ browser }) => {
     return;
   }
 
-  const capture = JSON.parse(
-    await readFile(setting('STATE'), 'utf8'),
-  ) as Capture;
+  const capture = await loadCapture();
+  if (!capture) throw new Error('The saved browser capture is missing.');
   expect(capture.attempt).toBe(setting('ATTEMPT'));
   expect(capture.origin).toBe(setting('ORIGIN'));
   if (phase === 'candidate') {

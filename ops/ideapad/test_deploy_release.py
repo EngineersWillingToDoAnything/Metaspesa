@@ -20,6 +20,7 @@ SCRAPE = (
     "version: 1\nuseCase: scrape\nparams: {market: Mercadona, postalCode: '38320'}\n"
 )
 TABLE = '"__EFMigrationsHistory"'
+ORIGIN = "https://ideapad.example.ts.net"
 REAL_RUN = subprocess.run
 RELEASE_URL = (
     "https://github.com/EngineersWillingToDoAnything/Metaspesa/releases/download"
@@ -78,6 +79,7 @@ class DeploymentTests(unittest.TestCase):
         self.fail_migration = False
         self.fail_browser: set[str] = set()
         self.fail_recovery_history = False
+        self.api_origin = ORIGIN
         self.fail_pull = False
         self.fail_cron_apply = False
         self.create_temporary_list_during_drain = False
@@ -106,7 +108,7 @@ class DeploymentTests(unittest.TestCase):
         (self.root / "browser-gate.json").write_text(
             json.dumps(
                 {
-                    "origin": "https://ideapad.example.ts.net",
+                    "origin": ORIGIN,
                     "username": "release-shopper",
                     "password": "test-password",
                     "query": "Milk",
@@ -209,7 +211,7 @@ class DeploymentTests(unittest.TestCase):
                 )
             self.assertEqual(
                 kwargs["env"]["METASPESA_BROWSER_ORIGIN"],
-                "https://ideapad.example.ts.net",
+                ORIGIN,
             )
             if phase in self.fail_browser:
                 raise subprocess.CalledProcessError(1, args)
@@ -231,7 +233,16 @@ class DeploymentTests(unittest.TestCase):
                             "template": {
                                 "spec": {
                                     "containers": [
-                                        {"name": name, "image": self.images[name]}
+                                        {
+                                            "name": name,
+                                            "image": self.images[name],
+                                            "env": [
+                                                {
+                                                    "name": "BrowserSecurity__AllowedOrigins__0",
+                                                    "value": self.api_origin,
+                                                }
+                                            ],
+                                        }
                                     ]
                                 }
                             },
@@ -638,6 +649,19 @@ class DeploymentTests(unittest.TestCase):
             self.main([])
         self.assertEqual(self.images, MANIFEST["images"])
         self.assertEqual(self.jobs, {})
+        self.assertIsNone(self.state()["attempt"])
+
+    def test_browser_gate_holds_when_the_origin_differs_from_the_serving_api(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.api_origin = "https://other.example.ts.net"
+        with self.assertRaisesRegex(RuntimeError, "differs from the serving API"):
+            self.main([])
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.jobs, {})
+        self.assertNotIn("browser capture", self.events)
         self.assertIsNone(self.state()["attempt"])
 
     def test_failed_https_recovery_keeps_the_attempt_and_blocks_future_polls(

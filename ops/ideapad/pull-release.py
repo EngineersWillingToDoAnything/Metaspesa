@@ -12,7 +12,6 @@ from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from browser_gate import verify_browser
 from deployment import (
     SCRAPE_CONFIG,
     State,
@@ -20,6 +19,7 @@ from deployment import (
     deploy,
     job_conditions,
     kubectl,
+    verify_release_browser,
     wait_for_rollouts,
     write_json,
 )
@@ -160,12 +160,12 @@ def run(options: argparse.Namespace) -> None:
         if options.resolve == f"v{target['version']}":
             wait_for_rollouts(target)
             if not attempt.get("browser_verified"):
-                verify_browser(path, attempt["job"], "candidate")
+                verify_release_browser(path, attempt["job"], "candidate")
             restore_scrape(target)
             state.update(active=target, previous=active, attempt=None, rejected=None)
         elif options.resolve == f"v{active['version']}":
             wait_for_rollouts(active)
-            verify_browser(path, attempt["job"], "recovery")
+            verify_release_browser(path, attempt["job"], "recovery")
             if attempt["stage"] == "configuring ingestion":
                 restore_scrape(active)
             state.update(attempt=None, rejected=target["version"])

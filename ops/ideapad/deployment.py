@@ -11,7 +11,7 @@ from string import Template
 from typing import Any, NotRequired, TypedDict, cast
 from uuid import uuid4
 
-from browser_gate import verify_browser
+from browser_gate import BrowserPhase, verify_browser
 from release_images import VERSION, Manifest, version_key
 
 ROOT = Path(__file__).parent / "k3s"
@@ -170,6 +170,23 @@ def deployment(name: str) -> dict[str, Any]:
     return cast(
         dict[str, Any], json.loads(kubectl("get", "deployment", name, "-o", "json"))
     )
+
+
+def verify_release_browser(path: Path, job: str, phase: BrowserPhase) -> None:
+    containers = deployment("server")["spec"]["template"]["spec"]["containers"]
+    origin = next(
+        (
+            setting.get("value")
+            for container in containers
+            if container["name"] == "server"
+            for setting in container.get("env", [])
+            if setting["name"] == "BrowserSecurity__AllowedOrigins__0"
+        ),
+        None,
+    )
+    if not isinstance(origin, str) or not origin:
+        raise RuntimeError("The serving API has no configured private browser origin.")
+    verify_browser(path, job, phase, origin)
 
 
 def verify_images(manifest: Manifest) -> None:
@@ -342,7 +359,7 @@ def deploy(
             f"requires planned maintenance. Use --maintenance v{target['version']}."
         )
     name = f"migrate-{target['version'].replace('.', '-')}-{uuid4().hex[:8]}"
-    verify_browser(path, name, "capture")
+    verify_release_browser(path, name, "capture")
     attempt = Attempt(
         target=target,
         job=name,
@@ -380,7 +397,7 @@ def deploy(
         switch_images(target, resume_replicas, client_first=removes_temporary_column)
         attempt["stage"] = "verifying candidate browser"
         write_json(path, state)
-        verify_browser(path, name, "candidate")
+        verify_release_browser(path, name, "candidate")
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         if before != attempt["history_after"] or before != history():
             raise RuntimeError(
@@ -391,7 +408,7 @@ def deploy(
         switch_images(active, resume_replicas)
         attempt["stage"] = "verifying restored browser"
         write_json(path, state)
-        verify_browser(path, name, "recovery")
+        verify_release_browser(path, name, "recovery")
         state["rejected"] = target["version"]
         state["attempt"] = None
         write_json(path, state)
