@@ -273,6 +273,8 @@ class DeploymentTests(unittest.TestCase):
         self.events.append(f"{method} {path}")
 
     def getresponse(self) -> SimpleNamespace:
+        if self.events[-1] == "GET /":
+            return SimpleNamespace(status=307)
         return SimpleNamespace(
             status=503 if self.images["server"] in self.bad_images else 200
         )
@@ -447,7 +449,7 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Restored and verified v0.1.1"):
             self.main([])
         self.assertEqual(self.images, MANIFEST["images"])
-        self.assertEqual(self.events[-2:], ["GET /", "GET /api/v1/markets"])
+        self.assertEqual(self.events[-2:], ["GET /auth/login", "GET /api/v1/markets"])
         self.assertEqual(self.state()["rejected"], "0.1.2")
         self.events.clear()
         self.main([])

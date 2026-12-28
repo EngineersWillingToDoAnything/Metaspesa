@@ -135,7 +135,7 @@ def check_health() -> None:
     deadline = time.monotonic() + 60
     while True:
         try:
-            for path in ("/", "/api/v1/markets"):
+            for path in ("/auth/login", "/api/v1/markets"):
                 connection = HTTPConnection("127.0.0.1", 8089, timeout=5)
                 try:
                     connection.request("GET", path)
