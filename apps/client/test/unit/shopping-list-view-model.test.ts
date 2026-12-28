@@ -4,22 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ShoppingListTabsViewModel,
   ShoppingListViewModel,
-  ShoppingPriceViewModel,
 } from '@/lib/shopping-list';
-
-describe('ShoppingPriceViewModel', () => {
-  it('formats missing prices as a placeholder', () => {
-    expect(new ShoppingPriceViewModel().displayValue).toBe('-');
-  });
-
-  it('formats prices with two decimals', () => {
-    expect(new ShoppingPriceViewModel(1.2).displayValue).toBe('$1.20');
-  });
-
-  it('rounds prices to two decimals', () => {
-    expect(new ShoppingPriceViewModel(1.235).displayValue).toBe('$1.24');
-  });
-});
 
 describe('ShoppingListViewModel', () => {
   it('creates an empty temporary list view model', () => {
@@ -28,74 +13,63 @@ describe('ShoppingListViewModel', () => {
     });
 
     expect(viewModel.listName).toBe('Temporary List');
-    expect(viewModel.itemCountLabel).toBe('0 items');
-    expect(viewModel.hasItems).toBe(false);
     expect(viewModel.progress.checkedCount).toBe(0);
-    expect(viewModel.progress.label).toBe('0 of 0 items found');
-    expect(viewModel.progress.percentage).toBe(0);
     expect(viewModel.progress.totalCount).toBe(0);
-    expect(viewModel.checkedTotal).toBe('$0.00');
-    expect(viewModel.estimatedTotal).toBe('$0.00');
+    expect(viewModel.checkedTotal).toBe('—');
   });
 
-  it('formats totals, progress, and checked/unchecked sections', () => {
+  it('formats totals by currency, package quantities, and check progress', () => {
     const viewModel = new ShoppingListViewModel({
       name: 'Groceries',
       products: [
         {
+          amount: 3,
+          brand: 'Brand',
           checked: false,
+          marketName: 'Market',
           name: 'Milk',
-          price: 1.2,
-          quantity: '1 liter',
+          quantity: { amount: 0.75, unit: 'l' },
           shoppingItemId: '1',
+          unitPrice: { amount: 1.2, currency: 'EUR' },
         },
         {
+          amount: 2,
+          brand: 'Brand',
           checked: true,
+          marketName: 'Market',
           name: 'Bread',
-          price: 2.345,
+          quantity: { amount: 1, unit: 'unit' },
           shoppingItemId: '2',
+          unitPrice: { amount: 2.35, currency: 'GBP' },
         },
-        { checked: true, name: 'Eggs', shoppingItemId: '3' },
+        {
+          amount: 1,
+          brand: 'Brand',
+          checked: true,
+          marketName: 'Market',
+          name: 'Eggs',
+          quantity: { amount: 6, unit: 'unit' },
+          shoppingItemId: '3',
+          unitPrice: { amount: 2, currency: 'EUR' },
+        },
       ],
     });
 
     expect(viewModel.listName).toBe('Groceries');
-    expect(viewModel.itemCount).toBe(3);
-    expect(viewModel.itemCountLabel).toBe('3 items');
-    expect(viewModel.progress.label).toBe('2 of 3 items found');
-    expect(viewModel.progress.percentage).toBeCloseTo(66.666);
-    expect(viewModel.checkedTotal).toBe('$2.35');
-    expect(viewModel.estimatedTotal).toBe('$3.55');
-    expect(viewModel.uncheckedSections).toHaveLength(1);
-    expect(viewModel.uncheckedSections[0].label).toBe('To buy');
-    expect(viewModel.uncheckedSections[0].items).toHaveLength(1);
-    expect(viewModel.uncheckedSections[0].items[0].badge).toEqual({
-      label: 'Item',
-      tone: 'item',
-    });
-    expect(viewModel.uncheckedSections[0].items[0].categorySection).toBe(
-      'To buy',
-    );
-    expect(viewModel.uncheckedSections[0].items[0].id).toBe('1');
-    expect(viewModel.uncheckedSections[0].items[0].lowStock).toBe(false);
-    expect(viewModel.uncheckedSections[0].items[0].name).toBe('Milk');
-    expect(viewModel.uncheckedSections[0].items[0].price).toBe('$1.20');
-    expect(viewModel.uncheckedSections[0].items[0].qty).toBe('1 liter');
-    expect(viewModel.checkedItems).toHaveLength(2);
-    expect(viewModel.checkedItems[0].id).toBe('2');
-    expect(viewModel.checkedItems[0].name).toBe('Bread');
-    expect(viewModel.checkedItems[0].price).toBe('$2.35');
-    expect(viewModel.checkedItems[1].id).toBe('3');
-    expect(viewModel.checkedItems[1].name).toBe('Eggs');
-    expect(viewModel.checkedItems[1].price).toBe('-');
-  });
-
-  it('uses a singular item count label', () => {
-    const viewModel = new ShoppingListViewModel({
-      products: [{ checked: false, name: 'Milk', shoppingItemId: '1' }],
-    });
-
-    expect(viewModel.itemCountLabel).toBe('1 item');
+    expect(viewModel.checkedTotal).toBe('€2.00 + £4.70');
+    expect(viewModel.progress.checkedCount).toBe(2);
+    expect(viewModel.progress.totalCount).toBe(3);
+    expect(viewModel.items.map(item => item.item.name)).toEqual([
+      'Milk',
+      'Bread',
+      'Eggs',
+    ]);
+    expect(viewModel.items.map(item => item.price)).toEqual([
+      '€3.60',
+      '£4.70',
+      '€2.00',
+    ]);
+    expect(viewModel.items[0].packageSize).toBe('0.75 l');
   });
 });
 

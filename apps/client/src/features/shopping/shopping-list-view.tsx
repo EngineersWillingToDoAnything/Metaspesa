@@ -1,5 +1,3 @@
-﻿import { DeleteItemConfirmationModal } from '@/app/(protected)/shopping/components/delete-item-confirmation-modal';
-
 import { ListHeader } from './list-header';
 import { ListNameDialog } from './list-name-dialog';
 import { ListRail } from './list-rail';
@@ -13,6 +11,10 @@ type Props = Readonly<ReturnType<typeof useShoppingListController>>;
 
 function ListContent({
   detailError,
+  handleCancelDeleteItem,
+  handleConfirmDeleteItem,
+  itemPendingDelete,
+  handleChangeItemAmount,
   handleRetryLoad,
   handleRequestDeleteItem,
   handleToggleItemChecked,
@@ -40,7 +42,11 @@ function ListContent({
   return (
     <ShoppingListDetail
       isUpdating={selectedListBusy}
+      itemPendingDelete={itemPendingDelete}
+      onCancelDeleteItem={handleCancelDeleteItem}
+      onConfirmDeleteItem={handleConfirmDeleteItem}
       viewModel={viewModel}
+      onChangeItemAmount={handleChangeItemAmount}
       onRequestDeleteItem={handleRequestDeleteItem}
       onToggleItemChecked={handleToggleItemChecked}
     />
@@ -49,13 +55,10 @@ function ListContent({
 
 export function ShoppingListView(props: Props) {
   const {
-    handleCancelDeleteItem,
-    handleConfirmDeleteItem,
     handleCreateList,
     handleEditListName,
     handleSelectList,
     isSavingName,
-    itemPendingDelete,
     listUnavailable,
     nameEditor,
     selectedListBusy,
@@ -93,13 +96,6 @@ export function ShoppingListView(props: Props) {
         onSelectList={handleSelectList}
       />
       <ListContent {...props} />
-      {itemPendingDelete && (
-        <DeleteItemConfirmationModal
-          itemName={itemPendingDelete}
-          onCancel={handleCancelDeleteItem}
-          onConfirm={handleConfirmDeleteItem}
-        />
-      )}
       {nameEditor && <ListNameDialog {...nameEditor} />}
     </div>
   );

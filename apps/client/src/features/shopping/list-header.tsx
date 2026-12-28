@@ -1,6 +1,7 @@
 ﻿import type { ShoppingListTabViewModel } from '@/lib/shopping-list';
 
 import { ListSwitcher } from './list-switcher';
+import { ShoppingIcon } from './shopping-icon';
 
 import styles from './shopping.module.css';
 
@@ -41,9 +42,7 @@ export function ListHeader({
           type="button"
           onClick={onEditListName}
         >
-          <span aria-hidden="true" className="material-symbols-outlined">
-            edit
-          </span>
+          <ShoppingIcon kind="edit" />
         </button>
       )}
     </header>

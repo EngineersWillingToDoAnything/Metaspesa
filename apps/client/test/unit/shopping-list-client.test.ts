@@ -40,7 +40,7 @@ describe('REST shopping client', () => {
     ]);
   });
 
-  it('maps REST item amount into displayed total price', async () => {
+  it('keeps package count, package size and price numeric and preserves currency', async () => {
     const fetcher = vi.fn().mockResolvedValue(
       jsonResponse({
         id: namedListId,
@@ -56,7 +56,7 @@ describe('REST shopping client', () => {
               name: 'Market',
             },
             productName: 'Milk',
-            quantity: { amount: 1, unit: 'l' },
+            quantity: { amount: 0.75, unit: 'l' },
             unitPrice: { amount: 1.25, currency: 'EUR' },
           },
         ],
@@ -74,11 +74,15 @@ describe('REST shopping client', () => {
       name: 'Weekly',
       products: [
         {
+          amount: 2,
+          brand: 'Brand',
           checked: true,
+          imageUrl: undefined,
+          marketName: 'Market',
           name: 'Milk',
-          price: 2.5,
-          quantity: '2 × 1 l',
+          quantity: { amount: 0.75, unit: 'l' },
           shoppingItemId,
+          unitPrice: { amount: 1.25, currency: 'EUR' },
         },
       ],
     });

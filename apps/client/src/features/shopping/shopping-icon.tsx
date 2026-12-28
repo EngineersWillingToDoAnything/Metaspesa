@@ -1,0 +1,26 @@
+const paths = {
+  check: 'm4 12 5 5L20 6',
+  edit: 'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
+  list: 'M3 10l9-7 9 7v11h-7v-6h-4v6H3z',
+  minus: 'M5 12h14',
+  plus: 'M5 12h14M12 5v14',
+  trash: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+} as const;
+
+export function ShoppingIcon({ kind }: Readonly<{ kind: keyof typeof paths }>) {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.7"
+      viewBox="0 0 24 24"
+      width="21"
+      height="21"
+    >
+      <path d={paths[kind]} />
+    </svg>
+  );
+}

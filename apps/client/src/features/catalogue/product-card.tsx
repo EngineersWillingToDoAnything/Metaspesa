@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { ProductPack } from '@/components/product-pack';
 
 import type {
   MarketProductFormatMessage,
@@ -27,26 +27,11 @@ export default function ProductCard({
 
   return (
     <article className={styles.product}>
-      <div
+      <ProductPack
         className={styles.pack}
-        data-unit={format.imageUrl ? undefined : quantity.unit.toLowerCase()}
-      >
-        {format.imageUrl ? (
-          <Image
-            fill
-            unoptimized
-            alt=""
-            sizes="(max-width: 767px) 50vw, 240px"
-            src={format.imageUrl}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className={styles.illustration}
-            data-quantity={packageQuantity}
-          />
-        )}
-      </div>
+        imageUrl={format.imageUrl}
+        quantity={quantity}
+      />
       <div className={styles.description}>
         {product.brand && <p className={styles.brand}>{product.brand}</p>}
         <h2>{product.name}</h2>

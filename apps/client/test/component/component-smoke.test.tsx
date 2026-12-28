@@ -37,10 +37,14 @@ describe('component smoke tests', () => {
             name: 'Groceries',
             products: [
               {
+                amount: 1,
+                brand: 'Brand',
                 checked: true,
+                marketName: 'Market',
                 name: 'Milk',
-                price: 1.25,
+                quantity: { amount: 1, unit: 'l' },
                 shoppingItemId: '1',
+                unitPrice: { amount: 1.25, currency: 'EUR' },
               },
             ],
           }}
@@ -51,7 +55,7 @@ describe('component smoke tests', () => {
     );
 
     expect(markup).toContain('Groceries');
-    expect(markup).toContain('1 item');
-    expect(markup).toContain('$1.25');
+    expect(markup).toContain('Checked estimate');
+    expect(markup).toContain('€1.25');
   });
 });

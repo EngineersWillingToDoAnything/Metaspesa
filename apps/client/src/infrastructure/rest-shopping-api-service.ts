@@ -77,11 +77,15 @@ export default class RestShoppingApiService {
       id: body.id,
       name: body.name ?? undefined,
       products: body.items.map(item => ({
+        amount: item.amount,
+        brand: item.brand,
         checked: item.checked,
+        imageUrl: item.imageUrl ?? undefined,
+        marketName: item.market.name,
         name: item.productName,
-        price: item.unitPrice.amount * item.amount,
-        quantity: `${item.amount} × ${item.quantity.amount} ${item.quantity.unit}`,
+        quantity: item.quantity,
         shoppingItemId: item.id,
+        unitPrice: item.unitPrice,
       })),
     };
   }
