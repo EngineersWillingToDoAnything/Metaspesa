@@ -76,6 +76,8 @@ class DeploymentTests(unittest.TestCase):
         self.pending: list[str] = []
         self.bad_images: set[str] = set()
         self.fail_migration = False
+        self.fail_browser: set[str] = set()
+        self.fail_recovery_history = False
         self.fail_pull = False
         self.fail_cron_apply = False
         self.create_temporary_list_during_drain = False
@@ -101,6 +103,18 @@ class DeploymentTests(unittest.TestCase):
         )
         self.enterContext(patch("subprocess.run", self.command))
         self.enterContext(patch("deployment.HTTPConnection", self.http))
+        (self.root / "browser-gate.json").write_text(
+            json.dumps(
+                {
+                    "origin": "https://ideapad.example.ts.net",
+                    "username": "release-shopper",
+                    "password": "test-password",
+                    "query": "Milk",
+                    "productFormatId": "a5bcdfda-3fef-4efb-901d-bc401737a0fd",
+                }
+            ),
+            encoding="utf-8",
+        )
         clock = iter(range(0, 100000, 61))
         self.enterContext(patch("deployment.time.monotonic", lambda: next(clock)))
         self.enterContext(patch("deployment.time.sleep"))
@@ -184,6 +198,22 @@ class DeploymentTests(unittest.TestCase):
     def command(
         self, args: list[str], **kwargs: Any
     ) -> subprocess.CompletedProcess[str]:
+        if args[3:5] == ["runuser", "-u"]:
+            phase = kwargs["env"]["METASPESA_BROWSER_PHASE"]
+            self.events.append(f"browser {phase}")
+            if phase != "capture":
+                recorded = self.state()
+                self.assertNotEqual(recorded["active"], recorded["attempt"]["target"])
+                self.assertNotEqual(
+                    recorded["rejected"], recorded["attempt"]["target"]["version"]
+                )
+            self.assertEqual(
+                kwargs["env"]["METASPESA_BROWSER_ORIGIN"],
+                "https://ideapad.example.ts.net",
+            )
+            if phase in self.fail_browser:
+                raise subprocess.CalledProcessError(1, args)
+            return subprocess.CompletedProcess(args, 0, "")
         if args[:3] == ["k3s", "crictl", "pull"]:
             self.events.append(f"pull {args[-1]}")
             if self.fail_pull:
@@ -210,6 +240,12 @@ class DeploymentTests(unittest.TestCase):
                 )
             case ("exec", "deployment/db"):
                 sql = rest[-1]
+                if (
+                    TABLE in sql
+                    and self.fail_recovery_history
+                    and "browser candidate" in self.events
+                ):
+                    raise subprocess.CalledProcessError(1, args)
                 if "shopping.shopping_lists" in sql and "count(" in sql.lower():
                     self.events.append("count temporary lists")
                 try:
@@ -499,8 +535,13 @@ class DeploymentTests(unittest.TestCase):
         self.adopt()
         target = self.publish("0.1.2")
         self.main([])
-        health_check, config, cron = self.events[-3:]
+        health_check, browser_check, config, cron = self.events[-4:]
         self.assertEqual(health_check, "GET /api/v1/markets")
+        self.assertEqual(browser_check, "browser candidate")
+        self.assertLess(
+            self.events.index("browser capture"),
+            self.events.index("migration Complete"),
+        )
         config_map = json.loads(config)
         self.assertEqual(config_map["data"]["scrape-mercadona.yaml"], SCRAPE)
         self.assertIn(config_map["metadata"]["name"], cron)
@@ -532,16 +573,19 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Restored and verified v0.1.1"):
             self.main([])
         self.assertEqual(self.images, MANIFEST["images"])
-        self.assertEqual(self.events[-2:], ["GET /auth/login", "GET /api/v1/markets"])
+        self.assertEqual(
+            self.events[-3:],
+            ["GET /auth/login", "GET /api/v1/markets", "browser recovery"],
+        )
         self.assertEqual(self.state()["rejected"], "0.1.2")
         self.events.clear()
         self.main([])
         self.assertEqual(self.events, [])
 
-    def test_health_failure_after_migration_requires_operator_review(self) -> None:
+    def test_browser_failure_after_migration_requires_operator_review(self) -> None:
         self.adopt()
         target = self.publish("0.1.2")
-        self.bad_images.add(target["images"]["server"])
+        self.fail_browser.add("candidate")
         self.pending = ["002_committed"]
         with self.assertRaisesRegex(RuntimeError, "migration history changed"):
             self.main([])
@@ -552,7 +596,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.state()["active"], MANIFEST)
         with self.assertRaisesRegex(RuntimeError, "Operator review required"):
             self.main([])
-        self.bad_images.clear()
+        self.fail_browser.clear()
         self.main(["--resolve", "v0.1.2"])
         self.assertEqual(self.state()["active"], target)
 
@@ -566,6 +610,68 @@ class DeploymentTests(unittest.TestCase):
             self.main([])
         with self.assertRaisesRegex(RuntimeError, "restoring previous images"):
             self.main([])
+
+    def test_browser_failure_rejects_candidate_only_after_https_recovery(self) -> None:
+        self.adopt()
+        self.publish("0.1.3")
+        self.fail_browser.add("candidate")
+        with self.assertRaisesRegex(RuntimeError, "Restored and verified v0.1.1"):
+            self.main([])
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(
+            self.events[-3:],
+            ["GET /auth/login", "GET /api/v1/markets", "browser recovery"],
+        )
+        self.assertFalse(any("kind: CronJob" in event for event in self.events))
+        self.assertEqual(self.state()["rejected"], "0.1.3")
+        self.metadata.clear()
+        self.publish("0.1.2")
+        self.events.clear()
+        self.main([])
+        self.assertEqual(self.events, [])
+
+    def test_unavailable_capture_leaves_the_serving_release_in_place(self) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_browser.add("capture")
+        with self.assertRaisesRegex(RuntimeError, "browser capture"):
+            self.main([])
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertEqual(self.jobs, {})
+        self.assertIsNone(self.state()["attempt"])
+
+    def test_failed_https_recovery_keeps_the_attempt_and_blocks_future_polls(
+        self,
+    ) -> None:
+        self.adopt()
+        self.publish("0.1.2")
+        self.fail_browser.update(("candidate", "recovery"))
+        with self.assertRaisesRegex(RuntimeError, "browser recovery"):
+            self.main([])
+        self.assertEqual(self.images, MANIFEST["images"])
+        self.assertIsNone(self.state()["rejected"])
+        self.assertEqual(self.state()["attempt"]["stage"], "verifying restored browser")
+        self.publish("0.1.3")
+        with self.assertRaisesRegex(RuntimeError, "Operator review required"):
+            self.main([])
+
+    def test_unreadable_history_after_browser_failure_blocks_without_restoring(
+        self,
+    ) -> None:
+        self.adopt()
+        target = self.publish("0.1.2")
+        self.fail_browser.add("candidate")
+        self.fail_recovery_history = True
+        with self.assertRaisesRegex(
+            RuntimeError, "migration history could not be verified"
+        ):
+            self.main([])
+        self.assertEqual(
+            self.images, {**target["images"], "console": MANIFEST["images"]["console"]}
+        )
+        self.assertNotIn("browser recovery", self.events)
+        self.assertIsNone(self.state()["rejected"])
+        self.assertIsNotNone(self.state()["attempt"])
 
     def test_resolving_to_release_without_scrape_removes_attempted_template(
         self,

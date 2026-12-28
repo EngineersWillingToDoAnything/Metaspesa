@@ -8,9 +8,10 @@ import time
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from string import Template
-from typing import Any, TypedDict, cast
+from typing import Any, NotRequired, TypedDict, cast
 from uuid import uuid4
 
+from browser_gate import verify_browser
 from release_images import VERSION, Manifest, version_key
 
 ROOT = Path(__file__).parent / "k3s"
@@ -36,9 +37,10 @@ class Attempt(TypedDict):
     target: Manifest
     job: str
     stage: str
-    history_before: str
+    history_before: str | None
     history_after: str | None
     api_replicas: int
+    browser_verified: NotRequired[bool]
 
 
 class State(TypedDict):
@@ -102,7 +104,15 @@ def query_database(sql: str) -> str:
 
 
 def history() -> str:
-    return query_database(HISTORY_SQL)
+    try:
+        result = query_database(HISTORY_SQL)
+        if not result.strip():
+            raise ValueError("the migration history is empty")
+        return result
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise RuntimeError(
+            "The migration history could not be verified. Operator review required."
+        ) from error
 
 
 def verify_named_list_rollback_target(
@@ -322,7 +332,6 @@ def deploy(
     replicas = int(deployment("server")["spec"]["replicas"])
     if replicas < 1:
         raise ValueError("Expected a serving API before deployment")
-    before = history()
     has_legacy_column = verify_no_active_temporary_lists(target["version"])
     removes_temporary_column = (
         target.get("requires_named_shopping_lists", False) and has_legacy_column
@@ -333,15 +342,19 @@ def deploy(
             f"requires planned maintenance. Use --maintenance v{target['version']}."
         )
     name = f"migrate-{target['version'].replace('.', '-')}-{uuid4().hex[:8]}"
+    verify_browser(path, name, "capture")
     attempt = Attempt(
         target=target,
         job=name,
-        stage="migration",
-        history_before=before,
+        stage="reading migration history",
+        history_before=None,
         history_after=None,
         api_replicas=replicas,
     )
     state["attempt"] = attempt
+    write_json(path, state)
+    before = history()
+    attempt.update(stage="migration", history_before=before)
     write_json(path, state)
     if maintenance:
         pause_writes()
@@ -357,12 +370,17 @@ def deploy(
             write_json(path, state)
             raise
     migrate(target, config, name)
+    attempt["stage"] = "reading post-migration history"
+    write_json(path, state)
     attempt["history_after"] = history()
     attempt["stage"] = "rollout"
     write_json(path, state)
     resume_replicas = replicas if maintenance else None
     try:
         switch_images(target, resume_replicas, client_first=removes_temporary_column)
+        attempt["stage"] = "verifying candidate browser"
+        write_json(path, state)
+        verify_browser(path, name, "candidate")
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         if before != attempt["history_after"] or before != history():
             raise RuntimeError(
@@ -371,6 +389,9 @@ def deploy(
         attempt["stage"] = "restoring previous images"
         write_json(path, state)
         switch_images(active, resume_replicas)
+        attempt["stage"] = "verifying restored browser"
+        write_json(path, state)
+        verify_browser(path, name, "recovery")
         state["rejected"] = target["version"]
         state["attempt"] = None
         write_json(path, state)
@@ -378,7 +399,7 @@ def deploy(
             f"Restored and verified v{active['version']}: {error}"
         ) from error
 
-    attempt["stage"] = "configuring ingestion"
+    attempt.update(stage="configuring ingestion", browser_verified=True)
     write_json(path, state)
     configure_scrape(target, scrape)
     state.update(active=target, previous=active, attempt=None, rejected=None)

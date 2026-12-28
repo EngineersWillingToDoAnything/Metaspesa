@@ -12,6 +12,7 @@ from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from browser_gate import verify_browser
 from deployment import (
     SCRAPE_CONFIG,
     State,
@@ -84,8 +85,12 @@ def pull(
             continue
         if version_key(version) <= version_key(active):
             break
-        if version == rejected and selected is None:
-            print(f"v{version} was already rolled back. Waiting for a newer release.")
+        if (
+            rejected is not None
+            and selected is None
+            and version_key(version) <= version_key(rejected)
+        ):
+            print(f"v{rejected} was already rolled back. Waiting for a newer release.")
             return None
         try:
             manifest = read_manifest(json.loads(fetch(f"{base}/manifest.json")))
@@ -154,10 +159,13 @@ def run(options: argparse.Namespace) -> None:
         target = attempt["target"]
         if options.resolve == f"v{target['version']}":
             wait_for_rollouts(target)
+            if not attempt.get("browser_verified"):
+                verify_browser(path, attempt["job"], "candidate")
             restore_scrape(target)
             state.update(active=target, previous=active, attempt=None, rejected=None)
         elif options.resolve == f"v{active['version']}":
             wait_for_rollouts(active)
+            verify_browser(path, attempt["job"], "recovery")
             if attempt["stage"] == "configuring ingestion":
                 restore_scrape(active)
             state.update(attempt=None, rejected=target["version"])
