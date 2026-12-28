@@ -1,17 +1,49 @@
 import { ListSwitcher } from '@/features/shopping/list-switcher';
+import { ShoppingIcon } from '@/features/shopping/shopping-icon';
 import Link from 'next/link';
 import type { Ref } from 'react';
 
 import { ShoppingListTabsViewModel } from '@/lib/shopping-list';
 import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
-import { shoppingListHref } from '@/lib/shopping-list/selection';
+import {
+  shoppingCheckoutHref,
+  shoppingListHref,
+} from '@/lib/shopping-list/selection';
 
 import type { CatalogueAddResult } from './use-catalogue-shopping-list';
 
 import styles from './catalogue.module.css';
 
+function CatalogueCheckout({
+  canCheckout,
+  listId,
+}: Readonly<{ canCheckout: boolean; listId: string }>) {
+  const label = (
+    <>
+      <ShoppingIcon kind="checkout" />
+      Checkout
+    </>
+  );
+  return canCheckout ? (
+    <Link
+      className={styles.checkout}
+      href={shoppingCheckoutHref(listId)}
+      prefetch={false}
+    >
+      {label}
+    </Link>
+  ) : (
+    <button className={styles.checkout} disabled type="button">
+      {label}
+    </button>
+  );
+}
+
 export function CatalogueListPicker({
   ref,
+  canCheckout,
+  hasCheckoutAvailabilityError,
+  onRetryCheckoutAvailability,
   onRetryRefresh,
   onSelect,
   pendingMessage,
@@ -20,6 +52,9 @@ export function CatalogueListPicker({
   summaries,
 }: Readonly<{
   ref?: Ref<HTMLElement>;
+  canCheckout: boolean;
+  hasCheckoutAvailabilityError: boolean;
+  onRetryCheckoutAvailability: () => void;
   onRetryRefresh: () => void;
   onSelect: (id: string) => void;
   pendingMessage?: string;
@@ -52,7 +87,22 @@ export function CatalogueListPicker({
       >
         Manage lists
       </Link>
+      {selectedId && selected && (
+        <CatalogueCheckout canCheckout={canCheckout} listId={selectedId} />
+      )}
       <div className={styles.listFeedback}>
+        {hasCheckoutAvailabilityError && (
+          <>
+            <p role="alert">Could not check checkout availability.</p>
+            <button
+              className={styles.listLink}
+              onClick={onRetryCheckoutAvailability}
+              type="button"
+            >
+              Retry checkout availability
+            </button>
+          </>
+        )}
         <output>
           {pendingMessage ?? (!result?.isError && result?.message)}
         </output>

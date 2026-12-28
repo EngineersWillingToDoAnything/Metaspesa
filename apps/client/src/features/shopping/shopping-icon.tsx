@@ -1,5 +1,7 @@
 const paths = {
+  back: 'M20 12H4m7-7-7 7 7 7',
   check: 'm4 12 5 5L20 6',
+  checkout: 'M2 4h3l3 12h11l3-9H6M10 20h-1M19 20h-1',
   edit: 'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
   list: 'M3 10l9-7 9 7v11h-7v-6h-4v6H3z',
   minus: 'M5 12h14',

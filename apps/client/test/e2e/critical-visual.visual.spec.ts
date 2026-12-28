@@ -1,7 +1,13 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { expect, test, type Page } from '@playwright/test';
 
-import { createShoppingList, registerAndLogin } from './e2e-helpers';
+import {
+  breadName,
+  createShoppingList,
+  milkName,
+  registerAndLogin,
+  seedShoppingList,
+} from './e2e-helpers';
 
 async function expectRenderedScreenshot(page: Page) {
   const screenshot = await page.screenshot({ fullPage: true });
@@ -51,13 +57,29 @@ test.describe('critical visual coverage', () => {
         animations: 'disabled',
       });
     });
+    test(`seeded Shopping detail at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      const listId = await seedShoppingList(page, {
+        milkChecked: true,
+        name: 'Weekly groceries',
+      });
+      await page.goto(`/shopping?listId=${listId}`);
+      await expect(
+        page.getByRole('button', { name: `Mark ${milkName} as unchecked` }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: `Mark ${breadName} as checked` }),
+      ).toBeVisible();
+      await page.mouse.move(0, 0);
+
+      await expect(page).toHaveScreenshot(
+        `shopping-detail-${viewport.width}.png`,
+        {
+          animations: 'disabled',
+        },
+      );
+    });
   }
-
-  test('shopping page', async ({ page }) => {
-    await page.goto('/shopping');
-
-    await expectRenderedScreenshot(page);
-  });
 
   test('evolution page', async ({ page }) => {
     await page.goto('/evolution');

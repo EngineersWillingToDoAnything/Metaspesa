@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ProductPageResponse } from '@/infrastructure/openapi_generated/types.gen';
-
-import { createShoppingList, registerAndLogin } from './e2e-helpers';
+import {
+  breadName,
+  milkName,
+  registerAndLogin,
+  seedShoppingList,
+} from './e2e-helpers';
 
 async function showListChoices(page: Page, mobile: boolean) {
   if (!mobile) return page.getByRole('navigation', { name: 'My lists' });
@@ -41,47 +44,96 @@ const viewports = [
   { height: 844, name: 'mobile', width: 390 },
 ];
 
-const milkName = 'Integration Milk 1L';
-const breadName = 'Integration Bread';
-const milkVolumeMl = 1000;
-
-async function seedShoppingList(page: Page) {
-  const listId = await createShoppingList(page, 'Groceries');
-  const response = await page.request.fetch('/api/v1/products', {
-    data: { query: 'Integration' },
-    method: 'QUERY',
-  });
-  expect(response.ok()).toBe(true);
-  const { items } = (await response.json()) as ProductPageResponse;
-  const milk = items
-    .find(product => product.name === milkName)
-    ?.formats.find(
-      format =>
-        format.quantity.amount === milkVolumeMl &&
-        format.quantity.unit === 'ml',
-    );
-  const bread = items.find(product => product.name === breadName)?.formats[0];
-  if (!milk || !bread) {
-    throw new Error('Missing milk or bread in the integration seed.');
-  }
-
-  const add = await page.request.post(
-    `/api/v1/shopping-lists/${listId}/items`,
-    {
-      data: {
-        items: [
-          { amount: 2, checked: false, productFormatId: milk.id },
-          { amount: 1, checked: false, productFormatId: bread.id },
-        ],
-      },
-      headers: { Origin: new URL(page.url()).origin },
-    },
-  );
-  expect(add.ok()).toBe(true);
-  return listId;
-}
+const checkoutAcceptedStatus = 202;
+const desktopSummaryBottom = 15;
+const mobileSummaryBottom = 67;
 
 for (const { height, name, width } of viewports) {
+  test(`a Shopper can submit checkout on ${name}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height, width });
+    await registerAndLogin(page);
+    const listId = await seedShoppingList(page);
+    await page.goto(`/shopping?listId=${listId}`);
+    const milk = page.getByRole('article', { name: milkName });
+    const markChecked = milk.getByRole('button', {
+      name: `Mark ${milkName} as checked`,
+    });
+    const checkoutAction = page.getByRole('button', {
+      exact: true,
+      name: 'Checkout',
+    });
+    await expect(checkoutAction).toBeDisabled();
+    const summary = page.getByRole('region', { name: 'Shopping summary' });
+    const summaryBox = await summary.boundingBox();
+    if (!summaryBox) throw new Error('The shopping summary is not visible.');
+    const bottomOffset =
+      name === 'mobile' ? mobileSummaryBottom : desktopSummaryBottom;
+    expect(height - summaryBox.y - summaryBox.height).toBeCloseTo(
+      bottomOffset,
+      0,
+    );
+
+    await markChecked.click();
+    await expect(checkoutAction).toBeEnabled();
+    await page.screenshot({
+      path: testInfo.outputPath('shopping-summary.png'),
+    });
+    await page.goto('/markets');
+    const catalogueCheckout = page.getByRole('link', {
+      exact: true,
+      name: 'Checkout',
+    });
+    await expect(catalogueCheckout).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('catalogue-checkout.png'),
+    });
+    await catalogueCheckout.click();
+    await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
+    const preview = page.getByRole('region', { name: 'Checked items' });
+    await expect(preview.getByText(milkName)).toBeVisible();
+    await expect(preview.getByText(breadName)).toHaveCount(0);
+    await expect(preview.getByText('2 × €1.25')).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('shopping-checkout.png'),
+    });
+
+    const checkout = page.waitForResponse(
+      response =>
+        new URL(response.url()).pathname ===
+          `/api/v1/shopping-lists/${listId}/checkouts` &&
+        response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    expect((await checkout).status()).toBe(checkoutAcceptedStatus);
+    await expect(
+      page.getByText('Checkout submitted', { exact: true }),
+    ).toBeVisible();
+
+    const checkPersistedList = async () => {
+      await expect(page).toHaveURL(
+        url => url.searchParams.get('listId') === listId,
+      );
+      await expect(
+        page.getByRole('heading', { name: 'Groceries' }),
+      ).toBeVisible();
+      await expect(page.getByText('0 of 2 checked')).toBeVisible();
+      await expect(markChecked).toBeEnabled();
+      await expect(checkoutAction).toBeDisabled();
+      await expect(
+        milk.getByRole('group', { name: `Package count for ${milkName}` }),
+      ).toHaveText('2');
+      const bread = page.getByRole('article', { name: breadName });
+      await expect(
+        bread.getByRole('group', { name: `Package count for ${breadName}` }),
+      ).toHaveText('1');
+    };
+    await checkPersistedList();
+    await page.reload();
+    await checkPersistedList();
+  });
+
   test(`a Shopper can edit persisted Shopping Items on ${name}`, async ({
     page,
   }, testInfo) => {
@@ -145,6 +197,54 @@ for (const { height, name, width } of viewports) {
     await expect(page.getByRole('article', { name: breadName })).toBeVisible();
   });
 }
+
+test('checkout stays disabled when returning to a list that is still submitting', async ({
+  page,
+}) => {
+  await registerAndLogin(page);
+  const listId = await seedShoppingList(page);
+  await page.goto(`/shopping?listId=${listId}`);
+  await page
+    .getByRole('button', { name: `Mark ${milkName} as checked` })
+    .click();
+  await page.getByRole('button', { exact: true, name: 'Checkout' }).click();
+
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(`**/shopping-lists/${listId}/checkouts`, async route => {
+    started.resolve();
+    await release.promise;
+    await route.continue();
+  });
+
+  try {
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    await started.promise;
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Catalogue' })
+      .click();
+    const picker = page.getByRole('complementary', {
+      name: 'Add to shopping list',
+    });
+    await expect(
+      picker.getByRole('button', { name: 'Checkout' }),
+    ).toBeDisabled();
+    await page
+      .getByRole('navigation', { name: 'My lists' })
+      .getByRole('link', { name: 'Groceries' })
+      .click();
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Checkout' }),
+    ).toBeDisabled();
+  } finally {
+    release.resolve();
+  }
+  await expect(
+    page.getByText('Checkout submitted', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('0 of 2 checked')).toBeVisible();
+});
 
 for (const { height, name: viewportName, width } of viewports) {
   test(`a Shopper can create, switch and rename lists on ${viewportName}`, async ({

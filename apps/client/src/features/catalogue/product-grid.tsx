@@ -144,10 +144,13 @@ export default function ProductGrid({
     <div ref={bodyRef} className={styles.catalogueBody}>
       <CatalogueListPicker
         ref={listPickerRef}
+        canCheckout={shopping.canCheckout}
+        hasCheckoutAvailabilityError={shopping.hasCheckoutAvailabilityError}
         pendingMessage={shopping.pendingMessage}
         result={shopping.result}
         selectedId={shopping.selectedId}
         summaries={summaries}
+        onRetryCheckoutAvailability={shopping.retryCheckoutAvailability}
         onRetryRefresh={shopping.retryRefresh}
         onSelect={shopping.setChoice}
       />

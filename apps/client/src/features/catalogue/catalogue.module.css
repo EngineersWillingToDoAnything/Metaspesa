@@ -218,6 +218,31 @@
   grid-column: 1 / -1;
 }
 
+.checkout {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-self: end;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-top: 0.625rem;
+  padding-inline: 0.75rem;
+  border-radius: 8px 4px 10px 5px;
+  background: var(--field-leaf);
+  box-shadow: 0 2px #113023;
+  color: var(--field-paper);
+  font-weight: 700;
+}
+
+.checkout:disabled {
+  opacity: 0.65;
+}
+
+.checkout[href]:hover {
+  filter: brightness(0.93);
+}
+
 .listFeedback {
   display: grid;
   grid-column: 1 / -1;
@@ -260,7 +285,16 @@
     position: fixed;
     z-index: 20;
     inset: auto 0.625rem var(--list-picker-offset);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     padding: 0.375rem 0.75rem;
+  }
+
+  .checkout {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 0.375rem;
+    margin-top: 0;
   }
 
   .listPicker[data-empty='true'],

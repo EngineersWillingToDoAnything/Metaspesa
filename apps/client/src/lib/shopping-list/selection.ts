@@ -27,3 +27,7 @@ export function defaultShoppingListId(
 export function shoppingListHref(id: string) {
   return `/shopping?${new URLSearchParams({ listId: id })}`;
 }
+
+export function shoppingCheckoutHref(id: string) {
+  return `${shoppingListHref(id)}&checkout=1`;
+}

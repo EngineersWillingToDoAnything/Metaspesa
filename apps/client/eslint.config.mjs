@@ -75,11 +75,20 @@ const eslintConfig = defineConfig([
       'test/**/*.tsx',
     ],
     languageOptions: { parserOptions: { projectService: true } },
-    rules: { '@typescript-eslint/no-deprecated': 'error' },
+    rules: {
+      '@typescript-eslint/no-deprecated': 'error',
+      '@typescript-eslint/require-array-sort-compare': [
+        'error',
+        { ignoreStringArrays: false },
+      ],
+    },
   },
   {
     files: ['src/features/**/*.tsx'],
-    rules: { 'jsx-a11y/prefer-tag-over-role': 'error' },
+    rules: {
+      'jsx-a11y/no-noninteractive-element-interactions': ['error', {}],
+      'jsx-a11y/prefer-tag-over-role': 'error',
+    },
   },
   globalIgnores([
     // Default ignores of eslint-config-next:

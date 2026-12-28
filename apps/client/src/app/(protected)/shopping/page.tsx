@@ -3,7 +3,7 @@ import ShopperAccessDenied from '@/features/identity/shopper-access-denied';
 import ShoppingLists from '@/features/shopping/shopping-lists';
 import type { Metadata } from 'next';
 
-import type { PageSearchParams } from '@/lib/search-params';
+import { stringParam, type PageSearchParams } from '@/lib/search-params';
 import { pageMetadata } from '@/lib/seo';
 import { loadShoppingListSummaries } from '@/lib/server/shopping-list-summaries';
 import { shoppingListIdParam } from '@/lib/shopping-list/selection';
@@ -22,6 +22,7 @@ export default async function ShoppingPage({
 }: Readonly<{ searchParams: Promise<PageSearchParams> }>) {
   const params = await searchParams;
   const selectedListId = shoppingListIdParam(params);
+  const checkout = stringParam(params, 'checkout') === '1';
   const destination = appDestination('/shopping', params) ?? '/shopping';
   const load = await loadForShopper(destination, shopping =>
     loadShoppingPage(
@@ -40,8 +41,11 @@ export default async function ShoppingPage({
   return (
     <ShoppingLists
       key={
-        selectedListId === undefined ? '/shopping' : `list:${selectedListId}`
+        selectedListId === undefined
+          ? '/shopping'
+          : `list:${selectedListId}:${checkout}`
       }
+      initialCheckout={checkout}
       initialSelectedListId={pageData.selectedListId}
       initialShoppingList={pageData.shoppingList}
       initialShoppingListSummaries={pageData.shoppingListSummaries}
