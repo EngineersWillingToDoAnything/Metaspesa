@@ -43,7 +43,6 @@ internal static class GetShoppingListEndpoint {
     return Results.Ok(new ShoppingListResponse(
       detail.Id,
       detail.ShoppingListName,
-      detail.IsTemporary,
       [.. detail.Items.Select(item => {
         ResponseItemFormat format = item.Format;
         MarketSummary market = item.Market;

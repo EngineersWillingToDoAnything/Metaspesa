@@ -16,11 +16,22 @@ public class CreateShoppingListHandlerTest {
     _handler = new Handler(_repository);
   }
 
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData(" \t ")]
+  public async Task Handle_RejectsMissingOrBlankName(string? name) {
+    var command = new Command(Guid.CreateVersion7(), name!);
+
+    await Assert.ThrowsAsync<InvalidShoppingListNameException>(
+      () => _handler.Handle(command, TestContext.Current.CancellationToken));
+  }
+
   [Fact]
   public async Task Handle_RejectsDuplicateNamedList() {
     var command = new Command(Guid.CreateVersion7(), "Weekly");
     _repository.ExistsAsync(command.UserUid,
-        command.ShoppingListName, TestContext.Current.CancellationToken)
+        "Weekly", TestContext.Current.CancellationToken)
       .Returns(true);
 
     async Task action() => await _handler.Handle(
@@ -31,9 +42,9 @@ public class CreateShoppingListHandlerTest {
 
   [Fact]
   public async Task Handle_SavesShoppingList_IfItDoesNotExist() {
-    var command = new Command(Guid.CreateVersion7(), "Weekly");
+    var command = new Command(Guid.CreateVersion7(), "  Weekly  ");
     _repository.ExistsAsync(Arg.Any<Guid>(),
-        Arg.Any<string?>(), TestContext.Current.CancellationToken)
+        Arg.Any<string>(), TestContext.Current.CancellationToken)
       .Returns(false);
 
     await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -41,7 +52,7 @@ public class CreateShoppingListHandlerTest {
     await _repository.Received(1).SaveAsync(
       Arg.Is<ShoppingList>(list =>
         list.IsOwnedBy(command.UserUid) &&
-        list.IsNamed(command.ShoppingListName)),
+        list.IsNamed("Weekly")),
       TestContext.Current.CancellationToken);
   }
 

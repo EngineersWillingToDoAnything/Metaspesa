@@ -20,8 +20,8 @@ public class GetShoppingListSummariesHandlerTest {
     // Arrange
     var ownerId = Guid.CreateVersion7();
     Response[] expected = [
-      new("Weekly", Guid.CreateVersion7(), false),
-      new(null, Guid.CreateVersion7(), true),
+      new("Weekly", Guid.CreateVersion7()),
+      new("Pantry", Guid.CreateVersion7()),
     ];
     _repository.GetByOwnerAsync(ownerId, TestContext.Current.CancellationToken)
       .Returns(expected);

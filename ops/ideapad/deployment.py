@@ -11,7 +11,7 @@ from string import Template
 from typing import Any, TypedDict, cast
 from uuid import uuid4
 
-from release_images import Manifest
+from release_images import VERSION, Manifest, version_key
 
 ROOT = Path(__file__).parent / "k3s"
 WORKLOADS = ("scraper", "server", "client")
@@ -19,6 +19,15 @@ HISTORY_SQL = 'SELECT * FROM public."__EFMigrationsHistory" ORDER BY "MigrationI
 TEMPORARY_LIST_COUNT_SQL = (
     "SELECT count(*) FROM shopping.shopping_lists "
     "WHERE is_temporary AND deleted_at IS NULL"
+)
+TEMPORARY_LIST_COLUMN_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema = 'shopping' AND table_name = 'shopping_lists' "
+    "AND column_name = 'is_temporary'"
+)
+UNNAMED_LIST_COUNT_SQL = (
+    "SELECT count(*) FROM shopping.shopping_lists "
+    "WHERE name IS NULL AND deleted_at IS NULL"
 )
 SCRAPE_CONFIG = "scrape-mercadona.yaml"
 
@@ -96,10 +105,40 @@ def history() -> str:
     return query_database(HISTORY_SQL)
 
 
-def verify_no_active_temporary_lists(version: str) -> None:
+def verify_named_list_rollback_target(
+    state_path: Path, active_version: str, target_version: str
+) -> None:
+    floor_path = state_path.with_name("named-list-rollback-floor")
     try:
-        count = query_database(TEMPORARY_LIST_COUNT_SQL).strip()
-    except (OSError, subprocess.SubprocessError) as error:
+        floor = floor_path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeError) as error:
+        raise RuntimeError(
+            f"Cannot deploy v{target_version}: could not confirm legacy frontend "
+            f"rollback retirement from {floor_path}: {error}"
+        ) from error
+    if not floor.startswith("v") or not VERSION.fullmatch(floor[1:]):
+        raise RuntimeError(
+            f"Cannot deploy v{target_version}: invalid legacy frontend rollback "
+            f"retirement record in {floor_path}. Expected a release tag vX.Y.Z."
+        )
+    if version_key(active_version) < version_key(floor[1:]):
+        raise RuntimeError(
+            f"Cannot deploy v{target_version}: the current rollback target "
+            f"v{active_version} predates {floor}, the first release approved "
+            "after legacy frontend rollback retirement."
+        )
+
+
+def verify_no_active_temporary_lists(version: str) -> bool:
+    try:
+        legacy_column = query_database(TEMPORARY_LIST_COLUMN_SQL).strip()
+        if legacy_column not in {"0", "1"}:
+            raise ValueError("unexpected database schema output")
+        has_legacy_column = legacy_column == "1"
+        count = query_database(
+            TEMPORARY_LIST_COUNT_SQL if has_legacy_column else UNNAMED_LIST_COUNT_SQL
+        ).strip()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise RuntimeError(
             f"Cannot deploy v{version}: could not verify the active temporary list count: "
             f"{error}"
@@ -114,6 +153,7 @@ def verify_no_active_temporary_lists(version: str) -> None:
             f"Cannot deploy v{version}: active temporary list count is {count}. "
             "Name the temporary lists in the current release before retrying."
         )
+    return has_legacy_column
 
 
 def deployment(name: str) -> dict[str, Any]:
@@ -250,8 +290,11 @@ def pause_writes() -> None:
         time.sleep(2)
 
 
-def switch_images(manifest: Manifest, resume_replicas: int | None) -> None:
-    for name in WORKLOADS:
+def switch_images(
+    manifest: Manifest, resume_replicas: int | None, *, client_first: bool = False
+) -> None:
+    workloads = ("scraper", "client", "server") if client_first else WORKLOADS
+    for name in workloads:
         kubectl(
             "set", "image", f"deployment/{name}", f"{name}={manifest['images'][name]}"
         )
@@ -271,12 +314,24 @@ def deploy(
     maintenance: bool,
 ) -> None:
     active = state["active"]
+    if target.get("requires_named_shopping_lists") and not active.get(
+        "requires_named_shopping_lists"
+    ):
+        verify_named_list_rollback_target(path, active["version"], target["version"])
     verify_images(active)
     replicas = int(deployment("server")["spec"]["replicas"])
     if replicas < 1:
         raise ValueError("Expected a serving API before deployment")
     before = history()
-    verify_no_active_temporary_lists(target["version"])
+    has_legacy_column = verify_no_active_temporary_lists(target["version"])
+    removes_temporary_column = (
+        target.get("requires_named_shopping_lists", False) and has_legacy_column
+    )
+    if removes_temporary_column and not maintenance:
+        raise RuntimeError(
+            f"Cannot deploy v{target['version']}: removing the temporary list column "
+            f"requires planned maintenance. Use --maintenance v{target['version']}."
+        )
     name = f"migrate-{target['version'].replace('.', '-')}-{uuid4().hex[:8]}"
     attempt = Attempt(
         target=target,
@@ -290,13 +345,24 @@ def deploy(
     write_json(path, state)
     if maintenance:
         pause_writes()
+    if removes_temporary_column:
+        try:
+            verify_no_active_temporary_lists(target["version"])
+        except RuntimeError:
+            attempt["stage"] = "restoring API after preflight"
+            write_json(path, state)
+            scale_api(replicas)
+            wait_for_rollouts(active)
+            state["attempt"] = None
+            write_json(path, state)
+            raise
     migrate(target, config, name)
     attempt["history_after"] = history()
     attempt["stage"] = "rollout"
     write_json(path, state)
     resume_replicas = replicas if maintenance else None
     try:
-        switch_images(target, resume_replicas)
+        switch_images(target, resume_replicas, client_first=removes_temporary_column)
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         if before != attempt["history_after"] or before != history():
             raise RuntimeError(

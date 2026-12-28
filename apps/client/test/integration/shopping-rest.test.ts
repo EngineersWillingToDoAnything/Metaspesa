@@ -10,8 +10,33 @@ import {
   restApiUrl,
 } from './rest-test-client';
 
-async function createShoppingClient(): Promise<RestShoppingApiService> {
-  const { token } = await registerAndLogin();
+const badRequestStatus = 400;
+const invalidListNames = [{}, { name: null }, { name: '' }, { name: ' \t\n ' }];
+
+async function expectInvalidListNames(
+  token: string,
+  path: string,
+  method: 'POST' | 'PATCH',
+) {
+  for (const data of invalidListNames) {
+    const response = await fetch(`${restApiUrl}${path}`, {
+      body: JSON.stringify(data),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      method,
+    });
+
+    expect(response.status).toBe(badRequestStatus);
+    await expect(response.json()).resolves.toMatchObject({
+      code: 'ShoppingList.Name.Invalid',
+    });
+  }
+}
+
+function shoppingClient(token: string): RestShoppingApiService {
   return new RestShoppingApiService(token, restApiUrl, (input, init) => {
     const headers = new Headers(init.headers);
     headers.set('Origin', 'http://localhost:3000');
@@ -19,8 +44,9 @@ async function createShoppingClient(): Promise<RestShoppingApiService> {
   });
 }
 
-async function createShoppingList(name?: string) {
-  const client = await createShoppingClient();
+async function createShoppingList(name: string) {
+  const { token } = await registerAndLogin();
+  const client = shoppingClient(token);
   const listId = await client.createShoppingList(name);
   return { client, listId };
 }
@@ -87,37 +113,51 @@ describeIfRest('shopping REST integration', () => {
     });
   });
 
-  it('creates an unnamed temporary shopping list', async () => {
-    const { client, listId } = await createShoppingList();
+  it('rejects missing, null, empty and whitespace-only list names', async () => {
+    const { token } = await registerAndLogin();
+
+    await expectInvalidListNames(token, '/shopping-lists', 'POST');
+  });
+
+  it('persists the trimmed name of a new list', async () => {
+    const { client, listId } = await createShoppingList(' \tWeekly\n ');
 
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
       id: listId,
-      name: undefined,
-      products: [],
+      name: 'Weekly',
     });
-  });
-
-  it('returns a created temporary shopping list in summaries', async () => {
-    const { client, listId } = await createShoppingList();
-
     await expect(client.getShoppingListSummaries()).resolves.toContainEqual({
       id: listId,
-      isTemporary: true,
-      name: undefined,
+      name: 'Weekly',
     });
   });
 
-  it('rejects a second temporary shopping list for the same shopper', async () => {
-    const { client } = await createShoppingList();
+  it('rejects missing, null and blank renames and preserves the saved name', async () => {
+    const { token } = await registerAndLogin();
+    const client = shoppingClient(token);
+    const listId = await client.createShoppingList('Weekly');
 
-    await expect(client.createShoppingList()).rejects.toMatchObject({
-      status: 409,
+    await expectInvalidListNames(token, `/shopping-lists/${listId}`, 'PATCH');
+    await expect(client.getShoppingList(listId)).resolves.toMatchObject({
+      name: 'Weekly',
+    });
+  });
+
+  it('returns 404 for a blank rename when the list does not exist', async () => {
+    const { token } = await registerAndLogin();
+    const client = shoppingClient(token);
+
+    await expect(
+      client.renameShoppingList(crypto.randomUUID(), ''),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.NotFound',
+      status: 404,
     });
   });
 
   it('adds a shopping item', async () => {
     const [product] = await getMarketProducts(1);
-    const { client, listId } = await createShoppingList();
+    const { client, listId } = await createShoppingList('Integration Add');
 
     await client.addItemsToList(listId, [product]);
 

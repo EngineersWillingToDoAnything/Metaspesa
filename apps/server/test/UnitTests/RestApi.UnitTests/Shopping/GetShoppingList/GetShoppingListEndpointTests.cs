@@ -40,7 +40,6 @@ public static class GetShoppingListEndpointTests {
     var expected = new ShoppingListResponse(
       ListId,
       "Weekly",
-      false,
       [new ShoppingItemResponse(
         FormatId,
         "Milk",
@@ -54,12 +53,12 @@ public static class GetShoppingListEndpointTests {
     Assert.Equivalent(expected, response.Value, strict: true);
   }
 
-  [Fact(DisplayName = "Maps temporary empty list to API response")]
-  public static async Task Get_MapsTemporaryEmptyList() {
+  [Fact(DisplayName = "Maps empty list to API response")]
+  public static async Task Get_MapsEmptyList() {
     IShoppingListRepository repository = Substitute.For<IShoppingListRepository>();
     repository.GetWithPricesAsync(
       OwnerUid, ListId, TestContext.Current.CancellationToken
-    ).Returns(new GetList.Response(ListId, null, []));
+    ).Returns(new GetList.Response(ListId, "Weekly", []));
 
     IResult result = await GetShoppingListEndpoint.GetAsync(
       ListId,
@@ -68,7 +67,7 @@ public static class GetShoppingListEndpointTests {
       TestContext.Current.CancellationToken);
 
     var response = (Ok<ShoppingListResponse>)result;
-    var expected = new ShoppingListResponse(ListId, null, true, []);
+    var expected = new ShoppingListResponse(ListId, "Weekly", []);
     Assert.Equivalent(expected, response.Value, strict: true);
   }
 

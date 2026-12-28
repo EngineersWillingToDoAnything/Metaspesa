@@ -26,15 +26,14 @@ export interface ShoppingItemMessage {
 }
 
 export interface ShoppingListMessage {
-  id?: string;
+  id: string;
   products: ShoppingItemMessage[];
-  name?: string;
+  name: string;
 }
 
 export interface ShoppingListSummaryMessage {
-  id?: string;
-  name?: string;
-  isTemporary?: boolean;
+  id: string;
+  name: string;
 }
 
 export interface ShoppingItemUpdateMessage {

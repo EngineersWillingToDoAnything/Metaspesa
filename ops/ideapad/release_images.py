@@ -1,7 +1,7 @@
 """Validate the exact image set before pulling or installing a release."""
 
 import re
-from typing import Any, TypedDict, cast
+from typing import Any, NotRequired, TypedDict, cast
 
 IMAGES = {
     "server": "gianluisdiana/metaspesa_rest_api",
@@ -17,6 +17,7 @@ class Manifest(TypedDict):
     version: str
     commit: str
     images: dict[str, str]
+    requires_named_shopping_lists: NotRequired[bool]
 
 
 def version_key(version: str) -> tuple[int, ...]:
@@ -35,9 +36,15 @@ def read_manifest(data: object) -> Manifest:
         raise ValueError("Invalid manifest version")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Invalid release commit")
-    return Manifest(
+    manifest = Manifest(
         version=version, commit=commit, images=pinned_images(data.get("images"))
     )
+    if "requires_named_shopping_lists" in data:
+        requires_names = data["requires_named_shopping_lists"]
+        if not isinstance(requires_names, bool):
+            raise ValueError("Invalid requires_named_shopping_lists manifest flag")
+        manifest["requires_named_shopping_lists"] = requires_names
+    return manifest
 
 
 def pinned_images(images: object) -> dict[str, str]:

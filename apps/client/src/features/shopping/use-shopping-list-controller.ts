@@ -50,7 +50,7 @@ const checkoutEmptyStatus = 409;
 export type ShoppingListSeed = Readonly<{
   initialCheckout?: boolean;
   initialSelectedListId?: string;
-  initialShoppingList: ShoppingListMessage;
+  initialShoppingList?: ShoppingListMessage;
   initialShoppingListSummaries: ShoppingListSummaryMessage[];
 }>;
 
@@ -95,7 +95,7 @@ export function useShoppingListController({
   const [details, setDetails] = useState(
     () =>
       new Map<string, CachedListDetail>(
-        initialSelectedListId
+        initialSelectedListId && initialShoppingList
           ? [[initialSelectedListId, { detail: { list: initialShoppingList } }]]
           : [],
       ),
@@ -305,7 +305,7 @@ export function useShoppingListController({
   async function refreshSavedList(id: string) {
     try {
       const list = await client.getShoppingList(id);
-      const summary = { id, isTemporary: !list.name, name: list.name };
+      const summary = { id, name: list.name };
       setDetail(id, { list });
       setSummaries(current => recordListSummary(current, summary));
       rail?.setSummaries(current =>
@@ -335,10 +335,9 @@ export function useShoppingListController({
 
   async function renameList(id: string, name: string) {
     const originalUrl = window.location.href;
-    const wasImplicitTemporaryList =
-      requestedListId === undefined && selectedSummary?.isTemporary;
+    const wasImplicitSelection = requestedListId === undefined;
     await client.renameShoppingList(id, name);
-    if (wasImplicitTemporaryList && window.location.href === originalUrl) {
+    if (wasImplicitSelection && window.location.href === originalUrl) {
       window.history.replaceState(null, '', shoppingListHref(id));
     }
     await refreshSavedList(id);

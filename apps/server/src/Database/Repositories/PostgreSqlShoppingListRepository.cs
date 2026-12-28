@@ -22,12 +22,11 @@ internal class PostgreSqlShoppingListRepository(
       .Where(list => list.Ownerships.Any(
         ownership => ownership.UserUid == ownerId) &&
         list.DeletedAt == null)
-      .OrderBy(list => list.Name == null)
-      .ThenBy(list => list.Name)
+      .OrderBy(list => list.Name)
+      .ThenBy(list => list.Id)
       .Select(list => new GetShoppingListSummaries.Response(
         list.Name,
-        list.Id,
-        list.IsTemporary
+        list.Id
       ))
       .ToListAsync(cancellationToken);
 
@@ -49,17 +48,13 @@ internal class PostgreSqlShoppingListRepository(
   }
 
   public async Task<bool> ExistsAsync(
-    Guid ownerId, string? name, CancellationToken cancellationToken
+    Guid ownerId, string name, CancellationToken cancellationToken
   ) {
     string? trimmedName = name?.Trim();
     return await context.ShoppingListOwnerships.AnyAsync(
       ownership => ownership.UserUid == ownerId &&
-        ownership.ShoppingList.DeletedAt == null && (
-        ownership.ShoppingList.Name == null && trimmedName == null ||
-        ownership.ShoppingList.Name != null &&
-        trimmedName != null &&
-        ownership.ShoppingList.Name == trimmedName
-      ),
+        ownership.ShoppingList.DeletedAt == null &&
+        ownership.ShoppingList.Name == trimmedName,
       cancellationToken);
   }
 
@@ -91,14 +86,13 @@ internal class PostgreSqlShoppingListRepository(
 
     await context.Database.ExecuteSqlAsync($"""
       INSERT INTO shopping.shopping_lists (
-        id, name, is_temporary, deleted_at
+        id, name, deleted_at
       )
       VALUES (
-        {state.Id}, {state.Name}, {state.IsTemporary}, {state.DeletedAt}
+        {state.Id}, {state.Name}, {state.DeletedAt}
       )
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
-        is_temporary = EXCLUDED.is_temporary,
         deleted_at = EXCLUDED.deleted_at;
 
       DELETE FROM shopping.shopping_list_ownerships

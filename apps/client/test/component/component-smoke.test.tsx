@@ -34,6 +34,7 @@ describe('component smoke tests', () => {
       <ToastProvider>
         <ShoppingLists
           initialShoppingList={{
+            id: '7',
             name: 'Groceries',
             products: [
               {

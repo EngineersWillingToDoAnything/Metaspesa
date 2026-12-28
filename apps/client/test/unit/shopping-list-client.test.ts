@@ -19,8 +19,8 @@ describe('REST shopping client', () => {
     const fetcher = vi.fn().mockResolvedValue(
       jsonResponse({
         items: [
-          { id: namedListId, isTemporary: false, name: 'Weekly' },
-          { id: '00000000-0000-7000-8000-000000000009', isTemporary: true },
+          { id: namedListId, name: 'Weekly' },
+          { id: '00000000-0000-7000-8000-000000000009', name: 'Pantry' },
         ],
       }),
     );
@@ -31,11 +31,10 @@ describe('REST shopping client', () => {
     );
 
     await expect(client.getShoppingListSummaries()).resolves.toEqual([
-      { id: namedListId, isTemporary: false, name: 'Weekly' },
+      { id: namedListId, name: 'Weekly' },
       {
         id: '00000000-0000-7000-8000-000000000009',
-        isTemporary: true,
-        name: undefined,
+        name: 'Pantry',
       },
     ]);
   });
@@ -44,7 +43,6 @@ describe('REST shopping client', () => {
     const fetcher = vi.fn().mockResolvedValue(
       jsonResponse({
         id: namedListId,
-        isTemporary: false,
         items: [
           {
             amount: 2,
@@ -149,12 +147,12 @@ describe('REST shopping client', () => {
     );
   });
 
-  it('exposes problem code for duplicate temporary list', async () => {
+  it('exposes problem code for a duplicate list name', async () => {
     const fetcher = vi.fn().mockResolvedValue(
       jsonResponse(
         {
-          code: 'ShoppingList.Temporary.AlreadyExists',
-          title: 'Temporary shopping list already exists',
+          code: 'ShoppingList.AlreadyExists',
+          title: 'Shopping list already exists',
         },
         httpStatus.conflict,
       ),
@@ -165,8 +163,8 @@ describe('REST shopping client', () => {
       fetcher,
     );
 
-    await expect(client.createShoppingList()).rejects.toMatchObject({
-      code: 'ShoppingList.Temporary.AlreadyExists',
+    await expect(client.createShoppingList('Weekly')).rejects.toMatchObject({
+      code: 'ShoppingList.AlreadyExists',
       status: httpStatus.conflict,
     });
   });

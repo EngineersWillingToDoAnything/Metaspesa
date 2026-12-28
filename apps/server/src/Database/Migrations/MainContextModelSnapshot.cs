@@ -13,14 +13,14 @@ namespace Metaspesa.Database.Migrations
     [DbContext(typeof(MainContext))]
     partial class MainContextModelSnapshot : ModelSnapshot
     {
-        public override string LastMigrationId => "20261207202714_TrackLastObservedOn";
+        public override string LastMigrationId => "20261228191408_RemoveTemporaryShoppingLists";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("Npgsql:CollationDefinition:reference_name", "und-u-ks-level2,und-u-ks-level2,icu,False")
-                .HasAnnotation("ProductVersion", "11.0.0")
+                .HasAnnotation("ProductVersion", "11.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -384,13 +384,8 @@ namespace Metaspesa.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
-                    b.Property<bool>("IsTemporary")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_temporary");
-
                     b.Property<string>("Name")
+                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
 
@@ -400,10 +395,6 @@ namespace Metaspesa.Database.Migrations
                     b.ToTable("shopping_lists", "shopping", t =>
                         {
                             t.HasComment("Shopping lists created by users, can be shared among multiple users");
-
-                            t.HasCheckConstraint("chk_saved_shopping_list_requires_name", "is_temporary = true OR name IS NOT NULL");
-
-                            t.HasCheckConstraint("chk_shopping_list_temporary_cannot_be_soft_deleted", "is_temporary = false OR deleted_at IS NULL");
                         });
                 });
 
