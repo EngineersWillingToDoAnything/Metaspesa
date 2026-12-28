@@ -1,6 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 
+import type { ProductPageResponse } from '@/infrastructure/openapi_generated/types.gen';
+
 export const password = 'SecurePass1!';
+export const milkName = 'Integration Milk 1L';
+export const breadName = 'Integration Bread';
+const milkVolumeMl = 1000;
 
 export function uniqueUsername(prefix: string) {
   return `${prefix}_${crypto.randomUUID().replaceAll('-', '_')}`;
@@ -44,4 +49,43 @@ export async function createShoppingList(page: Page, name: string) {
   });
   expect(response.ok()).toBe(true);
   return ((await response.json()) as { id: string }).id;
+}
+
+export async function seedShoppingList(
+  page: Page,
+  { milkChecked = false, name = 'Groceries' } = {},
+) {
+  const listId = await createShoppingList(page, name);
+  const response = await page.request.fetch('/api/v1/products', {
+    data: { query: 'Integration' },
+    method: 'QUERY',
+  });
+  expect(response.ok()).toBe(true);
+  const { items } = (await response.json()) as ProductPageResponse;
+  const milk = items
+    .find(product => product.name === milkName)
+    ?.formats.find(
+      format =>
+        format.quantity.amount === milkVolumeMl &&
+        format.quantity.unit === 'ml',
+    );
+  const bread = items.find(product => product.name === breadName)?.formats[0];
+  if (!milk || !bread) {
+    throw new Error('Missing milk or bread in the integration seed.');
+  }
+
+  const add = await page.request.post(
+    `/api/v1/shopping-lists/${listId}/items`,
+    {
+      data: {
+        items: [
+          { amount: 2, checked: milkChecked, productFormatId: milk.id },
+          { amount: 1, checked: false, productFormatId: bread.id },
+        ],
+      },
+      headers: { Origin: new URL(page.url()).origin },
+    },
+  );
+  expect(add.ok()).toBe(true);
+  return listId;
 }

@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ProductPageResponse } from '@/infrastructure/openapi_generated/types.gen';
-
-import { createShoppingList, registerAndLogin } from './e2e-helpers';
+import {
+  breadName,
+  milkName,
+  registerAndLogin,
+  seedShoppingList,
+} from './e2e-helpers';
 
 async function showListChoices(page: Page, mobile: boolean) {
   if (!mobile) return page.getByRole('navigation', { name: 'My lists' });
@@ -41,48 +44,9 @@ const viewports = [
   { height: 844, name: 'mobile', width: 390 },
 ];
 
-const milkName = 'Integration Milk 1L';
-const breadName = 'Integration Bread';
-const milkVolumeMl = 1000;
 const checkoutAcceptedStatus = 202;
 const desktopSummaryBottom = 15;
 const mobileSummaryBottom = 67;
-
-async function seedShoppingList(page: Page) {
-  const listId = await createShoppingList(page, 'Groceries');
-  const response = await page.request.fetch('/api/v1/products', {
-    data: { query: 'Integration' },
-    method: 'QUERY',
-  });
-  expect(response.ok()).toBe(true);
-  const { items } = (await response.json()) as ProductPageResponse;
-  const milk = items
-    .find(product => product.name === milkName)
-    ?.formats.find(
-      format =>
-        format.quantity.amount === milkVolumeMl &&
-        format.quantity.unit === 'ml',
-    );
-  const bread = items.find(product => product.name === breadName)?.formats[0];
-  if (!milk || !bread) {
-    throw new Error('Missing milk or bread in the integration seed.');
-  }
-
-  const add = await page.request.post(
-    `/api/v1/shopping-lists/${listId}/items`,
-    {
-      data: {
-        items: [
-          { amount: 2, checked: false, productFormatId: milk.id },
-          { amount: 1, checked: false, productFormatId: bread.id },
-        ],
-      },
-      headers: { Origin: new URL(page.url()).origin },
-    },
-  );
-  expect(add.ok()).toBe(true);
-  return listId;
-}
 
 for (const { height, name, width } of viewports) {
   test(`a Shopper can submit checkout on ${name}`, async ({

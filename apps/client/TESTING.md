@@ -66,6 +66,12 @@ For Catalogue UI changes, compare the [Field Notes v9 reference views](design-re
 pnpm run test:browser --project=firefox-visual critical-visual.visual.spec.ts -g 'seeded Catalogue'
 ```
 
+For Shopping detail changes, compare the rendered list with the agreed prototype revision at 390 × 844 and 1440 × 900 before review. Run the seeded screenshot comparisons on Windows so Firefox uses the checked-in Windows baselines.
+
+```powershell
+pnpm run test:browser --project=firefox-visual critical-visual.visual.spec.ts -g 'seeded Shopping detail'
+```
+
 ## Static analysis
 
 For a file-scoped report with rule IDs and line numbers, run `pnpm exec eslint --format json <changed-files>`. For findings specific to SonarQube for IDE, open the changed file in VS Code and filter Problems to that file before copying the findings.
