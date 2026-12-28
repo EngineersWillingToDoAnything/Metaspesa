@@ -42,6 +42,8 @@ function CatalogueCheckout({
 export function CatalogueListPicker({
   ref,
   canCheckout,
+  hasCheckoutAvailabilityError,
+  onRetryCheckoutAvailability,
   onRetryRefresh,
   onSelect,
   pendingMessage,
@@ -51,6 +53,8 @@ export function CatalogueListPicker({
 }: Readonly<{
   ref?: Ref<HTMLElement>;
   canCheckout: boolean;
+  hasCheckoutAvailabilityError: boolean;
+  onRetryCheckoutAvailability: () => void;
   onRetryRefresh: () => void;
   onSelect: (id: string) => void;
   pendingMessage?: string;
@@ -87,6 +91,18 @@ export function CatalogueListPicker({
         <CatalogueCheckout canCheckout={canCheckout} listId={selectedId} />
       )}
       <div className={styles.listFeedback}>
+        {hasCheckoutAvailabilityError && (
+          <>
+            <p role="alert">Could not check checkout availability.</p>
+            <button
+              className={styles.listLink}
+              onClick={onRetryCheckoutAvailability}
+              type="button"
+            >
+              Retry checkout availability
+            </button>
+          </>
+        )}
         <output>
           {pendingMessage ?? (!result?.isError && result?.message)}
         </output>

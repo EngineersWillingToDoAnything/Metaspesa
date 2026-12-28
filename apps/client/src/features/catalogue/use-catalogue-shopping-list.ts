@@ -24,8 +24,7 @@ const conflictStatus = 409;
 type ListTarget = { id: string; name: string };
 type CheckoutAvailability = {
   activity: ReturnType<typeof getCheckoutActivity>;
-  canCheckout: boolean;
-};
+} & ({ canCheckout: boolean } | { failed: true });
 
 export type CatalogueAddResult = {
   message: string;
@@ -51,13 +50,23 @@ export function useCatalogueShoppingList(
   const [availability, setAvailability] = useState(
     () => new Map<string, CheckoutAvailability>(),
   );
+  const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
   const selectedAvailability = selectedId
     ? availability.get(selectedId)
     : undefined;
-  const canCheckout =
+  const currentAvailability =
+    selectedAvailability?.activity === checkoutActivity
+      ? selectedAvailability
+      : undefined;
+  const hasCheckoutAvailabilityError = Boolean(
+    currentAvailability && 'failed' in currentAvailability,
+  );
+  const canCheckout = Boolean(
     !checkoutActivity.pending &&
-    selectedAvailability?.activity === checkoutActivity &&
-    selectedAvailability.canCheckout;
+    currentAvailability &&
+    'canCheckout' in currentAvailability &&
+    currentAvailability.canCheckout,
+  );
 
   const rememberCheckoutAvailability = useCallback(
     (
@@ -91,11 +100,43 @@ export function useCatalogueShoppingList(
           rememberCheckoutAvailability(selectedId, list, checkoutActivity);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active && getCheckoutActivity(selectedId) === checkoutActivity) {
+          setAvailability(current => {
+            const previous = current.get(selectedId);
+            if (
+              previous?.activity === checkoutActivity &&
+              'canCheckout' in previous
+            ) {
+              return current;
+            }
+            return new Map(current).set(selectedId, {
+              activity: checkoutActivity,
+              failed: true,
+            });
+          });
+        }
+      });
     return () => {
       active = false;
     };
-  }, [checkoutActivity, client, rememberCheckoutAvailability, selectedId]);
+  }, [
+    availabilityAttempt,
+    checkoutActivity,
+    client,
+    rememberCheckoutAvailability,
+    selectedId,
+  ]);
+
+  function retryCheckoutAvailability() {
+    if (!selectedId || !hasCheckoutAvailabilityError) return;
+    setAvailability(current => {
+      const updated = new Map(current);
+      updated.delete(selectedId);
+      return updated;
+    });
+    setAvailabilityAttempt(attempt => attempt + 1);
+  }
 
   function add(formatId: string) {
     if (!selectedId) return;
@@ -181,8 +222,10 @@ export function useCatalogueShoppingList(
   return {
     add,
     canCheckout,
+    hasCheckoutAvailabilityError,
     pendingMessage,
     result,
+    retryCheckoutAvailability,
     retryRefresh,
     selectedId,
     setChoice,

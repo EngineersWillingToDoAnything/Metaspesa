@@ -78,7 +78,65 @@ describe('product grid component', () => {
       .mockReset()
       .mockResolvedValue(page([product('Whole Milk')]));
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('retries checkout availability with a read and enables Checkout only after it succeeds', async () => {
+    const listId = '00000000-0000-7000-8000-000000000007';
+    const itemId = '00000000-0000-7000-8000-000000000001';
+    const pending = Promise.withResolvers<Response>();
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Connection lost'))
+      .mockReturnValueOnce(pending.promise);
+    vi.stubGlobal('fetch', fetcher);
+
+    render(
+      <ProductGrid shoppingListSummaries={[{ id: listId, name: 'Weekly' }]} />,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not check checkout availability.',
+    );
+    expect(screen.getByRole('button', { name: 'Checkout' })).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retry checkout availability' }),
+    );
+    expect(screen.getByRole('button', { name: 'Checkout' })).toBeDisabled();
+
+    pending.resolve(
+      Response.json({
+        id: listId,
+        isTemporary: false,
+        items: [
+          {
+            amount: 1,
+            brand: 'Brand',
+            checked: true,
+            id: itemId,
+            market: { id: itemId, name: 'Market' },
+            productName: 'Milk',
+            quantity: { amount: 1, unit: 'l' },
+            unitPrice: { amount: 1, currency: 'EUR' },
+          },
+        ],
+        name: 'Weekly',
+      }),
+    );
+
+    expect(
+      await screen.findByRole('link', { name: 'Checkout' }),
+    ).toHaveAttribute('href', `/shopping?listId=${listId}&checkout=1`);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.map(([url, init]) => [url, init.method])).toEqual(
+      [
+        [expect.stringMatching(`/shopping-lists/${listId}$`), 'GET'],
+        [expect.stringMatching(`/shopping-lists/${listId}$`), 'GET'],
+      ],
+    );
+  });
 
   it('lets a Shopper switch from the default list to a named destination', async () => {
     render(

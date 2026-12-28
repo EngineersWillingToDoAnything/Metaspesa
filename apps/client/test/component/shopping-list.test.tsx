@@ -37,13 +37,13 @@ function jsonResponse(body: unknown, status: number = httpStatus.ok): Response {
   });
 }
 
-function renderShoppingList(includePantry = false) {
-  render(
+function renderShoppingList(includePantry = false, seedListId = listId) {
+  return render(
     <ToastProvider>
       <ShoppingLists
-        initialSelectedListId={listId}
+        initialSelectedListId={seedListId}
         initialShoppingList={{
-          id: listId,
+          id: seedListId,
           name: 'Groceries',
           products: [
             {
@@ -69,7 +69,7 @@ function renderShoppingList(includePantry = false) {
           ],
         }}
         initialShoppingListSummaries={[
-          { id: listId, isTemporary: false, name: 'Groceries' },
+          { id: seedListId, isTemporary: false, name: 'Groceries' },
           ...(includePantry
             ? [{ id: pantryListId, isTemporary: false, name: 'Pantry' }]
             : []),
@@ -117,6 +117,7 @@ describe('shopping list component', () => {
   });
 
   it('requires a fresh list before checkout can be retried after an uncertain submission', async () => {
+    const uncertainListId = '00000000-0000-7000-8000-000000000010';
     const refresh = Promise.withResolvers<Response>();
     const fetcher = vi
       .fn()
@@ -124,7 +125,7 @@ describe('shopping list component', () => {
       .mockReturnValueOnce(refresh.promise);
     vi.stubGlobal('fetch', fetcher);
     const user = userEvent.setup();
-    renderShoppingList();
+    renderShoppingList(false, uncertainListId);
 
     await user.click(screen.getByRole('button', { name: 'Checkout' }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
@@ -147,6 +148,70 @@ describe('shopping list component', () => {
     expect(
       screen.queryByRole('button', { name: 'Checkout' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('requires a same-list read when returning with a seed from before a failed checkout refresh', async () => {
+    const returningListId = '00000000-0000-7000-8000-000000000011';
+    const refresh = Promise.withResolvers<Response>();
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Connection lost'))
+      .mockReturnValueOnce(refresh.promise)
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: pantryListId,
+          isTemporary: false,
+          items: [],
+          name: 'Pantry',
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: returningListId,
+          isTemporary: false,
+          items: [],
+          name: 'Groceries',
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    const shopping = renderShoppingList(false, returningListId);
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    shopping.unmount();
+    await act(() => {
+      refresh.reject(new TypeError('Connection lost'));
+      return refresh.promise.catch(() => undefined);
+    });
+
+    renderShoppingList(false, returningListId);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Reload it before trying again.',
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Checkout' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry loading list' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load this shopping list.',
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Checkout' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry loading list' }),
+    );
+    expect(await screen.findByText('No products yet')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Checkout' })).toBeDisabled();
+    expect(fetcher.mock.calls.map(([, init]) => init.method)).toEqual([
+      'POST',
+      'GET',
+      'GET',
+      'GET',
+    ]);
   });
 
   it('refreshes checkout after another client has already cleared the checks', async () => {
