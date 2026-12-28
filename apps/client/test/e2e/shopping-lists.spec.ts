@@ -44,6 +44,9 @@ const viewports = [
 const milkName = 'Integration Milk 1L';
 const breadName = 'Integration Bread';
 const milkVolumeMl = 1000;
+const checkoutAcceptedStatus = 202;
+const desktopSummaryBottom = 15;
+const mobileSummaryBottom = 67;
 
 async function seedShoppingList(page: Page) {
   const listId = await createShoppingList(page, 'Groceries');
@@ -82,6 +85,91 @@ async function seedShoppingList(page: Page) {
 }
 
 for (const { height, name, width } of viewports) {
+  test(`a Shopper can submit checkout on ${name}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ height, width });
+    await registerAndLogin(page);
+    const listId = await seedShoppingList(page);
+    await page.goto(`/shopping?listId=${listId}`);
+    const milk = page.getByRole('article', { name: milkName });
+    const markChecked = milk.getByRole('button', {
+      name: `Mark ${milkName} as checked`,
+    });
+    const checkoutAction = page.getByRole('button', {
+      exact: true,
+      name: 'Checkout',
+    });
+    await expect(checkoutAction).toBeDisabled();
+    const summary = page.getByRole('region', { name: 'Shopping summary' });
+    const summaryBox = await summary.boundingBox();
+    if (!summaryBox) throw new Error('The shopping summary is not visible.');
+    const bottomOffset =
+      name === 'mobile' ? mobileSummaryBottom : desktopSummaryBottom;
+    expect(height - summaryBox.y - summaryBox.height).toBeCloseTo(
+      bottomOffset,
+      0,
+    );
+
+    await markChecked.click();
+    await expect(checkoutAction).toBeEnabled();
+    await page.screenshot({
+      path: testInfo.outputPath('shopping-summary.png'),
+    });
+    await page.goto('/markets');
+    const catalogueCheckout = page.getByRole('link', {
+      exact: true,
+      name: 'Checkout',
+    });
+    await expect(catalogueCheckout).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('catalogue-checkout.png'),
+    });
+    await catalogueCheckout.click();
+    await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
+    const preview = page.getByRole('region', { name: 'Checked items' });
+    await expect(preview.getByText(milkName)).toBeVisible();
+    await expect(preview.getByText(breadName)).toHaveCount(0);
+    await expect(preview.getByText('2 × €1.25')).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('shopping-checkout.png'),
+    });
+
+    const checkout = page.waitForResponse(
+      response =>
+        new URL(response.url()).pathname ===
+          `/api/v1/shopping-lists/${listId}/checkouts` &&
+        response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Confirm' }).click();
+    expect((await checkout).status()).toBe(checkoutAcceptedStatus);
+    await expect(
+      page.getByText('Checkout submitted', { exact: true }),
+    ).toBeVisible();
+
+    const checkPersistedList = async () => {
+      await expect(page).toHaveURL(
+        url => url.searchParams.get('listId') === listId,
+      );
+      await expect(
+        page.getByRole('heading', { name: 'Groceries' }),
+      ).toBeVisible();
+      await expect(page.getByText('0 of 2 checked')).toBeVisible();
+      await expect(markChecked).toBeEnabled();
+      await expect(checkoutAction).toBeDisabled();
+      await expect(
+        milk.getByRole('group', { name: `Package count for ${milkName}` }),
+      ).toHaveText('2');
+      const bread = page.getByRole('article', { name: breadName });
+      await expect(
+        bread.getByRole('group', { name: `Package count for ${breadName}` }),
+      ).toHaveText('1');
+    };
+    await checkPersistedList();
+    await page.reload();
+    await checkPersistedList();
+  });
+
   test(`a Shopper can edit persisted Shopping Items on ${name}`, async ({
     page,
   }, testInfo) => {

@@ -18,6 +18,8 @@ import {
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
+const checkoutAcceptedStatus = 202;
+
 const shoppingSummarySchema = zShoppingListCollectionResponse.extend({
   items: z.array(
     zShoppingListCollectionResponse.shape.items.element.extend({
@@ -143,6 +145,9 @@ export default class RestShoppingApiService {
       `/shopping-lists/${listId}/checkouts`,
       'POST',
     );
+    if (response.status !== checkoutAcceptedStatus) {
+      throw new Error(`Unexpected checkout response (${response.status}).`);
+    }
     return zCheckoutShoppingListResponse.parse(await response.json())
       .checkoutId;
   }

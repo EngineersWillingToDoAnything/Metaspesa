@@ -165,18 +165,30 @@ describeIfRest('shopping REST integration', () => {
   });
 
   it('checks out checked items and clears their checked state', async () => {
-    const [product] = await getMarketProducts(1);
+    const products = await getMarketProducts(2);
     const { client, listId } = await createShoppingList('Integration Checkout');
-    await client.addItemsToList(listId, [product]);
-    const [item] = (await client.getShoppingList(listId)).products;
+    await client.addItemsToList(listId, products);
+    const [item, uncheckedItem] = (await client.getShoppingList(listId))
+      .products;
     await client.updateItem(listId, item.shoppingItemId, {
+      amount: 3,
       checked: true,
     });
 
-    await client.checkoutShoppingList(listId);
+    await expect(client.checkoutShoppingList(listId)).resolves.toEqual(
+      expect.any(String),
+    );
 
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
-      products: [{ ...item, checked: false }],
+      id: listId,
+      products: expect.arrayContaining([
+        { ...item, amount: 3, checked: false },
+        uncheckedItem,
+      ]),
+    });
+    await expect(client.checkoutShoppingList(listId)).rejects.toMatchObject({
+      code: 'Checkout.Empty',
+      status: 409,
     });
   });
 });

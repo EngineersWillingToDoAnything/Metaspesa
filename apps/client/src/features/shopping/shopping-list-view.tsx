@@ -1,3 +1,4 @@
+import { CheckoutReview } from './checkout-review';
 import { ListHeader } from './list-header';
 import { ListNameDialog } from './list-name-dialog';
 import { ListRail } from './list-rail';
@@ -13,6 +14,7 @@ function ListContent({
   detailError,
   handleCancelDeleteItem,
   handleConfirmDeleteItem,
+  handleOpenCheckout,
   itemPendingDelete,
   handleChangeItemAmount,
   handleRetryLoad,
@@ -44,6 +46,7 @@ function ListContent({
       isUpdating={selectedListBusy}
       itemPendingDelete={itemPendingDelete}
       onCancelDeleteItem={handleCancelDeleteItem}
+      onCheckout={handleOpenCheckout}
       onConfirmDeleteItem={handleConfirmDeleteItem}
       viewModel={viewModel}
       onChangeItemAmount={handleChangeItemAmount}
@@ -85,17 +88,28 @@ export function ShoppingListView(props: Props) {
           create a new list.
         </p>
       )}
-      <ListHeader
-        canEdit={Boolean(viewModel)}
-        isBusy={selectedListBusy}
-        isSavingName={isSavingName}
-        label={title}
-        tabs={tabs}
-        onCreateList={handleCreateList}
-        onEditListName={handleEditListName}
-        onSelectList={handleSelectList}
-      />
-      <ListContent {...props} />
+      {props.checkoutOpen && viewModel ? (
+        <CheckoutReview
+          isSubmitting={selectedListBusy}
+          onBack={props.handleCloseCheckout}
+          onSubmit={props.handleSubmitCheckout}
+          viewModel={viewModel}
+        />
+      ) : (
+        <>
+          <ListHeader
+            canEdit={Boolean(viewModel)}
+            isBusy={selectedListBusy}
+            isSavingName={isSavingName}
+            label={title}
+            tabs={tabs}
+            onCreateList={handleCreateList}
+            onEditListName={handleEditListName}
+            onSelectList={handleSelectList}
+          />
+          <ListContent {...props} />
+        </>
+      )}
       {nameEditor && <ListNameDialog {...nameEditor} />}
     </div>
   );

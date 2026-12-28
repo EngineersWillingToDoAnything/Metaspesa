@@ -1,14 +1,60 @@
 import { ListSwitcher } from '@/features/shopping/list-switcher';
+import { ShoppingIcon } from '@/features/shopping/shopping-icon';
 import Link from 'next/link';
-import type { Ref } from 'react';
+import { useEffect, useState, type Ref } from 'react';
 
-import { ShoppingListTabsViewModel } from '@/lib/shopping-list';
+import {
+  ShoppingListClient,
+  ShoppingListTabsViewModel,
+} from '@/lib/shopping-list';
 import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
-import { shoppingListHref } from '@/lib/shopping-list/selection';
+import {
+  shoppingCheckoutHref,
+  shoppingListHref,
+} from '@/lib/shopping-list/selection';
 
 import type { CatalogueAddResult } from './use-catalogue-shopping-list';
 
 import styles from './catalogue.module.css';
+
+function CatalogueCheckout({ listId }: Readonly<{ listId: string }>) {
+  const [canCheckout, setCanCheckout] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void new ShoppingListClient().getShoppingList(listId).then(
+      list => {
+        if (active) setCanCheckout(list.products.some(item => item.checked));
+      },
+      () => {
+        if (active) setCanCheckout(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [listId]);
+
+  const label = (
+    <>
+      <ShoppingIcon kind="checkout" />
+      Checkout
+    </>
+  );
+  return canCheckout ? (
+    <Link
+      className={styles.checkout}
+      href={shoppingCheckoutHref(listId)}
+      prefetch={false}
+    >
+      {label}
+    </Link>
+  ) : (
+    <button className={styles.checkout} disabled type="button">
+      {label}
+    </button>
+  );
+}
 
 export function CatalogueListPicker({
   ref,
@@ -52,6 +98,9 @@ export function CatalogueListPicker({
       >
         Manage lists
       </Link>
+      {selectedId && selected && (
+        <CatalogueCheckout key={selectedId} listId={selectedId} />
+      )}
       <div className={styles.listFeedback}>
         <output>
           {pendingMessage ?? (!result?.isError && result?.message)}

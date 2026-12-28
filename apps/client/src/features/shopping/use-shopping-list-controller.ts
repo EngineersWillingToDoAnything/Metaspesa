@@ -4,6 +4,7 @@ import { useToast } from '@/app/(protected)/components/toast-provider';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
 import {
   ShoppingListClient,
   ShoppingListTabsViewModel,
@@ -28,7 +29,17 @@ type ListNameEditor =
 type ListDetail = { list: ShoppingListMessage } | { error: string };
 type PendingDeletion = { listId: string; name: string; shoppingItemId: string };
 
+const checkoutRejectedStatus = {
+  badRequest: 400,
+  forbidden: 403,
+  notFound: 404,
+  unauthorized: 401,
+};
+const checkoutRejectedStatuses = new Set(Object.values(checkoutRejectedStatus));
+const checkoutEmptyStatus = 409;
+
 export type ShoppingListSeed = Readonly<{
+  initialCheckout?: boolean;
   initialSelectedListId?: string;
   initialShoppingList: ShoppingListMessage;
   initialShoppingListSummaries: ShoppingListSummaryMessage[];
@@ -46,6 +57,7 @@ function openList(id: string) {
 }
 
 export function useShoppingListController({
+  initialCheckout,
   initialSelectedListId,
   initialShoppingList,
   initialShoppingListSummaries,
@@ -67,6 +79,9 @@ export function useShoppingListController({
     new Set(),
   );
   const [itemPendingDelete, setItemPendingDelete] = useState<PendingDeletion>();
+  const [checkoutListId, setCheckoutListId] = useState(
+    initialCheckout ? initialSelectedListId : undefined,
+  );
   const [editor, setEditor] = useState<ListNameEditor>();
   const [nameDraft, setNameDraft] = useState('');
   const [nameError, setNameError] = useState<string>();
@@ -130,6 +145,73 @@ export function useShoppingListController({
     } finally {
       writesInFlight.current.delete(id);
       setWritingLists(new Set(writesInFlight.current));
+    }
+  }
+
+  function openCheckout() {
+    if (!selectedListId || !shoppingList || selectedListBusy) return;
+    if (!shoppingList.products.some(item => item.checked)) return;
+
+    setItemPendingDelete(undefined);
+    setCheckoutListId(selectedListId);
+  }
+
+  async function submitCheckout() {
+    const id = selectedListId;
+    if (!id || id !== checkoutListId || !shoppingList) return;
+    if (!shoppingList.products.some(item => item.checked)) return;
+
+    await writeList(id, async () => {
+      let failure: string | undefined;
+      try {
+        await client.checkoutShoppingList(id);
+      } catch (error) {
+        if (
+          error instanceof ShoppingApiError &&
+          checkoutRejectedStatuses.has(error.status)
+        ) {
+          showToast({ message: error.message, tone: 'error' });
+          return;
+        }
+        failure =
+          error instanceof ShoppingApiError &&
+          error.status === checkoutEmptyStatus
+            ? 'No checked items to checkout.'
+            : 'Could not confirm checkout. Review the refreshed list before trying again.';
+      }
+
+      if (!failure) {
+        showToast({ message: 'Checkout submitted', tone: 'success' });
+      }
+
+      try {
+        const list = await client.getShoppingList(id);
+        if (list.id !== id) {
+          throw new Error('Checkout refreshed a different list.');
+        }
+        setDetail(id, { list });
+        if (failure) showToast({ message: failure, tone: 'error' });
+        else closeCheckout(id);
+      } catch {
+        setDetail(id, {
+          error: failure
+            ? 'Could not refresh the shopping list after checkout. Reload it before trying again.'
+            : 'Checkout submitted. Reload this shopping list to see the latest checks.',
+        });
+        closeCheckout(id);
+      }
+    });
+  }
+
+  function closeCheckout(id: string) {
+    setCheckoutListId(current => (current === id ? undefined : current));
+    const url = new URL(window.location.href);
+    if (
+      url.pathname === '/shopping' &&
+      shoppingListIdParam(url.searchParams) === id &&
+      url.searchParams.has('checkout')
+    ) {
+      window.history.replaceState(null, '', shoppingListHref(id));
     }
   }
 
@@ -301,6 +383,8 @@ export function useShoppingListController({
       : undefined;
 
   return {
+    checkoutOpen:
+      checkoutListId !== undefined && checkoutListId === selectedListId,
     detailError: detail && 'error' in detail ? detail.error : undefined,
     handleCancelDeleteItem: () => setItemPendingDelete(undefined),
     handleChangeItemAmount: (id: string, amount: number) => {
@@ -311,6 +395,9 @@ export function useShoppingListController({
       ) {
         return updateItem(id, { amount });
       }
+    },
+    handleCloseCheckout: () => {
+      if (checkoutListId) closeCheckout(checkoutListId);
     },
     handleConfirmDeleteItem,
     handleCreateList: () => openNameEditor({ kind: 'create' }),
@@ -323,6 +410,7 @@ export function useShoppingListController({
         });
       }
     },
+    handleOpenCheckout: openCheckout,
     handleRequestDeleteItem: (shoppingItemId: string, name: string) => {
       if (selectedListId) {
         setItemPendingDelete({ listId: selectedListId, name, shoppingItemId });
@@ -336,8 +424,10 @@ export function useShoppingListController({
     },
     handleSelectList: (id: string) => {
       setItemPendingDelete(undefined);
+      setCheckoutListId(undefined);
       openList(id);
     },
+    handleSubmitCheckout: submitCheckout,
     handleToggleItemChecked: (id: string, checked: boolean) =>
       updateItem(id, { checked }),
     isLoading: Boolean(selectedSummary && !detail),

@@ -116,6 +116,84 @@ describe('shopping list component', () => {
     expect(screen.getByRole('definition')).toHaveTextContent('€2.35');
   });
 
+  it('requires a fresh list before checkout can be retried after an uncertain submission', async () => {
+    const refresh = Promise.withResolvers<Response>();
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Connection lost'))
+      .mockReturnValueOnce(refresh.promise);
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList();
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    const submitting = screen.getByRole('button', { name: 'Submitting…' });
+    expect(submitting).toBeDisabled();
+    await user.click(submitting);
+    expect(fetcher.mock.calls.map(([, init]) => init.method)).toEqual([
+      'POST',
+      'GET',
+    ]);
+
+    await act(() => {
+      refresh.reject(new TypeError('Connection lost'));
+      return refresh.promise.catch(() => undefined);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Retry loading list' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Checkout' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('refreshes checkout after another client has already cleared the checks', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'Checkout.Empty' }, httpStatus.conflict),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          id: listId,
+          isTemporary: false,
+          items: [
+            {
+              amount: 1,
+              brand: 'Brand',
+              checked: false,
+              id: breadItemId,
+              market: { id: milkItemId, name: 'Market' },
+              productName: 'Bread',
+              quantity: { amount: 1, unit: 'unit' },
+              unitPrice: { amount: 2.35, currency: 'EUR' },
+            },
+          ],
+          name: 'Groceries',
+        }),
+      );
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    renderShoppingList();
+
+    await user.click(screen.getByRole('button', { name: 'Checkout' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No checked items to checkout.',
+    );
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Back to list' }));
+    expect(screen.getByText('0 of 1 checked')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Checkout' })).toBeDisabled();
+    expect(fetcher.mock.calls.map(([, init]) => init.method)).toEqual([
+      'POST',
+      'GET',
+    ]);
+  });
+
   it('restores the package count and row price after an item update is rejected', async () => {
     const fetcher = vi
       .fn()

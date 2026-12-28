@@ -12,6 +12,7 @@ export function ShoppingListDetail({
   itemPendingDelete,
   onCancelDeleteItem,
   onChangeItemAmount,
+  onCheckout,
   onConfirmDeleteItem,
   onRequestDeleteItem,
   onToggleItemChecked,
@@ -21,6 +22,7 @@ export function ShoppingListDetail({
   itemPendingDelete?: string;
   onCancelDeleteItem: () => void;
   onChangeItemAmount: (id: string, amount: number) => void;
+  onCheckout: () => void;
   onConfirmDeleteItem: () => void;
   onRequestDeleteItem: (id: string, name: string) => void;
   onToggleItemChecked: (id: string, checked: boolean) => void;
@@ -73,8 +75,8 @@ export function ShoppingListDetail({
           <p className={styles.emptyItems}>No products yet</p>
         )}
       </section>
-      <dl aria-label="Shopping summary" className={styles.totals}>
-        <div>
+      <section aria-label="Shopping summary" className={styles.totals}>
+        <dl>
           <dt>Checked estimate</dt>
           <dd className={styles.checkedEstimate}>
             <strong>{viewModel.checkedTotal}</strong>
@@ -82,8 +84,17 @@ export function ShoppingListDetail({
               {checkedCount} of {totalCount} checked
             </small>
           </dd>
-        </div>
-      </dl>
+        </dl>
+        <button
+          className={styles.checkoutButton}
+          disabled={isUpdating || checkedCount === 0}
+          onClick={onCheckout}
+          type="button"
+        >
+          <ShoppingIcon kind="checkout" />
+          Checkout
+        </button>
+      </section>
     </div>
   );
 }
