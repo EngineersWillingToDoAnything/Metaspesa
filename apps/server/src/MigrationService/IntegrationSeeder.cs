@@ -1,12 +1,14 @@
 using Metaspesa.Database;
 using Metaspesa.Database.Entities;
 using Metaspesa.Domain.SharedKernel;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Metaspesa.MigrationService;
 
-internal sealed class IntegrationSeeder(MainContext context) {
+internal sealed class IntegrationSeeder(MainContext context, IConfiguration configuration) {
+  private const string CatalogAdminUsername = "integration_catalog_admin";
   private static readonly DateOnly ObservedOn =
     new(2026, 1, 1);
 
@@ -29,8 +31,25 @@ internal sealed class IntegrationSeeder(MainContext context) {
         await SeedFixtureAsync(fixture, cancellationToken);
       }
 
+      await SeedCatalogAdminAsync(cancellationToken);
       await transaction.CommitAsync(cancellationToken);
     });
+  }
+
+  private async Task SeedCatalogAdminAsync(CancellationToken cancellationToken) {
+    string? password = configuration["INTEGRATION_CATALOG_ADMIN_PASSWORD"];
+    if (string.IsNullOrWhiteSpace(password) || await context.Users.AnyAsync(
+      user => user.Username == CatalogAdminUsername, cancellationToken)) {
+      return;
+    }
+
+    context.Users.Add(new UserDbEntity {
+      Uid = Uid.Create(),
+      Username = CatalogAdminUsername,
+      EncryptedPassword = new PasswordHasher<string>().HashPassword(CatalogAdminUsername, password),
+      RoleId = UserRoleIds.CatalogAdmin,
+    });
+    await context.SaveChangesAsync(cancellationToken);
   }
 
   private async Task SeedFixtureAsync(Fixture fixture, CancellationToken cancellationToken) {

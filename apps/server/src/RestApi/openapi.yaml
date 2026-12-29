@@ -141,6 +141,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MarketListResponse'
+        '401':
+          description: A valid bearer token or session cookie is required.
+        '403':
+          description: The Shopper or CatalogAdmin role is required.
         '500':
           description: An unexpected server or database failure occurred.
           content:
@@ -217,6 +221,10 @@ paths:
               application/problem+json:
                 schema:
                   $ref: '#/components/schemas/ProblemDetails'
+          '401':
+            description: A valid bearer token or session cookie is required.
+          '403':
+            description: The Shopper or CatalogAdmin role is required.
           '500':
             description: An unexpected server or database failure occurred.
             content:

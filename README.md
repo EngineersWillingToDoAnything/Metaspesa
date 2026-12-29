@@ -129,7 +129,7 @@ Check the app and API through the proxy before enabling Serve.
 
 ```sh
 curl -fsS http://127.0.0.1:8088/ -o /dev/null &&
-curl -fsS http://127.0.0.1:8088/api/v1/markets -o /dev/null &&
+test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/api/v1/markets)" = 401 &&
 sudo tailscale serve --bg http://127.0.0.1:8088
 ```
 

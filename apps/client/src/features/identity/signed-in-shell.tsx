@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import type { ShopperRole } from '@/lib/auth-contracts';
+
 import FieldNotesBrand from './field-notes-brand';
 
 import styles from './field-notes.module.css';
@@ -26,6 +28,11 @@ const links = [
     path: 'M3 3v18h18M6 15l5-6 4 3 6-8',
   },
 ];
+const administrationLink = {
+  href: '/administration',
+  label: 'Administration',
+  path: 'M12 2 3.8 5v6.2C3.8 16 8 20 12 22c4-2 8.2-6 8.2-10.8V5Z M8.5 11.6l2.4 2.4 4.9-5',
+};
 
 const RailContentTarget = createContext<HTMLDivElement | null>(null);
 
@@ -38,10 +45,13 @@ export function SignedInRailContent({
 
 export default function SignedInShell({
   children,
-}: Readonly<{ children: React.ReactNode }>) {
+  role,
+}: Readonly<{ children: React.ReactNode; role?: ShopperRole }>) {
   const pathname = usePathname();
   const [railContentTarget, setRailContentTarget] =
     useState<HTMLDivElement | null>(null);
+  const canAdminister = role === 'CatalogAdmin';
+  const navigation = canAdminister ? [...links, administrationLink] : links;
 
   return (
     <RailContentTarget.Provider value={railContentTarget}>
@@ -50,8 +60,12 @@ export default function SignedInShell({
           <Link className={styles.railBrand} href="/markets">
             <FieldNotesBrand />
           </Link>
-          <nav className={styles.navigation} aria-label="Main navigation">
-            {links.map(({ href, label, path }) => (
+          <nav
+            className={styles.navigation}
+            aria-label="Main navigation"
+            data-administration={canAdminister || undefined}
+          >
+            {navigation.map(({ href, label, path }) => (
               <Link
                 key={href}
                 href={href}

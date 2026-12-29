@@ -1,6 +1,7 @@
 using Metaspesa.Application.Abstractions.Core;
 using Metaspesa.Application.Abstractions.Markets;
 using Metaspesa.Application.Markets;
+using Metaspesa.Domain.Identity;
 using Metaspesa.Domain.Markets;
 
 namespace Metaspesa.RestApi.Markets.GetProducts;
@@ -13,6 +14,11 @@ internal static class GetProductsEndpoint {
       .WithName("GetProducts")
       .Produces<ProductPageResponse>()
       .ProducesProblem(StatusCodes.Status400BadRequest)
+      .Produces(StatusCodes.Status401Unauthorized)
+      .Produces(StatusCodes.Status403Forbidden)
+      .RequireAuthorization(policy => policy
+        .RequireAuthenticatedUser()
+        .RequireRole(nameof(Role.Shopper), nameof(Role.CatalogAdmin)))
       .ProducesProblem(StatusCodes.Status500InternalServerError);
     return endpoints;
   }
@@ -24,6 +30,8 @@ internal static class GetProductsEndpoint {
   /// <param name="cancellationToken">Request cancellation token.</param>
   /// <response code="200">Matching products and pagination counts. An empty page has no items.</response>
   /// <response code="400">A filter, market ID, page value, or sort value is invalid.</response>
+  /// <response code="401">A valid bearer token or session cookie is required.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>
   internal static async Task<IResult> GetProductsAsync(
     GetProductsRequest request,

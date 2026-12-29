@@ -349,6 +349,7 @@ jobs:
             --network "$DOCKER_NETWORK" \
             --env POSTGRES_CONNECTION_STRING \
             --env SEED_PROFILE=integration \
+            --env INTEGRATION_CATALOG_ADMIN_PASSWORD=SecurePass1! \
             metaspesa-migrations-ci
 
       - name: Build API

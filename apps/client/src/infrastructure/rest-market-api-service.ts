@@ -12,6 +12,15 @@ import {
 import { getRestApiUrl } from '@/lib/rest-api-url';
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
+type MarketRequestOptions = Pick<RequestInit, 'cache' | 'signal'> & {
+  token?: string;
+};
+
+export class MarketApiError extends Error {
+  public constructor(public readonly status: number) {
+    super(`Market request failed (${status}).`);
+  }
+}
 
 export default class RestMarketApiService implements MarketApiService {
   private readonly baseUrl: string;
@@ -23,8 +32,10 @@ export default class RestMarketApiService implements MarketApiService {
     this.baseUrl = baseUrl.replace(/\/$/, '');
   }
 
-  public async getMarkets(): Promise<MarketSummaryMessage[]> {
-    const response = await this.get('/markets');
+  public async getMarkets(
+    options?: MarketRequestOptions,
+  ): Promise<MarketSummaryMessage[]> {
+    const response = await this.request('/markets', 'GET', undefined, options);
     const body = zGetMarketsResponse.parse(await response.json());
     return body.items;
   }
@@ -36,31 +47,30 @@ export default class RestMarketApiService implements MarketApiService {
     return zProductPageResponse.parse(await response.json());
   }
 
-  private get(path: string): Promise<Response> {
-    return this.request(path, 'GET');
-  }
-
   private async request(
     path: string,
     method: string,
     body?: unknown,
+    { token, ...options }: MarketRequestOptions = {},
   ): Promise<Response> {
     const response = await fetchWithSessionRecovery(
       this.fetcher,
       this.baseUrl,
       path,
       {
+        ...options,
         body: body === undefined ? undefined : JSON.stringify(body),
         credentials: 'include',
         headers: {
           Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
         method,
       },
     );
     if (!response.ok) {
-      throw new Error(`Market request failed (${response.status}).`);
+      throw new MarketApiError(response.status);
     }
     return response;
   }

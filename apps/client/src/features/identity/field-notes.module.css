@@ -226,6 +226,12 @@
   font-weight: 700;
 }
 
+@media (max-width: 45rem) {
+  .navigation[data-administration='true'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .navigation a span {
   display: none;
 }

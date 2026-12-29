@@ -6,12 +6,17 @@ import { recordBrowserSignIn } from './browser-sign-in';
 
 type AuthState = { error?: string; success?: true } | null;
 
+function readCredential(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === 'string' ? value : '';
+}
+
 export async function login(
   _: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const username = String(formData.get('username') ?? '');
-  const password = String(formData.get('password') ?? '');
+  const username = readCredential(formData, 'username');
+  const password = readCredential(formData, 'password');
   const credentials = new Credentials(username, password);
   if (!credentials.hasValidUsername()) {
     return { error: 'Username cannot be empty.' };
@@ -32,8 +37,8 @@ export async function register(
   _: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
-  const username = String(formData.get('username') ?? '');
-  const password = String(formData.get('password') ?? '');
+  const username = readCredential(formData, 'username');
+  const password = readCredential(formData, 'password');
   const credentials = new Credentials(username, password);
   if (!credentials.hasValidUsername()) {
     return { error: 'Username cannot be empty.' };

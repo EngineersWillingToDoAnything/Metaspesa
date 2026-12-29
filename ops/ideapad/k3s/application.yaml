@@ -51,7 +51,7 @@ spec:
             requests: {memory: 128Mi}
             limits: {memory: 512Mi}
           readinessProbe:
-            httpGet: {path: /api/v1/markets, port: 8080}
+            tcpSocket: {port: 8080}
             timeoutSeconds: 5
           env:
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: ""}

@@ -76,11 +76,19 @@ const eslintConfig = defineConfig([
     ],
     languageOptions: { parserOptions: { projectService: true } },
     rules: {
+      '@typescript-eslint/no-base-to-string': 'error',
       '@typescript-eslint/no-deprecated': 'error',
       '@typescript-eslint/require-array-sort-compare': [
         'error',
         { ignoreStringArrays: false },
       ],
+    },
+  },
+  {
+    files: ['**/*.{jsx,tsx}'],
+    rules: {
+      'jsx-a11y/no-redundant-roles': 'error',
+      'react/jsx-child-element-spacing': 'error',
     },
   },
   {

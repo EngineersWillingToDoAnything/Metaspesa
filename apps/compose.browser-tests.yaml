@@ -18,6 +18,7 @@ services:
     env_file: !override [./browser-tests.env.defaults]
     environment:
       SEED_PROFILE: integration
+      INTEGRATION_CATALOG_ADMIN_PASSWORD: SecurePass1!
 
   db:
     env_file: !override [./browser-tests.env.defaults]
@@ -47,7 +48,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - wget -qO- http://127.0.0.1:8080/robots.txt >/dev/null && wget -qO- http://127.0.0.1:8080/api/v1/markets >/dev/null
+        - wget -qO- http://127.0.0.1:8080/robots.txt >/dev/null && wget -qO- http://server:8080/health >/dev/null
       interval: 2s
       timeout: 2s
       retries: 45
