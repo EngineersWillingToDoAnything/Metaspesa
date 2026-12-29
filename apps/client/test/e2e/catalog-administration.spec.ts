@@ -115,21 +115,19 @@ test('a signed-in Shopper is denied Administration and cannot register either en
 });
 
 test('a malformed session cannot open Administration', async ({
+  baseURL,
   page,
 }) => {
-  await signInShopper(page, 'integration_catalog_admin');
-  await expect(
-    page.getByRole('link', { name: 'Administration' }),
-  ).toBeVisible();
+  if (!baseURL) throw new Error('Playwright base URL is required.');
   await page.context().addCookies([
     {
       name: 'metaspesa_session',
-      url: new URL(page.url()).origin,
+      url: baseURL,
       value: 'invalid-session',
     },
   ]);
 
-  await page.goto('/administration');
+  await page.goto('/administration', { waitUntil: 'commit' });
   await expect(page).toHaveURL(/\/auth\/login\?next=%2Fadministration$/);
   await expect(page.getByRole('link', { name: 'Administration' })).toHaveCount(
     0,
