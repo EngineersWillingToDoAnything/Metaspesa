@@ -65,7 +65,7 @@ export function ShoppingListItemRow({
         onClick={() => onToggleChecked(shoppingItemId, !checked)}
       >
         <span aria-hidden="true">
-          {checked && <ShoppingIcon kind="check" />}
+          {checked ? <ShoppingIcon kind="check" /> : null}
         </span>
       </button>
       <ProductPack
@@ -75,11 +75,11 @@ export function ShoppingListItemRow({
         quantity={quantity}
       />
       <div className={styles.itemInfo}>
-        {brand && <small className={styles.itemBrand}>{brand}</small>}
+        {brand ? <small className={styles.itemBrand}>{brand}</small> : null}
         <strong className={styles.itemName}>{name}</strong>
         <small>
           {item.packageSize}
-          {marketName && ` · ${marketName}`}
+          {marketName ? ` · ${marketName}` : null}
         </small>
       </div>
       <strong className={styles.itemPrice}>{item.price}</strong>
@@ -120,7 +120,7 @@ export function ShoppingListItemRow({
       >
         <ShoppingIcon kind="trash" />
       </button>
-      {isConfirmingRemoval && (
+      {isConfirmingRemoval ? (
         <fieldset className={styles.removalPrompt} id={confirmationId}>
           <legend className="sr-only">Remove {name}?</legend>
           <strong aria-hidden="true">Remove {name}?</strong>
@@ -143,7 +143,7 @@ export function ShoppingListItemRow({
             </button>
           </div>
         </fieldset>
-      )}
+      ) : null}
     </article>
   );
 }

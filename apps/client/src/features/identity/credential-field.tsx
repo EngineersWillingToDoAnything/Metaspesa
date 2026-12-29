@@ -36,11 +36,11 @@ export default function CredentialField({
           value={value}
         />
       </label>
-      {hint && (
+      {hint ? (
         <small className={styles.fieldHint} id={hintId}>
           {hint}
         </small>
-      )}
+      ) : null}
     </div>
   );
 }

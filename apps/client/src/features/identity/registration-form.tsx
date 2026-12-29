@@ -54,11 +54,11 @@ export default function RegistrationForm({
           placeholder="Repeat your password"
           type="password"
         />
-        {state?.error && (
+        {state?.error ? (
           <p className={styles.error} role="alert">
             {state.error}
           </p>
-        )}
+        ) : null}
         <button type="submit" disabled={pending || success}>
           {pending || success ? 'Creating account…' : 'Create account'}
         </button>

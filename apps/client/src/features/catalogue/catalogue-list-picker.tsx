@@ -72,14 +72,14 @@ export function CatalogueListPicker({
       className={styles.listPicker}
       data-empty={!selectedId}
     >
-      {selectedId && selected && (
+      {selectedId && selected ? (
         <ListSwitcher
           label={selected.label}
           tabs={tabs}
           variant="catalogue"
           onSelectList={onSelect}
         />
-      )}
+      ) : null}
       <Link
         className={styles.manageLists}
         href={selectedId ? shoppingListHref(selectedId) : '/shopping'}
@@ -87,11 +87,11 @@ export function CatalogueListPicker({
       >
         Manage lists
       </Link>
-      {selectedId && selected && (
+      {selectedId && selected ? (
         <CatalogueCheckout canCheckout={canCheckout} listId={selectedId} />
-      )}
+      ) : null}
       <div className={styles.listFeedback}>
-        {hasCheckoutAvailabilityError && (
+        {hasCheckoutAvailabilityError ? (
           <>
             <p role="alert">Could not check checkout availability.</p>
             <button
@@ -102,12 +102,12 @@ export function CatalogueListPicker({
               Retry checkout availability
             </button>
           </>
-        )}
+        ) : null}
         <output>
           {pendingMessage ?? (!result?.isError && result?.message)}
         </output>
-        {result?.isError && <p role="alert">{result.message}</p>}
-        {result?.canRetryRefresh && (
+        {result?.isError ? <p role="alert">{result.message}</p> : null}
+        {result?.canRetryRefresh ? (
           <button
             className={styles.listLink}
             type="button"
@@ -115,8 +115,8 @@ export function CatalogueListPicker({
           >
             Retry refresh
           </button>
-        )}
-        {result?.list && (
+        ) : null}
+        {result?.list ? (
           <Link
             className={
               !result.offerOpenList && result.list.id === selectedId
@@ -128,7 +128,7 @@ export function CatalogueListPicker({
           >
             Open {result.list.name}
           </Link>
-        )}
+        ) : null}
       </div>
     </aside>
   );

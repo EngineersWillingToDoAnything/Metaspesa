@@ -84,7 +84,7 @@ export function ListNameDialog({
             onChange={event => onChangeName(event.target.value)}
           />
         </label>
-        {error && (
+        {error ? (
           <p
             className={styles.error}
             id="shopping-list-name-error"
@@ -92,10 +92,10 @@ export function ListNameDialog({
           >
             {error}
           </p>
-        )}
+        ) : null}
         <output className="sr-only">{isSaving ? pendingLabel : ''}</output>
         <div className={styles.dialogActions}>
-          {isCreating && (
+          {isCreating ? (
             <button
               className={styles.plainButton}
               disabled={isSaving}
@@ -104,7 +104,7 @@ export function ListNameDialog({
             >
               Cancel
             </button>
-          )}
+          ) : null}
           <button
             className={styles.primaryButton}
             disabled={!trimmedName || isSaving}
