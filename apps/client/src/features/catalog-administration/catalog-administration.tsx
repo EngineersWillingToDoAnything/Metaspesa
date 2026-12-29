@@ -33,6 +33,7 @@ function MarketAdministration({
     void new RestMarketApiService()
       .getMarkets({
         cache: 'no-store',
+        recoverSession: false,
         signal: request.signal,
       })
       .then(

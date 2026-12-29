@@ -21,7 +21,7 @@ internal static class RenameShoppingListEndpoint {
   }
 
   /// <summary>Rename a shopping list.</summary>
-  /// <remarks>Assign a non-blank name to an owned list. Requires the Shopper role.</remarks>
+  /// <remarks>Assign a non-blank name to an owned list. Requires the Shopper or CatalogAdmin role.</remarks>
   /// <param name="listId">ID of the shopping list to rename.</param>
   /// <param name="request">New list name.</param>
   /// <param name="context">Authenticated request context.</param>
@@ -32,7 +32,7 @@ internal static class RenameShoppingListEndpoint {
   /// <response code="404">The list was not found.</response>
   /// <response code="409">Another list already has this name.</response>
   /// <response code="401">No valid authentication token was provided.</response>
-  /// <response code="403">The authenticated user lacks the Shopper role.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>
   internal static async Task<IResult> RenameAsync(
     Guid listId,

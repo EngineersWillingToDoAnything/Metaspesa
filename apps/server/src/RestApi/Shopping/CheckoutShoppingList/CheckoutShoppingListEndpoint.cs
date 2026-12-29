@@ -21,7 +21,7 @@ internal static class CheckoutShoppingListEndpoint {
   }
 
   /// <summary>Check out a shopping list.</summary>
-  /// <remarks>Commit the checkout of checked items. Purchase creation is processed separately. Requires the Shopper role.</remarks>
+  /// <remarks>Commit the checkout of checked items. Purchase creation is processed separately. Requires the Shopper or CatalogAdmin role.</remarks>
   /// <param name="listId">ID of the shopping list to check out.</param>
   /// <param name="context">Authenticated request context.</param>
   /// <param name="handler">Checkout shopping list use case.</param>
@@ -29,7 +29,7 @@ internal static class CheckoutShoppingListEndpoint {
   /// <response code="202">Checkout accepted; the response contains its checkout ID. This does not confirm that a purchase exists.</response>
   /// <response code="400">The list ID is invalid.</response>
   /// <response code="401">No valid authentication token was provided.</response>
-  /// <response code="403">The authenticated user lacks the Shopper role.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="404">The list was not found.</response>
   /// <response code="409">No active items are checked.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>

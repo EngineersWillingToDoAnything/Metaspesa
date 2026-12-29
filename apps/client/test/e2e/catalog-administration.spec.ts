@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { registerAndLogin, signInShopper } from './e2e-helpers';
 
 const forbidden = 403;
+const unauthorized = 401;
 
 test('a Catalog Admin registers Markets and Brands and can retry a registry read', async ({
   page,
@@ -20,11 +21,14 @@ test('a Catalog Admin registers Markets and Brands and can retry a registry read
 
   let marketWrites = 0;
   let failNextRead = true;
+  await page.route('**/api/v1/shopping-lists', route =>
+    route.fulfill({ status: unauthorized }),
+  );
   await page.route('**/api/v1/markets', async route => {
     if (route.request().method() === 'POST') marketWrites++;
     if (route.request().method() === 'GET' && failNextRead) {
       failNextRead = false;
-      await route.fulfill({ status: 503 });
+      await route.fulfill({ status: unauthorized });
       return;
     }
     await route.continue();
@@ -110,7 +114,7 @@ test('a signed-in Shopper is denied Administration and cannot register either en
   }
 });
 
-test('a session the API rejects cannot open Administration', async ({
+test('a malformed session cannot open Administration', async ({
   page,
 }) => {
   await signInShopper(page, 'integration_catalog_admin');

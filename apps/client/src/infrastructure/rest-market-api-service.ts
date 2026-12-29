@@ -13,6 +13,7 @@ import { getRestApiUrl } from '@/lib/rest-api-url';
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 type MarketRequestOptions = Pick<RequestInit, 'cache' | 'signal'> & {
+  recoverSession?: boolean;
   token?: string;
 };
 
@@ -51,24 +52,22 @@ export default class RestMarketApiService implements MarketApiService {
     path: string,
     method: string,
     body?: unknown,
-    { token, ...options }: MarketRequestOptions = {},
+    { recoverSession = true, token, ...options }: MarketRequestOptions = {},
   ): Promise<Response> {
-    const response = await fetchWithSessionRecovery(
-      this.fetcher,
-      this.baseUrl,
-      path,
-      {
-        ...options,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        credentials: 'include',
-        headers: {
-          Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        },
-        method,
+    const init: RequestInit = {
+      ...options,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
-    );
+      method,
+    };
+    const response = recoverSession
+      ? await fetchWithSessionRecovery(this.fetcher, this.baseUrl, path, init)
+      : await this.fetcher(`${this.baseUrl}${path}`, init);
     if (!response.ok) {
       throw new MarketApiError(response.status);
     }

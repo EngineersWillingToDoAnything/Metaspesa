@@ -22,7 +22,7 @@ internal static class AddShoppingItemsEndpoint {
   }
 
   /// <summary>Add items to a shopping list.</summary>
-  /// <remarks>Add one or more product formats to an owned list. Each format may appear only once in the list. Requires the Shopper role.</remarks>
+  /// <remarks>Add one or more product formats to an owned list. Each format may appear only once in the list. Requires the Shopper or CatalogAdmin role.</remarks>
   /// <param name="listId">ID of the shopping list to update.</param>
   /// <param name="request">Items to add with positive amounts and checked states.</param>
   /// <param name="context">Authenticated request context.</param>
@@ -33,7 +33,7 @@ internal static class AddShoppingItemsEndpoint {
   /// <response code="404">The list or a product format was not found.</response>
   /// <response code="409">A product format is already in the list or repeated in the request.</response>
   /// <response code="401">No valid authentication token was provided.</response>
-  /// <response code="403">The authenticated user lacks the Shopper role.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>
   internal static async Task<IResult> AddItemsAsync(
     Guid listId, AddShoppingItemsRequest request, HttpContext context,
