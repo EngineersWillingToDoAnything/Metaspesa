@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 
-import RestMarketApiService from '@/infrastructure/rest-market-api-service';
 import RestShoppingApiService from '@/infrastructure/rest-shopping-api-service';
 import type { ProductMessage } from '@/lib/shopping-list-contracts';
 
 import {
   describeIfRest,
+  marketClient,
   registerAndLogin,
   restApiUrl,
 } from './rest-test-client';
@@ -48,17 +48,18 @@ async function createShoppingList(name: string) {
   const { token } = await registerAndLogin();
   const client = shoppingClient(token);
   const listId = await client.createShoppingList(name);
-  return { client, listId };
+  return { client, listId, token };
 }
 
-async function getMarketProducts(count: number): Promise<ProductMessage[]> {
-  const response = await new RestMarketApiService(restApiUrl).getMarketProducts(
-    {
-      page: 1,
-      pageSize: 20,
-      query: 'Integration',
-    },
-  );
+async function getMarketProducts(
+  token: string,
+  count: number,
+): Promise<ProductMessage[]> {
+  const response = await marketClient(token).getMarketProducts({
+    page: 1,
+    pageSize: 20,
+    query: 'Integration',
+  });
   const fixtures = [
     {
       market: 'Integration Market A',
@@ -156,8 +157,9 @@ describeIfRest('shopping REST integration', () => {
   });
 
   it('adds a shopping item', async () => {
-    const [product] = await getMarketProducts(1);
-    const { client, listId } = await createShoppingList('Integration Add');
+    const { client, listId, token } =
+      await createShoppingList('Integration Add');
+    const [product] = await getMarketProducts(token, 1);
 
     await client.addItemsToList(listId, [product]);
 
@@ -173,8 +175,9 @@ describeIfRest('shopping REST integration', () => {
   });
 
   it('updates only the requested shopping item fields', async () => {
-    const [product] = await getMarketProducts(1);
-    const { client, listId } = await createShoppingList('Integration Update');
+    const { client, listId, token } =
+      await createShoppingList('Integration Update');
+    const [product] = await getMarketProducts(token, 1);
     await client.addItemsToList(listId, [product]);
     const [item] = (await client.getShoppingList(listId)).products;
 
@@ -188,8 +191,9 @@ describeIfRest('shopping REST integration', () => {
   });
 
   it('removes one shopping item and preserves the other', async () => {
-    const [removedProduct, retainedProduct] = await getMarketProducts(2);
-    const { client, listId } = await createShoppingList('Integration Remove');
+    const { client, listId, token } =
+      await createShoppingList('Integration Remove');
+    const [removedProduct, retainedProduct] = await getMarketProducts(token, 2);
     await client.addItemsToList(listId, [removedProduct, retainedProduct]);
     const items = (await client.getShoppingList(listId)).products;
     const removedItem = items.find(item => item.name === removedProduct.name);
@@ -205,8 +209,10 @@ describeIfRest('shopping REST integration', () => {
   });
 
   it('checks out checked items and clears their checked state', async () => {
-    const products = await getMarketProducts(2);
-    const { client, listId } = await createShoppingList('Integration Checkout');
+    const { client, listId, token } = await createShoppingList(
+      'Integration Checkout',
+    );
+    const products = await getMarketProducts(token, 2);
     await client.addItemsToList(listId, products);
     const [item, uncheckedItem] = (await client.getShoppingList(listId))
       .products;

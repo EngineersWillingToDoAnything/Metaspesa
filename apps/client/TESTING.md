@@ -17,14 +17,14 @@ Tests are split by cost and system boundary.
 
 - Integration: `pnpm run test:integration`
   - Stack: Vitest with real REST client.
-  - Scope: REST authentication contract for shopping lists and market reads.
+  - Scope: REST authentication for shopping lists and Catalog Administration, plus market reads.
   - Requires `REST_API_URL`; specs are skipped when it is unset.
 
 Start required services from repository root against a fresh test database:
 
 ```powershell
 docker compose -f apps/compose.yaml up -d db
-docker compose -f apps/compose.yaml --profile tools run --rm -e SEED_PROFILE=integration migrations
+docker compose -f apps/compose.yaml --profile tools run --rm -e SEED_PROFILE=integration -e 'INTEGRATION_CATALOG_ADMIN_PASSWORD=SecurePass1!' migrations
 docker compose -f apps/compose.yaml up -d server
 ```
 

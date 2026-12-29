@@ -16,13 +16,13 @@ internal static class GetShoppingListsEndpoint {
   }
 
   /// <summary>List the shopper's shopping lists.</summary>
-  /// <remarks>Return the lists owned by the authenticated shopper. Requires the Shopper role.</remarks>
+  /// <remarks>Return the lists owned by the authenticated shopper. Requires the Shopper or CatalogAdmin role.</remarks>
   /// <param name="context">Authenticated request context.</param>
   /// <param name="handler">Get shopping list summaries use case.</param>
   /// <param name="cancellationToken">Request cancellation token.</param>
   /// <response code="200">Shopping list summaries; the collection can be empty.</response>
   /// <response code="401">No valid authentication token was provided.</response>
-  /// <response code="403">The authenticated user lacks the Shopper role.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>
   internal static async Task<IResult> ListAsync(
     HttpContext context, GetShoppingListSummaries.Handler handler,

@@ -46,14 +46,14 @@ On the server set TAG to the same value and ORIGIN to the exact HTTPS URL shown 
 sudo python3 bootstrap.py "$HOME/$TAG" "$ORIGIN"
 sudo k3s kubectl -n metaspesa get pods,pvc,jobs,services
 curl -fsS http://127.0.0.1:8089/ -o /dev/null
-curl -fsS http://127.0.0.1:8089/api/v1/markets
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8089/api/v1/markets
 ```
 
 The command creates the metaspesa namespace and generates credentials once. An existing namespace stops the install. Keep the runtime Secret and local-path claim. Deleting the namespace or claim can destroy the data. A failed migration leaves the Job for inspection and blocks the API. Inspect `sudo k3s kubectl -n metaspesa describe job migrate`, `sudo k3s kubectl -n metaspesa logs job/migrate` and pod events. Resolve the cause and assess schema state before retrying any migration. Keep the prior Serve target during recovery.
 
 ## Switch and verify
 
-Record `sudo tailscale serve status`. After local checks pass, run `sudo tailscale serve --bg http://127.0.0.1:8089`. Verify the HTTPS root and /api/v1/markets. To return to a still-running Compose instance use its recorded target (normally http://127.0.0.1:8088). The databases are independent. Writes do not follow a switch.
+The anonymous Markets check returns HTTP 401 on releases with role-based Catalogue access and HTTP 200 on earlier releases. Record `sudo tailscale serve status`. After local checks pass, run `sudo tailscale serve --bg http://127.0.0.1:8089`. Verify the HTTPS root and /api/v1/markets. To return to a still-running Compose instance use its recorded target (normally http://127.0.0.1:8088). The databases are independent. Writes do not follow a switch.
 
 1. From a named guest phone over cellular, verify HTTPS with Tailscale connected and loss of access when disconnected. Confirm SSH and raw ports are denied to guests and operator SSH still works.
 2. Register a fresh shopper, sign in, create a uniquely named shopping list and reload it. Confirm the write succeeds with the session cookie. Check memory, disk, pod restarts and events before retiring Compose. Stop the old project without removing volumes to prevent duplicate work after boot.
@@ -92,6 +92,8 @@ sudo journalctl -u metaspesa-image-pull.service -n 100 --no-pager
 The timer selects the highest published immutable version with the manifest, migration YAML and scrape YAML. It pulls all four digests into K3s containerd and saves those assets in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. Before migration, Firefox captures the dedicated Shopper's signed-in session and saved list. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the sign-in page and `/api/v1/markets` through the local proxy. Firefox then verifies the candidate through the private HTTPS origin. Passing browser acceptance allows the poller to update the ingestion CronJob and record the candidate as active. Adoption also configures the schedule when the scrape YAML is present alongside the bootstrap manifest. `deployment.json` records the active and previous manifests.
 
 Install the updated poller on the IdeaPad before publishing the Field Notes v9 cutover release. The installed poller runs a read-only count of active temporary Shopping Lists in the IdeaPad database before migration or any workload switch, including during planned maintenance. A verified zero lets deployment proceed. If the count is nonzero, name the lists in the currently serving release. If the count cannot be verified, check the service journal and restore database access. The timer checks again on its next poll.
+
+Install the updated poller before releasing role-based Catalogue access. During the server image switch it replaces the old anonymous Markets readiness probe with a TCP probe. The private HTTPS browser gate still verifies the authenticated Catalogue and Shopping flows.
 
 ### Bootstrap an empty Catalogue
 

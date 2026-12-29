@@ -202,12 +202,15 @@ def check_health() -> None:
     deadline = time.monotonic() + 60
     while True:
         try:
-            for path in ("/auth/login", "/api/v1/markets"):
+            for path, expected_statuses in (
+                ("/auth/login", (200,)),
+                ("/api/v1/markets", (200, 401)),
+            ):
                 connection = HTTPConnection("127.0.0.1", 8089, timeout=5)
                 try:
                     connection.request("GET", path)
                     status = connection.getresponse().status
-                    if status != 200:
+                    if status not in expected_statuses:
                         raise RuntimeError(
                             f"Health check {path} returned HTTP {status}"
                         )
@@ -322,9 +325,32 @@ def switch_images(
 ) -> None:
     workloads = ("scraper", "client", "server") if client_first else WORKLOADS
     for name in workloads:
-        kubectl(
-            "set", "image", f"deployment/{name}", f"{name}={manifest['images'][name]}"
-        )
+        if name == "server":
+            # Existing installations may still probe the now-protected Market registry.
+            container = {
+                "name": name,
+                "image": manifest["images"][name],
+                "readinessProbe": {
+                    "$patch": "replace",
+                    "tcpSocket": {"port": 8080},
+                    "timeoutSeconds": 5,
+                },
+            }
+            patch = {"spec": {"template": {"spec": {"containers": [container]}}}}
+            kubectl(
+                "patch",
+                "deployment/server",
+                "--type=strategic",
+                "-p",
+                json.dumps(patch),
+            )
+        else:
+            kubectl(
+                "set",
+                "image",
+                f"deployment/{name}",
+                f"{name}={manifest['images'][name]}",
+            )
         if name == "server" and resume_replicas is not None:
             scale_api(resume_replicas)
         kubectl("rollout", "status", f"deployment/{name}", "--timeout=5m")

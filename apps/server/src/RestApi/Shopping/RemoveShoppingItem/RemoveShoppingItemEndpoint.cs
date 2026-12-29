@@ -20,7 +20,7 @@ internal static class RemoveShoppingItemEndpoint {
   }
 
   /// <summary>Remove a shopping item.</summary>
-  /// <remarks>Remove an item from an owned shopping list. Requires the Shopper role.</remarks>
+  /// <remarks>Remove an item from an owned shopping list. Requires the Shopper or CatalogAdmin role.</remarks>
   /// <param name="listId">ID of the shopping list containing the item.</param>
   /// <param name="shoppingItemId">ID of the shopping item.</param>
   /// <param name="context">Authenticated request context.</param>
@@ -29,7 +29,7 @@ internal static class RemoveShoppingItemEndpoint {
   /// <response code="204">Item removed; no response body.</response>
   /// <response code="400">The list or shopping item ID is invalid.</response>
   /// <response code="401">No valid authentication token was provided.</response>
-  /// <response code="403">The authenticated user lacks the Shopper role.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="404">The list or item was not found.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>
   internal static async Task<IResult> RemoveItemAsync(

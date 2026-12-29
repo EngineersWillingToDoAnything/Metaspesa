@@ -72,7 +72,7 @@ export function ListNameDialog({
           </button>
         </header>
         <label className={styles.nameField}>
-          List name
+          <span>List name</span>
           <input
             aria-describedby={error ? 'shopping-list-name-error' : undefined}
             aria-invalid={Boolean(error)}

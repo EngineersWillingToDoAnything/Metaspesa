@@ -2,30 +2,45 @@ import { randomUUID } from 'node:crypto';
 
 import { describe } from 'vitest';
 
+import RestMarketApiService from '@/infrastructure/rest-market-api-service';
+
 export const restApiUrl = process.env.REST_API_URL;
 export const describeIfRest = restApiUrl ? describe : describe.skip;
 const password = 'SecurePass1!';
 
-export async function registerAndLogin(): Promise<{
+export function marketClient(token: string): RestMarketApiService {
+  return new RestMarketApiService(restApiUrl, (url, init) => {
+    const headers = new Headers(init.headers);
+    headers.set('Cookie', `metaspesa_session=${token}`);
+    return fetch(url, { ...init, headers });
+  });
+}
+
+export async function registerAndLogin(existingAccount?: {
+  username: string;
+  password: string;
+}): Promise<{
   expirationInUtc: string;
   httpOnly: boolean;
   token: string;
 }> {
-  const credentials = {
+  const credentials = existingAccount ?? {
     password,
     username: `client_it_${randomUUID().replaceAll('-', '_')}`,
   };
 
-  const registration = await fetch(`${restApiUrl}/auth/registrations`, {
-    body: JSON.stringify(credentials),
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: 'http://localhost:3000',
-    },
-    method: 'POST',
-  });
-  if (!registration.ok) {
-    throw new Error(`Registration failed with ${registration.status}.`);
+  if (!existingAccount) {
+    const registration = await fetch(`${restApiUrl}/auth/registrations`, {
+      body: JSON.stringify(credentials),
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      method: 'POST',
+    });
+    if (!registration.ok) {
+      throw new Error(`Registration failed with ${registration.status}.`);
+    }
   }
 
   const session = await fetch(`${restApiUrl}/auth/sessions`, {

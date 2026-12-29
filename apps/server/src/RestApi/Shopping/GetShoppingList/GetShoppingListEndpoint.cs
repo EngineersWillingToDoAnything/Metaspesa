@@ -19,7 +19,7 @@ internal static class GetShoppingListEndpoint {
   }
 
   /// <summary>Get a shopping list.</summary>
-  /// <remarks>Return the list and its items with current product details for its owner. Requires the Shopper role.</remarks>
+  /// <remarks>Return the list and its items with current product details for its owner. Requires the Shopper or CatalogAdmin role.</remarks>
   /// <param name="listId">ID of the shopping list to retrieve.</param>
   /// <param name="context">Authenticated request context.</param>
   /// <param name="handler">Get shopping list use case.</param>
@@ -27,7 +27,7 @@ internal static class GetShoppingListEndpoint {
   /// <response code="200">The shopping list and its items.</response>
   /// <response code="400">The list ID is invalid.</response>
   /// <response code="401">No valid authentication token was provided.</response>
-  /// <response code="403">The authenticated user lacks the Shopper role.</response>
+  /// <response code="403">The Shopper or CatalogAdmin role is required.</response>
   /// <response code="404">The list or a referenced product format was not found.</response>
   /// <response code="500">An unexpected server or database failure occurred.</response>
   internal static async Task<IResult> GetAsync(

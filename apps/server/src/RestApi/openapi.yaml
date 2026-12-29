@@ -141,6 +141,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MarketListResponse'
+        '401':
+          description: A valid bearer token or session cookie is required.
+        '403':
+          description: The Shopper or CatalogAdmin role is required.
         '500':
           description: An unexpected server or database failure occurred.
           content:
@@ -217,6 +221,10 @@ paths:
               application/problem+json:
                 schema:
                   $ref: '#/components/schemas/ProblemDetails'
+          '401':
+            description: A valid bearer token or session cookie is required.
+          '403':
+            description: The Shopper or CatalogAdmin role is required.
           '500':
             description: An unexpected server or database failure occurred.
             content:
@@ -315,7 +323,7 @@ paths:
       tags:
         - Shopping
       summary: List the shopper's shopping lists.
-      description: Return the lists owned by the authenticated shopper. Requires the Shopper role.
+      description: Return the lists owned by the authenticated shopper. Requires the Shopper or CatalogAdmin role.
       operationId: GetShoppingLists
       responses:
         '200':
@@ -327,7 +335,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '500':
           description: An unexpected server or database failure occurred.
           content:
@@ -338,7 +346,7 @@ paths:
       tags:
         - Shopping
       summary: Create a shopping list.
-      description: Supply a non-blank name. Surrounding whitespace is trimmed. Requires the Shopper role.
+      description: Supply a non-blank name. Surrounding whitespace is trimmed. Requires the Shopper or CatalogAdmin role.
       operationId: CreateShoppingList
       requestBody:
         description: Details for a new named shopping list.
@@ -363,7 +371,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '409':
           description: A list with this name already exists.
           content:
@@ -381,7 +389,7 @@ paths:
       tags:
         - Shopping
       summary: Get a shopping list.
-      description: Return the list and its items with current product details for its owner. Requires the Shopper role.
+      description: Return the list and its items with current product details for its owner. Requires the Shopper or CatalogAdmin role.
       operationId: GetShoppingList
       parameters:
         - name: listId
@@ -407,7 +415,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list or a referenced product format was not found.
           content:
@@ -424,7 +432,7 @@ paths:
       tags:
         - Shopping
       summary: Rename a shopping list.
-      description: Assign a non-blank name to an owned list. Requires the Shopper role.
+      description: Assign a non-blank name to an owned list. Requires the Shopper or CatalogAdmin role.
       operationId: RenameShoppingList
       parameters:
         - name: listId
@@ -453,7 +461,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list was not found.
           content:
@@ -477,7 +485,7 @@ paths:
       tags:
         - Shopping
       summary: Add items to a shopping list.
-      description: Add one or more product formats to an owned list. Each format may appear only once in the list. Requires the Shopper role.
+      description: Add one or more product formats to an owned list. Each format may appear only once in the list. Requires the Shopper or CatalogAdmin role.
       operationId: AddShoppingItems
       parameters:
         - name: listId
@@ -506,7 +514,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list or a product format was not found.
           content:
@@ -530,7 +538,7 @@ paths:
       tags:
         - Shopping
       summary: Update a shopping item.
-      description: 'Change the amount, checked state, or both for an item in an owned list. Requires the Shopper role.'
+      description: 'Change the amount, checked state, or both for an item in an owned list. Requires the Shopper or CatalogAdmin role.'
       operationId: UpdateShoppingItem
       parameters:
         - name: listId
@@ -566,7 +574,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list or item was not found.
           content:
@@ -583,7 +591,7 @@ paths:
       tags:
         - Shopping
       summary: Remove a shopping item.
-      description: Remove an item from an owned shopping list. Requires the Shopper role.
+      description: Remove an item from an owned shopping list. Requires the Shopper or CatalogAdmin role.
       operationId: RemoveShoppingItem
       parameters:
         - name: listId
@@ -612,7 +620,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list or item was not found.
           content:
@@ -630,7 +638,7 @@ paths:
       tags:
         - Shopping
       summary: Check out a shopping list.
-      description: Commit the checkout of checked items. Purchase creation is processed separately. Requires the Shopper role.
+      description: Commit the checkout of checked items. Purchase creation is processed separately. Requires the Shopper or CatalogAdmin role.
       operationId: CheckoutShoppingList
       parameters:
         - name: listId
@@ -656,7 +664,7 @@ paths:
         '401':
           description: No valid authentication token was provided.
         '403':
-          description: The authenticated user lacks the Shopper role.
+          description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list was not found.
           content:

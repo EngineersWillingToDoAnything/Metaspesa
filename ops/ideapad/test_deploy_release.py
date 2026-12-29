@@ -305,6 +305,21 @@ class DeploymentTests(unittest.TestCase):
                 name, image = rest[-1].split("=", 1)
                 self.events.append(f"switch {name}")
                 self.images[name] = image
+            case ("patch", "deployment/server"):
+                (container,) = json.loads(rest[-1])["spec"]["template"]["spec"][
+                    "containers"
+                ]
+                self.assertEqual(container["name"], "server")
+                self.assertEqual(
+                    container["readinessProbe"],
+                    {
+                        "$patch": "replace",
+                        "tcpSocket": {"port": 8080},
+                        "timeoutSeconds": 5,
+                    },
+                )
+                self.events.append("switch server")
+                self.images["server"] = container["image"]
             case ("scale", "deployment/server"):
                 self.replicas = int(rest[0].split("=")[1])
                 self.events.append(f"scale {self.replicas}")
@@ -336,9 +351,14 @@ class DeploymentTests(unittest.TestCase):
     def getresponse(self) -> SimpleNamespace:
         if self.events[-1] == "GET /":
             return SimpleNamespace(status=307)
-        return SimpleNamespace(
-            status=503 if self.images["server"] in self.bad_images else 200
-        )
+        if self.images["server"] in self.bad_images:
+            return SimpleNamespace(status=503)
+        if (
+            self.events[-1] == "GET /api/v1/markets"
+            and self.images["server"] != MANIFEST["images"]["server"]
+        ):
+            return SimpleNamespace(status=401)
+        return SimpleNamespace(status=200)
 
     def close(self) -> None:
         pass
