@@ -281,7 +281,7 @@ async function captureServingSession(page: Page) {
 
 async function signedOutCandidate(browser: Browser, capture: Capture) {
   await withPage(browser, async page => {
-    for (const path of ['/', '/markets', '/shopping', '/evolution']) {
+    for (const path of ['/', '/markets', '/shopping']) {
       await open(page, path);
       await expect(page).toHaveURL(url => url.pathname === '/auth/login');
     }

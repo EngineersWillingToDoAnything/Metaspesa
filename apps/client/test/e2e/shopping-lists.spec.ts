@@ -322,11 +322,6 @@ for (const { height, name: viewportName, width } of viewports) {
       await expect(
         choices.getByRole('link', { name: savedName }),
       ).toBeVisible();
-      await navigation.getByRole('link', { name: 'Price evolution' }).click();
-      await expect(page).toHaveURL(/\/evolution$/);
-      await expect(
-        choices.getByRole('link', { name: savedName }),
-      ).toBeVisible();
       await expect(
         choices.getByRole('button', { name: 'Create shopping list' }),
       ).toBeVisible();

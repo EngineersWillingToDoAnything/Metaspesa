@@ -82,12 +82,12 @@ export function ShoppingListView(props: Props) {
         onCreateList={handleCreateList}
         onSelectList={handleSelectList}
       />
-      {listUnavailable && (
+      {listUnavailable ? (
         <p className={styles.notice} role="alert">
           This shopping list is unavailable. Choose a list you can access or
           create a new list.
         </p>
-      )}
+      ) : null}
       {props.checkoutOpen && viewModel ? (
         <CheckoutReview
           isSubmitting={selectedListBusy}
@@ -110,7 +110,7 @@ export function ShoppingListView(props: Props) {
           <ListContent {...props} />
         </>
       )}
-      {nameEditor && <ListNameDialog {...nameEditor} />}
+      {nameEditor ? <ListNameDialog {...nameEditor} /> : null}
     </div>
   );
 }

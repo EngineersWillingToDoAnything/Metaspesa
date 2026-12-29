@@ -58,11 +58,12 @@ function ToastItem({
   onDismiss: (id: number) => void;
 }>) {
   const toneStyle = TONE_STYLES[toast.tone];
+  const ToastContainer = toast.tone === 'error' ? 'div' : 'output';
 
   return (
-    <div
+    <ToastContainer
       className={`pointer-events-auto flex max-w-sm items-center gap-3 rounded-full px-5 py-3 shadow-xl ${toneStyle.container}`}
-      role={toast.tone === 'error' ? 'alert' : 'status'}
+      {...(toast.tone === 'error' ? { role: 'alert' } : {})}
     >
       <span
         className={`material-symbols-outlined icon-fill text-[22px] ${toneStyle.icon}`}
@@ -78,7 +79,7 @@ function ToastItem({
       >
         <span className="material-symbols-outlined text-[18px]">close</span>
       </button>
-    </div>
+    </ToastContainer>
   );
 }
 

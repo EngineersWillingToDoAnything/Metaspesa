@@ -187,7 +187,7 @@ export function ListSwitcher({
           onSelect={selectList}
           tabs={tabs}
         />
-        {onCreateList && (
+        {onCreateList ? (
           <button
             aria-label="Create shopping list"
             className={styles.mobileCreate}
@@ -200,7 +200,7 @@ export function ListSwitcher({
           >
             <span aria-hidden="true">+</span> New list
           </button>
-        )}
+        ) : null}
       </Choices>
     </div>
   );

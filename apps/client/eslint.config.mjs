@@ -82,24 +82,11 @@ const eslintConfig = defineConfig([
         'error',
         { ignoreStringArrays: false },
       ],
-    },
-  },
-  {
-    files: ['**/*.{jsx,tsx}'],
-    rules: {
-      'jsx-a11y/no-redundant-roles': 'error',
-      'react/jsx-child-element-spacing': 'error',
-    },
-  },
-  {
-    files: ['src/features/catalog-administration/**/*.tsx'],
-    rules: { 'react/jsx-no-leaked-render': 'error' },
-  },
-  {
-    files: ['src/features/**/*.tsx'],
-    rules: {
       'jsx-a11y/no-noninteractive-element-interactions': ['error', {}],
+      'jsx-a11y/no-redundant-roles': 'error',
       'jsx-a11y/prefer-tag-over-role': 'error',
+      'react/jsx-child-element-spacing': 'error',
+      'react/jsx-no-leaked-render': 'error',
     },
   },
   globalIgnores([

@@ -33,7 +33,7 @@ export function ListHeader({
         onCreateList={onCreateList}
         onSelectList={onSelectList}
       />
-      {canEdit && (
+      {canEdit ? (
         <button
           aria-label="List details"
           className={styles.iconButton}
@@ -44,7 +44,7 @@ export function ListHeader({
         >
           <ShoppingIcon kind="edit" />
         </button>
-      )}
+      ) : null}
     </header>
   );
 }

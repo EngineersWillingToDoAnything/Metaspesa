@@ -62,13 +62,13 @@ export function CheckoutReview({
                   quantity={item.quantity}
                 />
                 <div className={styles.itemInfo}>
-                  {item.brand && (
+                  {item.brand ? (
                     <small className={styles.itemBrand}>{item.brand}</small>
-                  )}
+                  ) : null}
                   <strong className={styles.itemName}>{item.name}</strong>
                   <small>
                     {packageSize}
-                    {item.marketName && ` · ${item.marketName}`}
+                    {item.marketName ? ` · ${item.marketName}` : null}
                   </small>
                   <small>
                     {item.amount} ×{' '}

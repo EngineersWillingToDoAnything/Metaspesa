@@ -33,7 +33,7 @@ export default function ProductCard({
         quantity={quantity}
       />
       <div className={styles.description}>
-        {product.brand && <p className={styles.brand}>{product.brand}</p>}
+        {product.brand ? <p className={styles.brand}>{product.brand}</p> : null}
         <h2>{product.name}</h2>
         <p>
           <span>{packageQuantity}</span>

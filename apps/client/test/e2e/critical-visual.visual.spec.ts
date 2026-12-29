@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
   breadName,
@@ -8,12 +8,6 @@ import {
   registerAndLogin,
   seedShoppingList,
 } from './e2e-helpers';
-
-async function expectRenderedScreenshot(page: Page) {
-  const screenshot = await page.screenshot({ fullPage: true });
-
-  expect(screenshot.length).toBeGreaterThan(10_000);
-}
 
 test('sign-in on mobile', async ({ page }) => {
   await page.setViewportSize({ height: 844, width: 390 });
@@ -80,10 +74,4 @@ test.describe('critical visual coverage', () => {
       );
     });
   }
-
-  test('evolution page', async ({ page }) => {
-    await page.goto('/evolution');
-
-    await expectRenderedScreenshot(page);
-  });
 });

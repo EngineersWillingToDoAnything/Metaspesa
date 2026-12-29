@@ -46,9 +46,9 @@ export function ProductGridView({
           )),
         )}
       </div>
-      {isLoading && <LoadingState />}
-      {hasFailed && <RetryButton onRetry={onLoadPage} />}
-      {hasMore && !hasFailed && (
+      {isLoading ? <LoadingState /> : null}
+      {hasFailed ? <RetryButton onRetry={onLoadPage} /> : null}
+      {hasMore && !hasFailed ? (
         <div ref={sentinelRef} className={styles.pageControl}>
           <button
             className={styles.button}
@@ -59,7 +59,7 @@ export function ProductGridView({
             Load more
           </button>
         </div>
-      )}
+      ) : null}
     </>
   );
 }

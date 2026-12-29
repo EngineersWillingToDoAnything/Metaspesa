@@ -44,11 +44,11 @@ export default function SignInForm({ next }: Readonly<{ next?: string }>) {
           placeholder="Password"
           type="password"
         />
-        {state?.error && (
+        {state?.error ? (
           <p className={styles.error} role="alert">
             {state.error}
           </p>
-        )}
+        ) : null}
         <button type="submit" disabled={pending || success}>
           <span>{pending || success ? 'Signing in…' : 'Sign in'}</span>
           <svg

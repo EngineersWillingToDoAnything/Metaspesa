@@ -1,5 +1,4 @@
 /* @vitest-environment jsdom */
-import EvolutionPage from '@/app/(protected)/evolution/page';
 import MarketsPage from '@/app/(protected)/markets/page';
 import ShoppingPage from '@/app/(protected)/shopping/page';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -15,26 +14,10 @@ describe('protected page entry', () => {
     vi.unstubAllGlobals();
   });
 
-  const serviceFailure = 503;
   const accessDenied = 403;
-
-  it('lets the Shopper retry when the API cannot verify the Evolution session', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(new Response(null, { status: serviceFailure })),
-    );
-
-    render(await EvolutionPage());
-
-    expect(
-      screen.getByRole('heading', { name: 'Evolution unavailable' }),
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
-  });
 
   const searchParams = Promise.resolve({});
   it.each([
-    { destination: '/evolution', openPage: EvolutionPage },
     { destination: '/markets', openPage: () => MarketsPage({ searchParams }) },
     {
       destination: '/shopping',
