@@ -48,10 +48,7 @@ export function MarketRegistrationForm({
   }
 
   return (
-    <section className={styles.sheet} aria-labelledby={`${formId}-heading`}>
-      <h2 className={styles.formHeading} id={`${formId}-heading`}>
-        Register markets
-      </h2>
+    <>
       <form className={styles.form} noValidate onSubmit={register}>
         <label>
           <span>Market name</span>
@@ -81,6 +78,6 @@ export function MarketRegistrationForm({
         </button>
       </form>
       <RegistrationFeedback feedback={feedback} id={`${formId}-feedback`} />
-    </section>
+    </>
   );
 }

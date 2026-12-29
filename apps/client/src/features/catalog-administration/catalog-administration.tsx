@@ -5,14 +5,17 @@ import { useEffect, useState } from 'react';
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
 import type { MarketSummaryMessage } from '@/lib/market-contracts';
 
-import { BrandRegistrationForm } from './brand-registration-form';
+import { BrandAdministration } from './brand-registration-form';
 import { MarketRegistrationForm } from './market-registration-form';
+import { RegistrationPanel } from './registration-panel';
 
 import styles from './catalog-administration.module.css';
 
-type Registry =
-  | { kind: 'failed'; revision: number }
-  | { kind: 'loaded'; revision: number; markets: MarketSummaryMessage[] };
+type Registry = {
+  kind: 'failed' | 'loaded';
+  markets: MarketSummaryMessage[];
+  revision: number;
+};
 
 function MarketAdministration({
   initialMarkets,
@@ -44,7 +47,11 @@ function MarketAdministration({
         },
         () => {
           if (!request.signal.aborted) {
-            setRegistry({ kind: 'failed', revision });
+            setRegistry(previous => ({
+              ...previous,
+              kind: 'failed',
+              revision,
+            }));
           }
         },
       );
@@ -53,7 +60,9 @@ function MarketAdministration({
 
   return (
     <>
-      <MarketRegistrationForm onRegistered={refreshRegistry} />
+      <RegistrationPanel entity="market" onAttemptFinished={refreshRegistry}>
+        <MarketRegistrationForm onRegistered={refreshRegistry} />
+      </RegistrationPanel>
       <section aria-labelledby="market-registry" className={styles.sheet}>
         <header className={styles.registryHeading}>
           <h2 id="market-registry">Registered markets</h2>
@@ -61,28 +70,35 @@ function MarketAdministration({
             <strong className={styles.badge}>{current.markets.length}</strong>
           )}
         </header>
-        <output>
-          {!current && <span>Loading markets…</span>}
-          {current?.kind === 'failed' && (
-            <span>Could not load registered markets.</span>
-          )}
-          {current?.kind === 'loaded' && current.markets.length === 0 && (
-            <span>No markets registered yet.</span>
-          )}
-        </output>
         {current?.kind === 'failed' && (
-          <button
-            className={styles.secondary}
-            onClick={refreshRegistry}
-            type="button"
-          >
-            Retry registry
-          </button>
+          <div className={styles.importIssue} role="alert">
+            <strong>Registry refresh failed</strong>
+            <p>The list below is out of date.</p>
+            <button
+              className={styles.secondary}
+              onClick={refreshRegistry}
+              type="button"
+            >
+              Retry registry
+            </button>
+          </div>
         )}
-        {current?.kind === 'loaded' && current.markets.length > 0 && (
+        <output className={styles.registryStatus}>
+          {!current && 'Loading markets…'}
+          {current?.kind === 'loaded' && revision > 0 && 'Registry refreshed'}
+        </output>
+        {current?.kind === 'loaded' && current.markets.length === 0 && (
+          <p>No markets registered yet.</p>
+        )}
+        {registry.markets.length > 0 && (
           <ul className={styles.records}>
-            {current.markets.map(market => (
-              <li key={market.id}>{market.name}</li>
+            {registry.markets.map(market => (
+              <li key={market.id}>
+                <div>
+                  <strong>{market.name}</strong>
+                  {market.logoUrl ? <small>Logo saved</small> : null}
+                </div>
+              </li>
             ))}
           </ul>
         )}
@@ -118,7 +134,7 @@ export default function CatalogAdministration({
       </div>
       <div id="administration-brands" hidden={view !== 'Brands'}>
         <div className={styles.panels}>
-          <BrandRegistrationForm />
+          <BrandAdministration />
         </div>
       </div>
     </>

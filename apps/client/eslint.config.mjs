@@ -92,6 +92,10 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    files: ['src/features/catalog-administration/**/*.tsx'],
+    rules: { 'react/jsx-no-leaked-render': 'error' },
+  },
+  {
     files: ['src/features/**/*.tsx'],
     rules: {
       'jsx-a11y/no-noninteractive-element-interactions': ['error', {}],

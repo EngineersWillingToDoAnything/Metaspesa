@@ -60,12 +60,12 @@ export function RegistrationFeedback({
 }: Readonly<{ feedback: Feedback | null; id?: string }>) {
   return (
     <output id={id}>
-      {feedback && (
+      {feedback !== null && (
         <span
           className={styles.feedback}
           data-error={feedback.kind === 'error'}
         >
-          {feedback.name && <strong>{feedback.name} · </strong>}
+          {feedback.name ? <strong>{feedback.name} · </strong> : null}
           <span>{feedback.message}</span>
         </span>
       )}

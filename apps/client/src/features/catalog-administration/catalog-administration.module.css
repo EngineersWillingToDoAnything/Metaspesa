@@ -48,6 +48,18 @@
   box-shadow: inset 0 -3px #d6bd4b;
 }
 
+.mode button {
+  min-width: 0;
+  font-size: 0.92rem;
+}
+
+.mode button[aria-pressed='true'] {
+  border-color: var(--field-leaf);
+  background: var(--field-leaf);
+  color: #fffdef;
+  box-shadow: 0 2px #123a2c;
+}
+
 .panels {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -57,6 +69,7 @@
 
 .sheet {
   display: block;
+  min-width: 0;
   padding: 22px;
   border: 1px solid #b9cbb5;
   border-radius: 5px;
@@ -81,13 +94,15 @@
   gap: 16px;
 }
 
-.form label {
+.form label,
+.importSource label {
   min-width: 0;
   font-size: 0.92rem;
   font-weight: 700;
 }
 
-.form input {
+.form input,
+.importSource input {
   display: block;
   width: 100%;
   margin-top: 5px;
@@ -196,6 +211,244 @@
   content: '';
 }
 
+.records small,
+.registryStatus,
+.importRows small {
+  display: block;
+  margin-top: 3px;
+  color: #465e54;
+  font-size: 0.84rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.registryStatus:not(:empty) {
+  padding-bottom: 12px;
+}
+
+.importSource {
+  display: grid;
+  gap: 14px;
+}
+
+.importSource,
+.importReport {
+  line-height: 1.45;
+}
+
+.importSource .primary,
+.importReport .primary {
+  font-size: 0.92rem;
+}
+
+.importSource p,
+.importReport p {
+  line-height: 1.45;
+}
+
+.importSource input {
+  padding: 14px 9px;
+  border-style: dashed;
+  font-size: 0.86rem;
+}
+
+.example {
+  width: fit-content;
+  color: var(--field-leaf);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.importFile,
+.importPhase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.importFile {
+  margin-bottom: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #92ad98;
+  color: #465e54;
+  overflow-wrap: anywhere;
+}
+
+.importFile .secondary,
+.importIssue .secondary {
+  min-height: 40px;
+  margin-top: 0;
+  padding: 7px 12px;
+  border-color: #c6d6c6;
+  font-size: 0.86rem;
+}
+
+.importPhase h3 {
+  font-size: 1.22rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.importPhase b {
+  color: var(--field-leaf);
+  font-variant-numeric: tabular-nums;
+}
+
+.importCaption {
+  margin: 5px 0 12px;
+  color: #465e54;
+  font-size: 0.91rem;
+}
+
+.importReport progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 9px 0 6px;
+  accent-color: var(--field-leaf);
+}
+
+.importIssue {
+  display: block;
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-left: 4px solid #b46a18;
+  border-radius: 4px 8px 7px 3px;
+  background: #fff2ce;
+  color: #613c10;
+  font-size: 0.92rem;
+}
+
+.importIssue p,
+.issueDetails {
+  display: block;
+  margin: 4px 0 0;
+  line-height: 1.45;
+}
+
+.importIssue .secondary {
+  margin-top: 9px;
+  color: var(--field-ink);
+}
+
+.importRows {
+  margin: 12px 0;
+  padding: 0;
+  list-style-type: '';
+}
+
+.importRows li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-block-start: 1px solid #bed2be;
+  overflow-wrap: anywhere;
+}
+
+.importRows li:last-child {
+  border-block-end: 1px solid #bed2be;
+}
+
+.position {
+  color: #465e54;
+  font: 700 1.28rem / 1 var(--field-heading);
+}
+
+.rowTag {
+  padding: 5px 8px;
+  border-radius: 6px 3px 7px 4px;
+  background: #e8ebe4;
+  color: #405249;
+  font-size: 0.8rem;
+  font-weight: bold;
+  line-height: 1.25;
+}
+
+.rowTag:is([data-status='ready'], [data-status='created']) {
+  background: #e2efd2;
+  color: #234e32;
+}
+
+.rowTag:is([data-status='invalid'], [data-status='rejected']) {
+  background: #ffdfd3;
+  color: #80271c;
+}
+
+.rowTag:is([data-status='unknown'], [data-status='denied']) {
+  background: #ffefb5;
+  color: #694807;
+}
+
+.rowTag[data-status='duplicate'] {
+  background: #e2ecfe;
+  color: #234575;
+}
+
+.importFlash {
+  position: fixed;
+  z-index: 140;
+  top: max(20px, env(safe-area-inset-top));
+  right: 24px;
+  display: flex;
+  width: min(380px, calc(100vw - 32px));
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1px solid #163e31;
+  border-radius: 10px 5px 12px 6px;
+  background: #174937;
+  color: #fffef4;
+  box-shadow: 0 6px 16px #163d3024;
+  font-size: 0.95rem;
+  line-height: 1.32;
+  pointer-events: none;
+  animation: importFlash 4s both;
+}
+
+.flashIcon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffed90;
+  color: #174937;
+  font-weight: 700;
+}
+
+.importFlash small {
+  display: block;
+  margin-top: 3px;
+  color: #e3f1de;
+  font-size: 0.85rem;
+}
+
+@keyframes importFlash {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .importFlash {
+    animation-timing-function: step-end;
+  }
+}
+
 @media (max-width: 1050px) {
   .sheet {
     padding: 16px;
@@ -220,6 +473,35 @@
   .primary,
   .secondary {
     padding-inline: 14px;
+  }
+
+  .importFlash {
+    inset: max(10px, env(safe-area-inset-top)) 12px auto;
+    width: auto;
+    gap: 9px;
+    padding-block: 11px;
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 540px) {
+  .importRows li {
+    grid-template-columns: 16px minmax(0, 1fr) fit-content(34%);
+    font-size: 0.92rem;
+  }
+
+  .importRows small {
+    font-size: 0.8rem;
+  }
+
+  .rowTag {
+    padding: 5px 6px;
+    font-size: 0.78rem;
+  }
+
+  .importSource .primary,
+  .importReport .primary {
+    width: 100%;
   }
 }
 
