@@ -1,22 +1,32 @@
 'use client';
 
-import { useId, type SubmitEvent } from 'react';
+import { useId, useState, type SubmitEvent } from 'react';
 
 import { registerBrand } from '@/infrastructure/rest-catalog-administration';
 
 import {
+  isRegistrationOutcome,
+  rowLabels,
+  type ImportRow,
+} from './catalog-import-rows';
+import {
   RegistrationFeedback,
   useRegistrationFeedback,
 } from './registration-feedback';
+import { RegistrationPanel } from './registration-panel';
 
 import styles from './catalog-administration.module.css';
 
-export function BrandRegistrationForm() {
+export function BrandAdministration() {
   const { feedback, invalid, pending, submit } = useRegistrationFeedback();
+  const [importRows, setImportRows] = useState<ImportRow[]>([]);
   const formId = useId();
   const invalidName = feedback?.field === 'name';
   const error = feedback?.kind === 'error' ? feedback : null;
   const outcome = error ? null : feedback;
+  const imported = importRows.filter(({ status }) =>
+    isRegistrationOutcome(status),
+  );
 
   async function register(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,10 +45,7 @@ export function BrandRegistrationForm() {
 
   return (
     <>
-      <section className={styles.sheet} aria-labelledby={`${formId}-heading`}>
-        <h2 className={styles.formHeading} id={`${formId}-heading`}>
-          Register brands
-        </h2>
+      <RegistrationPanel entity="brand" onResults={setImportRows}>
         <form className={styles.form} noValidate onSubmit={register}>
           <label>
             <span>Brand name</span>
@@ -56,13 +63,40 @@ export function BrandRegistrationForm() {
           </button>
         </form>
         <RegistrationFeedback feedback={error} id={`${formId}-feedback`} />
-      </section>
+      </RegistrationPanel>
       <section className={styles.sheet} aria-labelledby={`${formId}-results`}>
         <h2 className={styles.formHeading} id={`${formId}-results`}>
           Brand registration results
         </h2>
-        {!outcome && <p>Register a brand to see its result.</p>}
-        <RegistrationFeedback feedback={outcome} />
+        <output className="sr-only">
+          {outcome ? `${outcome.name} · ${outcome.message}` : ''}
+        </output>
+        {!outcome && imported.length === 0 && (
+          <p>Results from single registrations and imports will appear here.</p>
+        )}
+        {(outcome !== null || imported.length > 0) && (
+          <ul className={styles.records}>
+            {outcome !== null && (
+              <li>
+                <div>
+                  <strong>{outcome.name}</strong>
+                  <small>{outcome.message}</small>
+                </div>
+              </li>
+            )}
+            {imported.map(row => (
+              <li key={row.position}>
+                <div>
+                  <strong>{row.name}</strong>
+                  <small>
+                    Row {row.position} · {rowLabels[row.status]}
+                    {row.confirmedOnRetry === true && ' on retry'}
+                  </small>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </>
   );
