@@ -28,7 +28,7 @@ const examples = {
   ],
 };
 
-const importOptions = { recoverSession: false };
+const importRowTimeoutMs = 30_000;
 
 export function CatalogImport({
   entity,
@@ -104,7 +104,11 @@ export function CatalogImport({
           continue;
         }
         const { logoUrl, name } = row;
-        updateRow(index, { ...row, status: 'sending' });
+        const importOptions = {
+          recoverSession: false,
+          signal: AbortSignal.timeout(importRowTimeoutMs),
+        };
+        updateRow(index, { ...row, detail: undefined, status: 'sending' });
         const result = await (entity === 'market'
           ? registerMarket({ logoUrl, name }, importOptions)
           : registerBrand({ name }, importOptions));

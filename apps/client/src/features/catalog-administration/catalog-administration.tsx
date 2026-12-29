@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
 import type { MarketSummaryMessage } from '@/lib/market-contracts';
 
-import { BrandAdministration } from './brand-registration-form';
+import { BrandAdministration } from './brand-administration';
 import { MarketRegistrationForm } from './market-registration-form';
 import { RegistrationPanel } from './registration-panel';
 

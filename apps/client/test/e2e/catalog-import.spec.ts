@@ -121,7 +121,12 @@ for (const entity of ['markets', 'brands'] as const) {
       await page.getByRole('button', { name: 'One brand' }).click();
       await page.getByLabel('Brand name').fill(`Single ${seed}`);
       await page.getByRole('button', { name: 'Register brand' }).click();
-      await expect(results.getByText('Brand registered')).toBeVisible();
+      await expect(
+        results.getByText('Brand registered', { exact: true }),
+      ).toBeVisible();
+      await expect(results.getByRole('status')).toHaveText(
+        `Single ${seed} · Brand registered`,
+      );
       await expect(results.getByText('Row 4 · Created')).toBeVisible();
     }
   });
@@ -140,6 +145,7 @@ test('resumes a committed Market create after a lost response and retries the re
   const writes: string[] = [];
   let loseResponse = true;
   let refreshes = 0;
+  const firstWrite = Promise.withResolvers<void>();
   await openImport(page, 'markets');
   await page.route('**/api/v1/markets', async route => {
     if (route.request().method() === 'GET') {
@@ -151,6 +157,7 @@ test('resumes a committed Market create after a lost response and retries the re
     } else {
       const { name } = route.request().postDataJSON() as { name: string };
       writes.push(name);
+      if (name === first) await firstWrite.promise;
       if (name === lost && loseResponse) {
         loseResponse = false;
         const response = await route.fetch();
@@ -169,6 +176,12 @@ test('resumes a committed Market create after a lost response and retries the re
   const report = page.getByRole('region', { name: 'Import report' });
   const rows = report.getByRole('listitem');
   await report.getByRole('button', { name: 'Confirm import' }).click();
+  try {
+    await expect(report.getByText(`Sending row 1 · ${first}`)).toBeVisible();
+    await expect.poll(() => writes).toEqual([first]);
+  } finally {
+    firstWrite.resolve();
+  }
   await expect(
     report.getByRole('heading', { name: 'Import paused' }),
   ).toBeVisible();

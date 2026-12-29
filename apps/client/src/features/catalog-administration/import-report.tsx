@@ -88,6 +88,10 @@ export function ImportReport({
       : undefined;
   const preview = phase.kind === 'preview';
   const title = phaseTitle(phase);
+  const sending = rows.find(row => row.status === 'sending');
+  const progressSummary = sending
+    ? `Sending row ${sending.position} · ${sending.name}`
+    : summary;
   const previewSummary = [
     `${valid} valid`,
     invalid ? `${invalid} invalid` : '',
@@ -135,16 +139,23 @@ export function ImportReport({
               />
             )}
             <p aria-live="polite" className={styles.importCaption}>
-              {preview ? previewSummary : summary}
+              {preview ? previewSummary : progressSummary}
             </p>
             {phase.kind === 'paused' && (
               <output className={styles.importIssue}>
                 <strong>{pauseTitles[phase.reason]}</strong>
-                <span className={styles.issueDetails}>
-                  {phase.uncertain
-                    ? `Row ${phase.position} may have been saved. A retry can return Already registered.`
-                    : `Restore access to retry row ${phase.position}.`}
-                </span>
+                {phase.reason === 'access' && (
+                  <span className={styles.issueDetails}>
+                    Restore Catalog Admin access in another tab, then retry row{' '}
+                    {phase.position}.
+                  </span>
+                )}
+                {phase.uncertain ? (
+                  <span className={styles.issueDetails}>
+                    Row {phase.position} may have been saved. A retry can return
+                    Already registered.
+                  </span>
+                ) : null}
               </output>
             )}
             {rows.length > 0 && (

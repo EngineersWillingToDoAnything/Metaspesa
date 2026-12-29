@@ -68,6 +68,9 @@ export function BrandAdministration() {
         <h2 className={styles.formHeading} id={`${formId}-results`}>
           Brand registration results
         </h2>
+        <output className="sr-only">
+          {outcome ? `${outcome.name} · ${outcome.message}` : ''}
+        </output>
         {!outcome && imported.length === 0 && (
           <p>Results from single registrations and imports will appear here.</p>
         )}
@@ -87,6 +90,7 @@ export function BrandAdministration() {
                   <strong>{row.name}</strong>
                   <small>
                     Row {row.position} · {rowLabels[row.status]}
+                    {row.confirmedOnRetry === true && ' on retry'}
                   </small>
                 </div>
               </li>

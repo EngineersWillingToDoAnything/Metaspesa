@@ -13,6 +13,7 @@ export type ImportRowStatus =
   | 'denied';
 
 export type ImportRow = {
+  confirmedOnRetry?: boolean;
   detail?: string;
   logoUrl?: string;
   name: string;
@@ -51,11 +52,10 @@ export function resolveImportRow(
     };
   }
   if (result.kind === 'duplicate') {
+    const confirmedOnRetry = row.status === 'unknown';
     const detail =
-      duplicateDetails[entity][
-        row.status === 'unknown' ? 'retried' : 'existing'
-      ];
-    return { row: { ...row, detail, status: 'duplicate' } };
+      duplicateDetails[entity][confirmedOnRetry ? 'retried' : 'existing'];
+    return { row: { ...row, confirmedOnRetry, detail, status: 'duplicate' } };
   }
   const { message, reason } = result;
   if (reason === 'rejected') {
@@ -123,7 +123,7 @@ export const rowLabels = {
   duplicate: 'Already registered',
   invalid: 'Invalid',
   rejected: 'Rejected',
-  sending: 'Sending',
+  sending: 'Sending…',
   unknown: 'Unknown',
   unsent: 'Unsent',
 } satisfies Record<ImportRowStatus, string>;

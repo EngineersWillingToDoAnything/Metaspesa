@@ -20,7 +20,7 @@ export type RegistrationResult =
       reason: 'access' | 'connection' | 'rejected' | 'server';
     };
 
-type RegistrationOptions = { recoverSession?: boolean };
+type RegistrationOptions = { recoverSession?: boolean; signal?: AbortSignal };
 
 const marketPath = '/api/v1/markets' satisfies CreateMarketData['url'];
 const brandPath = '/api/v1/brands' satisfies CreateBrandData['url'];
@@ -32,7 +32,7 @@ const conflict = 409;
 async function register(
   path: typeof marketPath | typeof brandPath,
   body: CreateMarketData['body'] | CreateBrandData['body'],
-  { recoverSession = true }: RegistrationOptions,
+  { recoverSession = true, signal }: RegistrationOptions,
 ): Promise<RegistrationResult> {
   const baseUrl = getRestApiUrl().replace(/\/$/, '');
   const resource = path.slice('/api/v1'.length);
@@ -44,6 +44,7 @@ async function register(
       'Content-Type': 'application/json',
     },
     method: 'POST',
+    signal,
   };
   let response: Response;
   try {

@@ -384,7 +384,7 @@
   color: #694807;
 }
 
-.rowTag[data-status='duplicate'] {
+.rowTag:is([data-status='duplicate'], [data-status='sending']) {
   background: #e2ecfe;
   color: #234575;
 }
