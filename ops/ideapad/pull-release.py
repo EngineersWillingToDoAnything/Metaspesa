@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -161,6 +162,8 @@ def run(options: argparse.Namespace) -> None:
             wait_for_rollouts(target)
             if not attempt.get("browser_verified"):
                 verify_release_browser(path, attempt["job"], "candidate")
+                attempt.update(stage="configuring ingestion", browser_verified=True)
+                write_json(path, state)
             restore_scrape(target)
             state.update(active=target, previous=active, attempt=None, rejected=None)
         elif options.resolve == f"v{active['version']}":
@@ -240,5 +243,6 @@ if __name__ == "__main__":
         sqlite3.Error,
         subprocess.SubprocessError,
     ) as error:
-        print(f"Release deployment failed: {error}", file=sys.stderr)
+        priority = "<3>" if "JOURNAL_STREAM" in os.environ else ""
+        print(f"{priority}Release deployment failed: {error}", file=sys.stderr)
         sys.exit(1)

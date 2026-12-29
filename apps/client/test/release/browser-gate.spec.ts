@@ -11,6 +11,7 @@ import {
 } from '@playwright/test';
 
 import type {
+  AddShoppingItemsRequest,
   ProductPageResponse,
   ShoppingListCollectionResponse,
   ShoppingListResponse,
@@ -49,7 +50,7 @@ function catalogueLink() {
 }
 
 async function open(page: Page, path: string) {
-  const response = await page.goto(path, { waitUntil: 'domcontentloaded' });
+  const response = await page.goto(path);
   expect(response?.ok(), `Browser reached ${path}`).toBe(true);
   expect(new URL(page.url()).origin).toBe(setting('ORIGIN'));
 }
@@ -343,22 +344,39 @@ async function checkout(page: Page, capture: Capture) {
   const listId = new URL(page.url()).searchParams.get('listId');
   if (!listId) throw new Error('The checkout list has no stable ID.');
 
-  await open(page, '/markets');
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Catalogue' })
+    .click();
+  await expect(page).toHaveURL(new URL('/markets', capture.origin).href);
   await page.getByPlaceholder('Search products...').fill(setting('QUERY'));
   await expect(page).toHaveURL(new URL(catalogueLink(), capture.origin).href);
-  await page.getByRole('button', { name: /^Switch shopping list:/ }).click();
-  await page
+  const picker = page.getByRole('complementary', {
+    name: 'Add to shopping list',
+  });
+  await picker.getByRole('button', { name: /^Switch shopping list:/ }).click();
+  await picker
     .getByRole('group', { name: 'List choices' })
     .getByRole('button', { exact: true, name })
     .click();
-  await page
-    .getByRole('button', {
-      exact: true,
-      name: `Add ${product.name}, ${product.pack}, from ${product.market} to a list`,
-    })
-    .click();
-  await expect(page.getByRole('status')).toContainText(`Added to ${name}`);
-  const manage = page.getByRole('link', { name: 'Manage lists' });
+  const [addRequest] = await Promise.all([
+    page.waitForRequest(
+      request =>
+        request.url() === `${capture.origin}${shoppingLists}/${listId}/items` &&
+        request.method() === 'POST',
+    ),
+    page
+      .getByRole('button', {
+        exact: true,
+        name: `Add ${product.name}, ${product.pack}, from ${product.market} to a list`,
+      })
+      .click(),
+  ]);
+  expect(addRequest.postDataJSON() as AddShoppingItemsRequest).toEqual({
+    items: [{ amount: 1, checked: false, productFormatId: product.formatId }],
+  });
+  await expect(picker.getByRole('status')).toContainText(`Added to ${name}`);
+  const manage = picker.getByRole('link', { name: 'Manage lists' });
   await expect(manage).toHaveAttribute('href', shoppingLink(listId));
   await manage.click();
   await expect(page).toHaveURL(

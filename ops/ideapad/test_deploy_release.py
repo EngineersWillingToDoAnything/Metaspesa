@@ -608,7 +608,14 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Operator review required"):
             self.main([])
         self.fail_browser.clear()
+        self.fail_cron_apply = True
+        with self.assertRaises(subprocess.TimeoutExpired):
+            self.main(["--resolve", "v0.1.2"])
+        self.assertEqual(self.state()["active"], MANIFEST)
+        self.fail_cron_apply = False
+        self.events.clear()
         self.main(["--resolve", "v0.1.2"])
+        self.assertNotIn("browser candidate", self.events)
         self.assertEqual(self.state()["active"], target)
 
     def test_failed_rollback_remains_blocked(self) -> None:
