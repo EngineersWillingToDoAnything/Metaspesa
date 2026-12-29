@@ -61,7 +61,7 @@ Record `sudo tailscale serve status`. After local checks pass, run `sudo tailsca
 
 ## Enable local release deployment
 
-After verifying the bootstrap release, install the poller from a checkout that includes `apps/client`. The host needs system-wide Node.js 22 or newer and npm. The installer pauses an existing timer during an upgrade and installs the pinned Playwright Firefox and its Debian dependencies. If a release operation is running, let it finish and rerun the installer. Resolve any interrupted deployment before upgrading the poller.
+After verifying the bootstrap release, install the poller from a checkout that includes `apps/client`. The host needs system-wide Node.js 20 or newer and npm. The installer pauses an existing timer during an upgrade and installs the pinned Playwright Firefox and its Debian dependencies. If a release operation is running, let it finish and rerun the installer. Resolve any interrupted deployment before upgrading the poller.
 
 Register a dedicated Shopper through the current private HTTPS frontend. In Catalogue, find a regularly available Product Format and record its format ID from the `QUERY /api/v1/products` response. Use a Product-name query specific enough to include the format on the first result page and a format whose Product name, package size and Market identify one add button.
 
@@ -92,6 +92,12 @@ sudo journalctl -u metaspesa-image-pull.service -n 100 --no-pager
 The timer selects the highest published immutable version with the manifest, migration YAML and scrape YAML. It pulls all four digests into K3s containerd and saves those assets in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. Before migration, Firefox captures the dedicated Shopper's signed-in session and saved list. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the sign-in page and `/api/v1/markets` through the local proxy. Firefox then verifies the candidate through the private HTTPS origin. Passing browser acceptance allows the poller to update the ingestion CronJob and record the candidate as active. Adoption also configures the schedule when the scrape YAML is present alongside the bootstrap manifest. `deployment.json` records the active and previous manifests.
 
 Install the updated poller on the IdeaPad before publishing the Field Notes v9 cutover release. The installed poller runs a read-only count of active temporary Shopping Lists in the IdeaPad database before migration or any workload switch, including during planned maintenance. A verified zero lets deployment proceed. If the count is nonzero, name the lists in the currently serving release. If the count cannot be verified, check the service journal and restore database access. The timer checks again on its next poll.
+
+### Bootstrap an empty Catalogue
+
+Keep the release timer disabled until a real Product Format is available for the browser gate. A Catalog Admin can register Mercadona and the Brands needed for the initial ingestion through `POST /api/v1/markets` and `POST /api/v1/brands` on the serving API. Both operations are available on [v0.1.2](https://github.com/EngineersWillingToDoAnything/Metaspesa/blob/v0.1.2/apps/server/src/RestApi/openapi.yaml). The Administration page for these operations is tracked in [#345](https://github.com/EngineersWillingToDoAnything/Metaspesa/issues/345).
+
+Run a one-off Mercadona ingestion Job using a console release compatible with the serving database. Verify the Product Format through the private HTTPS Catalogue. If the Shopper credentials were staged in `browser-gate.pending.json`, add the Product-name query and Product Format ID and save the complete configuration as `browser-gate.json` with owner `root` and mode `0600`.
 
 ### Require names when creating Shopping Lists
 
