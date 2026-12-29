@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { registerAndLogin } from './e2e-helpers';
 
 test.describe('page smoke e2e', () => {
-  for (const route of ['/markets', '/shopping', '/evolution']) {
+  for (const route of ['/markets', '/shopping']) {
     test(`${route} requires sign-in`, async ({ page }) => {
       await page.goto(route);
 
@@ -24,7 +24,7 @@ test.describe('page smoke e2e', () => {
 
     const robots = await (await request.get('/robots.txt')).text();
     const sitemap = await (await request.get('/sitemap.xml')).text();
-    for (const route of ['/markets', '/shopping', '/evolution', '/auth']) {
+    for (const route of ['/markets', '/shopping', '/auth']) {
       expect(robots).toContain(`Disallow: ${route}`);
       expect(sitemap).not.toContain(route);
     }
@@ -38,7 +38,6 @@ test.describe('page smoke e2e', () => {
     await expect(navigation.getByRole('link')).toHaveText([
       'Shopping',
       'Catalogue',
-      'Price evolution',
     ]);
     await expect(
       navigation.getByRole('link', { name: 'Catalogue' }),
@@ -47,12 +46,17 @@ test.describe('page smoke e2e', () => {
       page.getByRole('heading', { name: 'Catalogue' }),
     ).toBeVisible();
 
-    await navigation.getByRole('link', { name: 'Price evolution' }).click();
+    await navigation.getByRole('link', { name: 'Shopping' }).click();
+    await expect(page).toHaveURL('/shopping');
     await expect(
-      page.getByRole('heading', { name: /price & volume trend/i }),
-    ).toBeVisible();
-    await expect(
-      navigation.getByRole('link', { name: 'Price evolution' }),
+      navigation.getByRole('link', { name: 'Shopping' }),
     ).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('the retired Evolution URL returns 404', async ({ request }) => {
+    const notFound = 404;
+    const response = await request.get('/evolution', { maxRedirects: 0 });
+
+    expect(response.status()).toBe(notFound);
   });
 });

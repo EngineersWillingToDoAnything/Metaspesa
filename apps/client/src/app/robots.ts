@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     host: siteUrl,
     rules: {
-      disallow: ['/markets', '/shopping', '/evolution', '/auth', '/api'],
+      disallow: ['/markets', '/shopping', '/auth', '/api'],
       userAgent: '*',
     },
     sitemap: absoluteUrl('/sitemap.xml'),

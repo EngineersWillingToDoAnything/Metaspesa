@@ -9,7 +9,7 @@ Tests are split by cost and system boundary.
   - Scope: pure logic, mappers, search params, auth validation, view models.
 - Component: `pnpm run test:component`
   - Stack: Vitest, jsdom, Testing Library, jest-dom.
-  - Scope: React UI behavior for Catalogue search and paging, product cards, Catalogue list selection, shopping lists, and the price-history shell.
+  - Scope: React UI behavior for Catalogue search and paging, product cards, Catalogue list selection, and shopping lists.
 
 `pnpm run test` runs unit and component tests.
 

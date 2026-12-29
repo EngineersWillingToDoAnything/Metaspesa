@@ -2,7 +2,6 @@ import { stringParam, type SearchParamSource } from '@/lib/search-params';
 
 const destinationParams = {
   '/administration': '',
-  '/evolution': '',
   '/markets': 'query',
   '/shopping': 'listId',
 } as const;

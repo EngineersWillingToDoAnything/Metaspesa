@@ -22,11 +22,6 @@ const links = [
     label: 'Catalogue',
     path: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',
   },
-  {
-    href: '/evolution',
-    label: 'Price evolution',
-    path: 'M3 3v18h18M6 15l5-6 4 3 6-8',
-  },
 ];
 const administrationLink = {
   href: '/administration',
@@ -60,11 +55,7 @@ export default function SignedInShell({
           <Link className={styles.railBrand} href="/markets">
             <FieldNotesBrand />
           </Link>
-          <nav
-            className={styles.navigation}
-            aria-label="Main navigation"
-            data-administration={canAdminister || undefined}
-          >
+          <nav className={styles.navigation} aria-label="Main navigation">
             {navigation.map(({ href, label, path }) => (
               <Link
                 key={href}
