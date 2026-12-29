@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -19,6 +20,7 @@ from deployment import (
     deploy,
     job_conditions,
     kubectl,
+    verify_release_browser,
     wait_for_rollouts,
     write_json,
 )
@@ -84,8 +86,12 @@ def pull(
             continue
         if version_key(version) <= version_key(active):
             break
-        if version == rejected and selected is None:
-            print(f"v{version} was already rolled back. Waiting for a newer release.")
+        if (
+            rejected is not None
+            and selected is None
+            and version_key(version) <= version_key(rejected)
+        ):
+            print(f"v{rejected} was already rolled back. Waiting for a newer release.")
             return None
         try:
             manifest = read_manifest(json.loads(fetch(f"{base}/manifest.json")))
@@ -154,10 +160,15 @@ def run(options: argparse.Namespace) -> None:
         target = attempt["target"]
         if options.resolve == f"v{target['version']}":
             wait_for_rollouts(target)
+            if not attempt.get("browser_verified"):
+                verify_release_browser(path, attempt["job"], "candidate")
+                attempt.update(stage="configuring ingestion", browser_verified=True)
+                write_json(path, state)
             restore_scrape(target)
             state.update(active=target, previous=active, attempt=None, rejected=None)
         elif options.resolve == f"v{active['version']}":
             wait_for_rollouts(active)
+            verify_release_browser(path, attempt["job"], "recovery")
             if attempt["stage"] == "configuring ingestion":
                 restore_scrape(active)
             state.update(attempt=None, rejected=target["version"])
@@ -232,5 +243,6 @@ if __name__ == "__main__":
         sqlite3.Error,
         subprocess.SubprocessError,
     ) as error:
-        print(f"Release deployment failed: {error}", file=sys.stderr)
+        priority = "<3>" if "JOURNAL_STREAM" in os.environ else ""
+        print(f"{priority}Release deployment failed: {error}", file=sys.stderr)
         sys.exit(1)

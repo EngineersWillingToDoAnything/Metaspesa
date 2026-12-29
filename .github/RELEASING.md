@@ -12,7 +12,7 @@ After this workflow reaches `main`, add `Conventional PR title` and `Release pla
 
 ## Pull a release on the IdeaPad
 
-The `metaspesa-image-pull.timer` checks for the newest complete release every five minutes and after boot. The IdeaPad pulls all four images into K3s, applies pending migrations from the target console image and YAML, then switches workloads and checks web and API health. Follow the [IdeaPad K3s runbook](../ops/ideapad/README.md#enable-local-release-deployment) to enable polling, schedule maintenance or recover a failed release.
+The `metaspesa-image-pull.timer` checks for the newest complete release every five minutes and after boot. The IdeaPad pulls all four images into K3s and captures a signed-in browser session before migration. It applies pending migrations from the target console image and YAML, then switches workloads, checks local web and API health, and runs browser acceptance through the private HTTPS origin. Follow the [IdeaPad K3s runbook](../ops/ideapad/README.md#enable-local-release-deployment) to configure the browser gate, enable polling, schedule maintenance or recover a failed release.
 
 ## K3s release contract
 
@@ -29,7 +29,7 @@ gh release download "$TAG" --repo EngineersWillingToDoAnything/Metaspesa \
 
 Mount the release's `migrate.yaml` read-only at `/jobs/migrate.yaml` and pass that path as the sole argument to the `images.console` image. Supply `POSTGRES_CONNECTION_STRING` from a Kubernetes Secret. The console replaces the Compose migration service in K3s releases. A failed upload leaves the release in draft. A retry checks any existing YAML against the verified checkout before publishing.
 
-After the web and API health checks pass, the deployer applies the Mercadona CronJob with the same console digest and mounts the release's `scrape-mercadona.yaml` from an immutable ConfigMap.
+After the web, API and private HTTPS browser checks pass, the deployer applies the Mercadona CronJob with the same console digest and mounts the release's `scrape-mercadona.yaml` from an immutable ConfigMap. It then records the candidate as active.
 
 The client uses `/api/v1` on the private HTTPS origin. Route that path to the API. At runtime set the API's `BrowserSecurity__AllowedOrigins__0` to the exact HTTPS origin and `ASPNETCORE_ENVIRONMENT=Production`. Set the client's server-side `REST_API_URL` to the internal API service URL including `/api/v1`.
 

@@ -61,7 +61,25 @@ Record `sudo tailscale serve status`. After local checks pass, run `sudo tailsca
 
 ## Enable local release deployment
 
-After verifying the bootstrap release, install the poller from the checkout. The installer pauses an existing timer during an upgrade. If a release operation is running, let it finish and rerun the installer. Adopt the **running** release using the manifest from its bootstrap directory, then enable polling.
+After verifying the bootstrap release, install the poller from a checkout that includes `apps/client`. The host needs system-wide Node.js 20 or newer and npm. The installer pauses an existing timer during an upgrade and installs the pinned Playwright Firefox and its Debian dependencies. If a release operation is running, let it finish and rerun the installer. Resolve any interrupted deployment before upgrading the poller.
+
+Register a dedicated Shopper through the current private HTTPS frontend. In Catalogue, find a regularly available Product Format and record its format ID from the `QUERY /api/v1/products` response. Use a Product-name query specific enough to include the format on the first result page and a format whose Product name, package size and Market identify one add button.
+
+Create the state directory `/var/lib/metaspesa-release-pull` with owner `root` and mode `0700` if it does not exist. Create `browser-gate.json` inside it with owner `root` and mode `0600`. Use the same Tailscale HTTPS origin used at bootstrap. Enter the dedicated credentials in the file on the IdeaPad.
+
+```json
+{
+  "origin": "https://ideapad.example.ts.net",
+  "username": "release-shopper",
+  "password": "<dedicated Shopper password>",
+  "query": "<Product-name search>",
+  "productFormatId": "<Product Format ID>"
+}
+```
+
+The browser creates and reuses the named **Release browser continuity** list with two unchecked packages of the configured format. Keep this list and format available. Each candidate checkout uses its own named list under the dedicated Shopper and submits a real checkout. The browser runs as `metaspesa-browser` with certificate verification enabled and keeps the latest captured session in its private directory `/var/lib/metaspesa-release-browser`. Keep that directory intact while an attempt is recorded. Release check results are in `/var/lib/metaspesa-release-pull/browser-migrate-*.log` and the service journal.
+
+Adopt the **running** release using the manifest from its bootstrap directory. Enable polling after configuring the browser gate. For a host with an existing deployment record, skip adoption.
 
 ```sh
 sudo sh install-image-pull.sh
@@ -71,9 +89,15 @@ sudo systemctl start metaspesa-image-pull.service
 sudo journalctl -u metaspesa-image-pull.service -n 100 --no-pager
 ```
 
-The timer selects the highest published immutable version with the manifest, migration YAML and scrape YAML. It pulls all four digests into K3s containerd and saves those assets in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the sign-in page and `/api/v1/markets` through the local proxy. It then points the ingestion CronJob at the target console image and YAML. Adoption also configures the schedule when the scrape YAML is present alongside the bootstrap manifest. `deployment.json` records the active and previous manifests. Use the private HTTPS origin for an additional browser check.
+The timer selects the highest published immutable version with the manifest, migration YAML and scrape YAML. It pulls all four digests into K3s containerd and saves those assets in `/var/lib/metaspesa-release-pull/vX.Y.Z.json`. The pull and deployment share a lock. A poll for the active version leaves workloads alone. Before migration, Firefox captures the dedicated Shopper's signed-in session and saved list. After migration succeeds, the poller switches the scraper, API and web images, waits for ready deployments and probes the sign-in page and `/api/v1/markets` through the local proxy. Firefox then verifies the candidate through the private HTTPS origin. Passing browser acceptance allows the poller to update the ingestion CronJob and record the candidate as active. Adoption also configures the schedule when the scrape YAML is present alongside the bootstrap manifest. `deployment.json` records the active and previous manifests.
 
 Install the updated poller on the IdeaPad before publishing the Field Notes v9 cutover release. The installed poller runs a read-only count of active temporary Shopping Lists in the IdeaPad database before migration or any workload switch, including during planned maintenance. A verified zero lets deployment proceed. If the count is nonzero, name the lists in the currently serving release. If the count cannot be verified, check the service journal and restore database access. The timer checks again on its next poll.
+
+### Bootstrap an empty Catalogue
+
+Keep the release timer disabled until a real Product Format is available for the browser gate. A Catalog Admin can register Mercadona and the Brands needed for the initial ingestion through `POST /api/v1/markets` and `POST /api/v1/brands` on the serving API. Both operations are available on [v0.1.2](https://github.com/EngineersWillingToDoAnything/Metaspesa/blob/v0.1.2/apps/server/src/RestApi/openapi.yaml). The Administration page for these operations is tracked in [#345](https://github.com/EngineersWillingToDoAnything/Metaspesa/issues/345).
+
+Run a one-off Mercadona ingestion Job using a console release compatible with the serving database. Verify the Product Format through the private HTTPS Catalogue. If the Shopper credentials were staged in `browser-gate.pending.json`, add the Product-name query and Product Format ID and save the complete configuration as `browser-gate.json` with owner `root` and mode `0600`.
 
 ### Require names when creating Shopping Lists
 
@@ -129,6 +153,6 @@ sudo k3s kubectl -n metaspesa logs "job/$JOB"
 sudo k3s kubectl -n metaspesa get events --sort-by=.lastTimestamp
 ```
 
-A failed migration or interrupted deployment blocks future polls. A failed rollout automatically restores and verifies the previous images only if the migration Job succeeded and PostgreSQL migration history stayed unchanged. The timer skips a release that was automatically rolled back until a newer complete release becomes available. A rollout after a schema change, unknown migration history, or failed restoration needs operator review.
+A failed migration or interrupted deployment blocks future polls. A failed rollout, including a failed private HTTPS candidate check, restores the previous images if the migration Job succeeded and PostgreSQL migration history is readable and unchanged. The poller checks the restored images, workloads and localhost HTTP endpoints, then uses Firefox to verify the restored sign-in, Catalogue and saved Shopping List over private HTTPS. The timer records rejection after successful recovery and waits for a newer complete release. If migration fails, history changes or cannot be verified, or recovery fails, systemd reports a failed service with an error-priority journal entry and keeps the deployment attempt for operator review.
 
-Before switching images manually, inspect the Job, confirm it is terminal and assess the actual schema and compatibility of the intended release. Repair the migration or workloads as appropriate. For maintenance, restore the recorded API replica count once the selected images can serve safely. After the selected deployment is healthy, run `sudo python3 /usr/local/lib/metaspesa/pull-release.py --resolve "$TAG"` with either the active or attempted tag from the record. The command checks for a running migration Job and verifies the selected images and web/API health before clearing the block. The Job, ConfigMap and pulled release bundle remain available for diagnosis.
+Before switching images manually, inspect the Job, confirm it is terminal and assess the actual schema and compatibility of the intended release. Repair the migration or workloads as appropriate. For maintenance, restore the recorded API replica count once the selected images can serve safely. After the selected deployment is healthy, run `sudo python3 /usr/local/lib/metaspesa/pull-release.py --resolve "$TAG"` with either the active or attempted tag from the record. The command checks for a running migration Job and verifies the selected images, web/API health and required browser checks before clearing the block. If a candidate checkout was interrupted, the browser checks the saved checkout list for cleared checks before attempting another submission. The Job, ConfigMap, browser log and pulled release bundle remain available for diagnosis.
