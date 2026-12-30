@@ -16,6 +16,13 @@ internal sealed class IntegrationSeeder(MainContext context, IConfiguration conf
     new("Integration Market A", "Integration Milk 1L", 1000m, "ml", 1.25m),
     new("Integration Market A", "Integration Bread", 1m, "unit", 2.10m),
     new("Integration Market B", "Integration Pasta", 1000m, "g", 3.40m),
+    new("Integration Market A", "Harvest %_ Oats", 1m, "unit", 2m, "Field Notes"),
+    new("Integration Market B", "Harvest %_ Oats", 500m, "ml", 1.20m, "Harvest %_"),
+    new("Integration Market A", "Rolled Oats", 500m, "g", 2.40m, "Harvest %_"),
+    new("Integration Market A", "Harvest xx Oats", 1m, "unit", 2m, "Field Notes"),
+    .. Enumerable.Range(1, 25).Select(number => new Fixture(
+      number == 25 ? "Integration Market B" : "Integration Market A",
+      $"Paging {number:D2}", 1m, "unit", 1m, "Catalogue Paging")),
   ];
 
   internal async Task SeedAsync(CancellationToken cancellationToken) {
@@ -64,11 +71,11 @@ internal sealed class IntegrationSeeder(MainContext context, IConfiguration conf
     }
 
     BrandDbEntity? brand = await context.ProductBrands.SingleOrDefaultAsync(
-      value => value.Name == "Integration Brand", cancellationToken);
+      value => value.Name == fixture.Brand, cancellationToken);
     if (brand is null) {
       brand = new BrandDbEntity {
         Id = Uid.Create(),
-        Name = "Integration Brand",
+        Name = fixture.Brand,
       };
       context.ProductBrands.Add(brand);
     }
@@ -122,5 +129,5 @@ internal sealed class IntegrationSeeder(MainContext context, IConfiguration conf
 
   private sealed record Fixture(
     string Market, string Product, decimal Quantity,
-    string UnitOfMeasure, decimal Price);
+    string UnitOfMeasure, decimal Price, string Brand = "Integration Brand");
 }

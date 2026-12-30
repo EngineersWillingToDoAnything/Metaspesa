@@ -202,6 +202,7 @@ describe('product grid component', () => {
     expect(within(regular).getByText('1 l')).toBeVisible();
     expect(within(large).getByText('2 l')).toBeVisible();
     expect(within(large).getByText('€2.29')).toBeVisible();
+    expect(within(large).getByText('€1.15/L')).toBeVisible();
   });
 
   it('keeps API order across Markets and retries the failed next page', async () => {
@@ -260,7 +261,7 @@ describe('product grid component', () => {
     expect(marketServiceMocks.getMarketProducts).toHaveBeenLastCalledWith({
       page: 1,
       pageSize: 24,
-      query: 'olive oil',
+      search: 'olive oil',
     });
   });
 

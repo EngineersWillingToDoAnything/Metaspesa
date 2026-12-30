@@ -2,14 +2,11 @@ namespace Metaspesa.RestApi.Markets.GetProducts;
 
 /// <summary>Product catalog query filters.</summary>
 internal sealed record GetProductsRequest {
-  /// <summary>Case-insensitive product-name fragment. Omit to include all names.</summary>
-  public string? Query { get; init; }
+  /// <summary>Case-insensitive literal fragment of either the product or brand name. Surrounding whitespace is ignored.</summary>
+  public string? Search { get; init; }
 
   /// <summary>Include products from several markets. IDs must be UUIDs.</summary>
   public IReadOnlyCollection<Guid>? MarketId { get; init; }
-
-  /// <summary>Case-insensitive brand-name fragment. Omit to include all brands.</summary>
-  public string? Brand { get; init; }
 
   /// <summary>One-based page number; defaults to 1.</summary>
   public int? Page { get; init; }

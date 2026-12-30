@@ -8,25 +8,33 @@ const destinationParams = {
 
 const defaultDestination = '/markets';
 
+export function catalogueMarket(params: SearchParamSource): string | undefined {
+  const market = singleParam(params, 'market');
+  return market && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(market)
+    ? market.toLowerCase()
+    : undefined;
+}
+
+function singleParam(params: SearchParamSource, key: string) {
+  return params instanceof URLSearchParams && params.getAll(key).length > 1
+    ? undefined
+    : stringParam(params, key);
+}
+
 export function appDestination(
   pathname: string,
   searchParams: SearchParamSource,
 ): string | undefined {
   if (!Object.hasOwn(destinationParams, pathname)) return undefined;
 
+  const params = new URLSearchParams();
   const key = destinationParams[pathname as keyof typeof destinationParams];
-  if (
-    !key ||
-    (searchParams instanceof URLSearchParams &&
-      searchParams.getAll(key).length > 1)
-  ) {
-    return pathname;
-  }
-
-  const value = stringParam(searchParams, key);
-  return value
-    ? `${pathname}?${new URLSearchParams({ [key]: value })}`
-    : pathname;
+  const value = key && singleParam(searchParams, key);
+  if (value) params.set(key, value);
+  const market =
+    pathname === '/markets' ? catalogueMarket(searchParams) : undefined;
+  if (market) params.set('market', market);
+  return params.size ? `${pathname}?${params}` : pathname;
 }
 
 export function resumeDestination(next: string | undefined): string {

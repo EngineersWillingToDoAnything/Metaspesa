@@ -15,7 +15,8 @@ export function proxy(request: NextRequest) {
     destination &&
     pathname === '/markets' &&
     (['brand', 'marketId', 'sort'].some(key => searchParams.has(key)) ||
-      searchParams.getAll('query').length > 1)
+      searchParams.getAll('query').length > 1 ||
+      searchParams.getAll('market').length > 1)
   ) {
     return NextResponse.redirect(new URL(destination, request.url));
   }

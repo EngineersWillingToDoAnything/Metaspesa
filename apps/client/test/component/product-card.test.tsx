@@ -69,4 +69,22 @@ describe('product card component', () => {
 
     expect(onAdd).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    { amount: 1, unit: 'unit' },
+    { amount: 0, unit: 'g' },
+  ])('keeps pack information for a $amount $unit format', quantity => {
+    render(
+      <ProductCard
+        format={{ ...format, quantity }}
+        product={product}
+        onAdd={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('€1.29')).toBeVisible();
+    expect(
+      screen.getByText(`${quantity.amount} ${quantity.unit}`),
+    ).toBeVisible();
+    expect(screen.getByText('per pack')).toBeVisible();
+  });
 });

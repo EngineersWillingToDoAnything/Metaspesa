@@ -22,7 +22,7 @@ async function prepareListCreation(page: Page, mobile = false) {
 }
 
 test.describe('auth e2e', () => {
-  test('signed-out Catalogue links carry only the Product-name query', async ({
+  test('signed-out Catalogue links discard obsolete filters', async ({
     page,
   }) => {
     await page.goto(
@@ -64,9 +64,9 @@ test.describe('auth e2e', () => {
     await expect(page).toHaveURL(/\/auth\/login\?next=/);
     await submitLogin(page, username);
     await expect(page).toHaveURL(/\/markets\?query=Integration\+Milk$/);
-    await expect(page.getByPlaceholder('Search products...')).toHaveValue(
-      'Integration Milk',
-    );
+    await expect(
+      page.getByRole('searchbox', { name: 'Search products or brands' }),
+    ).toHaveValue('Integration Milk');
     expect(await context.cookies()).toContainEqual(
       expect.objectContaining({
         httpOnly: true,
@@ -83,9 +83,9 @@ test.describe('auth e2e', () => {
     await submitLogin(page, username);
 
     await expect(page).toHaveURL(/\/markets\?query=Integration\+Bread$/);
-    await expect(page.getByPlaceholder('Search products...')).toHaveValue(
-      'Integration Bread',
-    );
+    await expect(
+      page.getByRole('searchbox', { name: 'Search products or brands' }),
+    ).toHaveValue('Integration Bread');
   });
 
   test('sign-in resumes a saved Shopping List by ID', async ({

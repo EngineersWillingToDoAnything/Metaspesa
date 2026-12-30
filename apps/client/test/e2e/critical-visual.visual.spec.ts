@@ -45,6 +45,15 @@ test.describe('critical visual coverage', () => {
       await createShoppingList(page, 'Weekly groceries');
       await page.goto('/markets?query=Integration');
       await expect(page.getByRole('article')).toHaveCount(3);
+      await expect(
+        page
+          .getByRole('combobox', { exact: true, name: 'Market' })
+          .locator('option'),
+      ).toHaveText([
+        'All markets',
+        'Integration Market A',
+        'Integration Market B',
+      ]);
       await page.mouse.move(0, 0);
 
       await expect(page).toHaveScreenshot(`catalogue-${viewport.width}.png`, {

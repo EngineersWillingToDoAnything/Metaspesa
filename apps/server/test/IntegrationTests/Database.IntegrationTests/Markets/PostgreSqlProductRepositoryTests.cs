@@ -51,7 +51,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Empty(result.Values);
   }
@@ -79,7 +79,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([loaded], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Equal(2.49m, result.Values.Single().Formats.Single().Price);
   }
@@ -98,7 +98,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Equal(await ReadStoredFormatIdAsync(product), result.Values.Single().Formats.Single().Id);
   }
@@ -116,7 +116,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     CatalogProduct actual = result.Values.Single();
     Assert.Equal(("Milk", "Brand", market.Id), (actual.Name, actual.Brand, actual.Market.Id));
@@ -138,7 +138,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([other], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter("MIL", [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter("MIL", [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Equal(product.Id.Value, result.Values.Single().Id);
   }
@@ -162,7 +162,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([other], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], "RAN", new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter("RAN", [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Equal(product.Id.Value, result.Values.Single().Id);
   }
@@ -186,7 +186,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([other], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [MarketId.Create(market.Id)], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [MarketId.Create(market.Id)], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Equal(product.Id.Value, result.Values.Single().Id);
   }
@@ -204,7 +204,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [MarketId.Create(Guid.CreateVersion7())], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [MarketId.Create(Guid.CreateVersion7())], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     Assert.Empty(result.Values);
   }
@@ -228,7 +228,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([other], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(2, 1)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(2, 1)), TestContext.Current.CancellationToken);
 
     Assert.Equal(other.Id.Value, result.Values.Single().Id);
   }
@@ -252,7 +252,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([other], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(2, 1)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(2, 1)), TestContext.Current.CancellationToken);
 
     Assert.Equal(2, result.TotalCount);
   }
@@ -284,7 +284,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([loaded], TestContext.Current.CancellationToken);
 
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(1, 1), sort), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(1, 1), sort), TestContext.Current.CancellationToken);
 
     Assert.Equal(sort == CatalogSort.PriceAsc ? other.Id.Value : product.Id.Value, result.Values.Single().Id);
   }
@@ -1441,7 +1441,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     }
 
     PagedResult<CatalogProduct> actual = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter("Product 1000", [MarketId.Create(market.Id)], null, new Pagination(1, 24)),
+      new GetMarketProductsFilter("Product 1000", [MarketId.Create(market.Id)], new Pagination(1, 24)),
       TestContext.Current.CancellationToken);
 
     Assert.Equal(2.99m, actual.Values.Single().Formats.Single().Price);
@@ -2212,7 +2212,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
 
     // Act
     PagedResult<CatalogProduct> result = await _productRepository.GetProductsAsync(
-      new GetMarketProductsFilter(null, [], null, new Pagination(1, 24)), TestContext.Current.CancellationToken);
+      new GetMarketProductsFilter(null, [], new Pagination(1, 24)), TestContext.Current.CancellationToken);
 
     // Assert
     Assert.Equal(format.Price, result.Values.Single().Formats.Single().Price);

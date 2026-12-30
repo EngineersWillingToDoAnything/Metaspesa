@@ -17,7 +17,7 @@ public class GetMarketProductsHandlerTest {
 
   [Fact]
   public async Task Handle_ReturnsProductsProvidedByRepository() {
-    var filter = new GetMarketProductsFilter(null, [], null, new Pagination(1, 10));
+    var filter = new GetMarketProductsFilter(null, [], new Pagination(1, 10));
     var expected = new PagedResult<CatalogProduct>([], 42);
     _repository.GetProductsAsync(filter, TestContext.Current.CancellationToken)
       .Returns(expected);
@@ -31,7 +31,7 @@ public class GetMarketProductsHandlerTest {
   [Fact]
   public async Task Handle_PassesRequestedFilterToRepository() {
     var filter = new GetMarketProductsFilter(
-      "Milk", [MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000001")), MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000002"))], "Brand",
+      "Milk", [MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000001")), MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000002"))],
       new Pagination(3, 10), CatalogSort.PriceDesc);
 
     await _handler
@@ -43,7 +43,7 @@ public class GetMarketProductsHandlerTest {
 
   [Fact]
   public async Task Handle_PassesCancellationTokenToRepository() {
-    var filter = new GetMarketProductsFilter(null, [], null, new Pagination(1, 10));
+    var filter = new GetMarketProductsFilter(null, [], new Pagination(1, 10));
     using var cancellation = new CancellationTokenSource();
 
     await _handler
@@ -61,7 +61,7 @@ public class GetMarketProductsHandlerTest {
 
   [Fact]
   public async Task Handle_PropagatesRepositoryFailure() {
-    var filter = new GetMarketProductsFilter(null, [], null, new Pagination(1, 10));
+    var filter = new GetMarketProductsFilter(null, [], new Pagination(1, 10));
     _repository.GetProductsAsync(filter, TestContext.Current.CancellationToken)
       .Returns<Task<PagedResult<CatalogProduct>>>(_ =>
         throw new InvalidOperationException("Repository unavailable"));

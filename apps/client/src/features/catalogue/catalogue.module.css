@@ -17,12 +17,19 @@
   letter-spacing: -0.025em;
 }
 
+.catalogueTools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.625rem;
+}
+
 .search {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0 0.75rem;
-  border: 1px solid #879e8b;
+  gap: 0.875rem;
+  min-width: 0;
+  padding: 0 1rem;
+  border: 1px solid #c6d6c6;
   border-radius: 8px;
   background: var(--field-paper);
 }
@@ -30,11 +37,63 @@
 .search input {
   flex: 1;
   min-width: 0;
-  min-height: 3.25rem;
+  min-height: 3.375rem;
 }
 
 .search input::placeholder {
   color: #465e54;
+}
+
+.marketFilter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 20rem;
+  padding-inline: 0.875rem 0.625rem;
+  border: 1px solid #92ab96;
+  border-radius: 6px 5px 8px 4px;
+  background: var(--field-paper);
+}
+
+.marketFilter:has(option:not([value='']):checked) {
+  border-color: #af9430;
+  background: #ffed93;
+}
+
+.marketFilter span {
+  color: #465e54;
+  font-size: 0.86rem;
+}
+
+.marketFilter select {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding-inline-end: 1.125rem;
+  appearance: none;
+  cursor: pointer;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.marketFilter::after {
+  position: absolute;
+  right: 0.875rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: 45deg;
+  pointer-events: none;
+  content: '';
+}
+
+.marketRetry {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 2.75rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .searchIcon {
@@ -59,7 +118,7 @@
 
 .products {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5625rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.8125rem), 1fr));
   gap: 1rem;
 }
 
@@ -267,6 +326,20 @@
 }
 
 @media (width < 45.0625rem) {
+  .catalogueTools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .marketFilter {
+    max-width: none;
+  }
+
+  .marketFilter select {
+    flex: 1;
+    text-align: right;
+  }
+
   .catalogueBody {
     --list-picker-offset: calc(
       3.625rem + max(0.5rem, env(safe-area-inset-bottom))

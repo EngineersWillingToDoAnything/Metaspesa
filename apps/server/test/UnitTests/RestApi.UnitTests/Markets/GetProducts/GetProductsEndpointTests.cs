@@ -31,11 +31,10 @@ public static class GetProductsEndpointTests {
   }
 
   [Fact]
-  public static void ParseFilter_AcceptsMarketsAndSort() {
+  public static void ParseFilter_AcceptsSearchMarketsAndSort() {
     var request = new GetProductsRequest {
-      Query = "milk",
+      Search = "milk",
       MarketId = [FirstFilterMarketId, SecondFilterMarketId],
-      Brand = "Brand",
       Page = 3,
       PageSize = 10,
       Sort = "priceDesc",
@@ -48,8 +47,7 @@ public static class GetProductsEndpointTests {
     Assert.Equal(CatalogSort.PriceDesc, filter.Sort);
     Assert.Equal(3, filter.Pagination.Index);
     Assert.Equal(10, filter.Pagination.Size);
-    Assert.Equal("milk", filter.NameSegment);
-    Assert.Equal("Brand", filter.BrandNameSegment);
+    Assert.Equal("milk", filter.Search);
   }
 
   [Fact]

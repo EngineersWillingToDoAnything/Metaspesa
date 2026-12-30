@@ -38,11 +38,10 @@ describe('RestMarketApiService', () => {
     );
 
     await service.getMarketProducts({
-      brand: 'Hacendado',
       marketId: [marketId, '00000000-0000-7000-8000-000000000002'],
       page: 2,
       pageSize: 24,
-      query: 'milk',
+      search: 'milk',
       sort: 'priceAsc',
     });
 
@@ -50,11 +49,10 @@ describe('RestMarketApiService', () => {
       'https://api.example/api/v1/products',
       expect.objectContaining({
         body: JSON.stringify({
-          brand: 'Hacendado',
           marketId: [marketId, '00000000-0000-7000-8000-000000000002'],
           page: 2,
           pageSize: 24,
-          query: 'milk',
+          search: 'milk',
           sort: 'priceAsc',
         }),
         credentials: 'include',

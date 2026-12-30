@@ -22,6 +22,7 @@ const savedAmount = 2;
 const checkoutAccepted = 202;
 const shoppingLists = '/api/v1/shopping-lists';
 const sessionName = 'metaspesa_session';
+const catalogueSearchPlaceholder = /^Search products(?:\.\.\.| or brands)$/;
 type Frontend = 'legacy' | 'field-notes';
 
 type Capture = {
@@ -111,21 +112,22 @@ async function listDetail(page: Page, id: string) {
 
 async function findProduct(page: Page) {
   const formatId = setting('FORMAT_ID').toLowerCase();
-  const { items } = await apiBody<ProductPageResponse>(
-    await page.request.fetch('/api/v1/products', {
-      data: { query: setting('QUERY') },
-      method: 'QUERY',
-    }),
-  );
-  for (const product of items) {
-    const format = product.formats.find(value => value.id === formatId);
-    if (format) {
-      return {
-        formatId,
-        market: product.market.name,
-        name: product.name,
-        pack: `${format.quantity.amount} ${format.quantity.unit}`,
-      };
+  const search = setting('QUERY');
+  // Capture can run against the installed release before its API upgrade.
+  for (const data of [{ search }, { query: search }]) {
+    const { items } = await apiBody<ProductPageResponse>(
+      await page.request.fetch('/api/v1/products', { data, method: 'QUERY' }),
+    );
+    for (const product of items) {
+      const format = product.formats.find(value => value.id === formatId);
+      if (format) {
+        return {
+          formatId,
+          market: product.market.name,
+          name: product.name,
+          pack: `${format.quantity.amount} ${format.quantity.unit}`,
+        };
+      }
     }
   }
   throw new Error(
@@ -297,7 +299,7 @@ async function signedOutCandidate(browser: Browser, capture: Capture) {
         url.searchParams.get('next') === catalogue,
     );
     await signIn(page, 'field-notes', catalogue);
-    await expect(page.getByPlaceholder('Search products...')).toHaveValue(
+    await expect(page.getByPlaceholder(catalogueSearchPlaceholder)).toHaveValue(
       setting('QUERY'),
     );
     await expect(
@@ -349,7 +351,9 @@ async function checkout(page: Page, capture: Capture) {
     .getByRole('link', { name: 'Catalogue' })
     .click();
   await expect(page).toHaveURL(new URL('/markets', capture.origin).href);
-  await page.getByPlaceholder('Search products...').fill(setting('QUERY'));
+  await page
+    .getByPlaceholder(catalogueSearchPlaceholder)
+    .fill(setting('QUERY'));
   await expect(page).toHaveURL(new URL(catalogueLink(), capture.origin).href);
   const picker = page.getByRole('complementary', {
     name: 'Add to shopping list',
@@ -484,9 +488,9 @@ test('verify the IdeaPad release through the browser', async ({ browser }) => {
           capture.frontend === 'legacy' ? '/markets' : '/shopping',
         );
         await open(page, catalogueLink());
-        await expect(page.getByPlaceholder('Search products...')).toHaveValue(
-          setting('QUERY'),
-        );
+        await expect(
+          page.getByPlaceholder(catalogueSearchPlaceholder),
+        ).toHaveValue(setting('QUERY'));
         const heading =
           capture.frontend === 'legacy' ? 'All markets' : 'Catalogue';
         await expect(

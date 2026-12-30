@@ -58,7 +58,7 @@ async function getMarketProducts(
   const response = await marketClient(token).getMarketProducts({
     page: 1,
     pageSize: 20,
-    query: 'Integration',
+    search: 'Integration',
   });
   const fixtures = [
     {

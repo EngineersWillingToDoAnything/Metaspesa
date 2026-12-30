@@ -1,5 +1,6 @@
 'use client';
 
+import { catalogueMarket } from '@/features/identity/destination';
 import { useRailListSummaries } from '@/features/shopping/rail-list-summaries';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -112,14 +113,16 @@ export default function ProductGrid({
   const shopping = useCatalogueShoppingList(summaries);
   const bodyRef = useRef<HTMLDivElement>(null);
   const listPickerRef = useRef<HTMLElement>(null);
-  const query = params.get('query') ?? '';
+  const query = params.get('query')?.trim() ?? '';
+  const market = catalogueMarket(params);
   const filter: MarketFilter = useMemo(
     () => ({
+      marketId: market ? [market] : undefined,
       page: 1,
       pageSize: PAGE_SIZE,
-      query: query || undefined,
+      search: query || undefined,
     }),
-    [query],
+    [market, query],
   );
 
   useEffect(() => {
@@ -157,7 +160,7 @@ export default function ProductGrid({
       <div className={styles.results}>
         {header}
         <MarketProducts
-          key={query}
+          key={JSON.stringify([query, market])}
           filter={filter}
           isAddDisabled={
             !shopping.selectedId || Boolean(shopping.pendingMessage)

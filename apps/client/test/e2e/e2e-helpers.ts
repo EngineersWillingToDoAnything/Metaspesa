@@ -57,7 +57,7 @@ export async function seedShoppingList(
 ) {
   const listId = await createShoppingList(page, name);
   const response = await page.request.fetch('/api/v1/products', {
-    data: { query: 'Integration' },
+    data: { search: 'Integration' },
     method: 'QUERY',
   });
   expect(response.ok()).toBe(true);
