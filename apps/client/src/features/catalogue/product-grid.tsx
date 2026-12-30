@@ -1,11 +1,11 @@
 'use client';
 
-import { catalogueMarket } from '@/features/identity/destination';
 import { useRailListSummaries } from '@/features/shopping/rail-list-summaries';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
+import { catalogueFilters } from '@/lib/catalogue-search-params';
 import { MarketFilter } from '@/lib/market-api-service';
 import { MarketProductsResult } from '@/lib/market-contracts';
 import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
@@ -113,8 +113,7 @@ export default function ProductGrid({
   const shopping = useCatalogueShoppingList(summaries);
   const bodyRef = useRef<HTMLDivElement>(null);
   const listPickerRef = useRef<HTMLElement>(null);
-  const query = params.get('query')?.trim() ?? '';
-  const market = catalogueMarket(params);
+  const { market, query } = catalogueFilters(params);
   const filter: MarketFilter = useMemo(
     () => ({
       marketId: market ? [market] : undefined,

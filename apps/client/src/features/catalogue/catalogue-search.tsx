@@ -1,13 +1,11 @@
 'use client';
 
-import {
-  appDestination,
-  catalogueMarket,
-} from '@/features/identity/destination';
+import { appDestination } from '@/features/identity/destination';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
+import { catalogueFilters } from '@/lib/catalogue-search-params';
 import type { MarketSummaryMessage } from '@/lib/market-contracts';
 
 import styles from './catalogue.module.css';
@@ -15,10 +13,8 @@ import styles from './catalogue.module.css';
 const searchDelayMs = 350;
 
 export default function CatalogueSearch() {
-  const params = useSearchParams();
-  const query = params.get('query') ?? '';
-  const market = catalogueMarket(params);
-  const [markets, setMarkets] = useState<MarketSummaryMessage[]>([]);
+  const { market, query } = catalogueFilters(useSearchParams());
+  const [markets, setMarkets] = useState<MarketSummaryMessage[]>();
   const [marketLoadFailed, setMarketLoadFailed] = useState(false);
   const [marketAttempt, setMarketAttempt] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -34,7 +30,23 @@ export default function CatalogueSearch() {
     }
   }, [query]);
 
-  useEffect(() => () => globalThis.clearTimeout(timer.current), []);
+  useEffect(() => {
+    function restoreSearch() {
+      globalThis.clearTimeout(timer.current);
+      isComposing.current = false;
+      const { query: restored } = catalogueFilters(
+        new URLSearchParams(globalThis.location.search),
+      );
+      appliedQuery.current = restored;
+      if (inputRef.current) inputRef.current.value = restored;
+    }
+
+    globalThis.addEventListener('popstate', restoreSearch);
+    return () => {
+      globalThis.clearTimeout(timer.current);
+      globalThis.removeEventListener('popstate', restoreSearch);
+    };
+  }, []);
 
   useEffect(() => {
     const request = new AbortController();
@@ -48,6 +60,15 @@ export default function CatalogueSearch() {
     );
     return () => request.abort();
   }, [marketAttempt]);
+
+  useEffect(() => {
+    if (!market || !markets || markets.some(item => item.id === market)) return;
+    const url = new URL(globalThis.location.href);
+    if (catalogueFilters(url.searchParams).market === market) {
+      url.searchParams.delete('market');
+      globalThis.history.replaceState(null, '', url);
+    }
+  }, [market, markets]);
 
   function applyFilters(nextQuery: string, nextMarket: string | undefined) {
     const destination = appDestination('/markets', {
@@ -72,7 +93,7 @@ export default function CatalogueSearch() {
         if (globalThis.location.href === currentUrl) {
           applyFilters(
             nextQuery,
-            catalogueMarket(new URL(currentUrl).searchParams),
+            catalogueFilters(new URL(currentUrl).searchParams).market,
           );
         }
       }, searchDelayMs);
@@ -120,12 +141,12 @@ export default function CatalogueSearch() {
             }}
           >
             <option value="">All markets</option>
-            {market && !markets.some(item => item.id === market) ? (
+            {market && !markets?.some(item => item.id === market) ? (
               <option value={market} disabled>
                 Selected market
               </option>
             ) : null}
-            {markets.map(item => (
+            {markets?.map(item => (
               <option key={item.id} value={item.id}>
                 {item.name}
               </option>

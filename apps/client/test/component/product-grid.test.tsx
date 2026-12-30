@@ -233,37 +233,49 @@ describe('product grid component', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
   });
 
-  it('starts a new search at page one and discards a late page from the previous search', async () => {
-    const latePage = Promise.withResolvers<MarketProductsResult>();
-    marketServiceMocks.getMarketProducts
-      .mockResolvedValueOnce(page([product('Whole Milk')], 1, 2))
-      .mockReturnValueOnce(latePage.promise)
-      .mockResolvedValueOnce(page([product('Olive Oil')]));
-    const { rerender } = render(grid());
+  it.each([
+    {
+      expectedFilter: { search: 'olive oil' },
+      label: 'search',
+      params: 'query=olive+oil&brand=Old&marketId=1&sort=priceDesc',
+    },
+    {
+      expectedFilter: { marketId: ['00000000-0000-7000-8000-000000000001'] },
+      label: 'Market',
+      params: 'market=00000000-0000-7000-8000-000000000001',
+    },
+  ])(
+    'starts at page one after changing $label and discards the previous page',
+    async ({ expectedFilter, params }) => {
+      const latePage = Promise.withResolvers<MarketProductsResult>();
+      marketServiceMocks.getMarketProducts
+        .mockResolvedValueOnce(page([product('Whole Milk')], 1, 2))
+        .mockReturnValueOnce(latePage.promise)
+        .mockResolvedValueOnce(page([product('Olive Oil')]));
+      const { rerender } = render(grid());
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
-    expect(
-      screen.getByText('Loading products', { exact: false }),
-    ).toBeVisible();
-    navigationMocks.searchParams = new URLSearchParams(
-      'query=olive+oil&brand=Old&marketId=1&sort=priceDesc',
-    );
-    rerender(grid());
+      fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+      expect(
+        screen.getByText('Loading products', { exact: false }),
+      ).toBeVisible();
+      navigationMocks.searchParams = new URLSearchParams(params);
+      rerender(grid());
 
-    expect(
-      await screen.findByRole('heading', { name: 'Olive Oil' }),
-    ).toBeVisible();
-    await act(async () => {
-      latePage.resolve(page([product('Skimmed Milk')], 2, 2));
-      await latePage.promise;
-    });
-    expect(screen.queryByRole('heading', { name: /milk/i })).toBeNull();
-    expect(marketServiceMocks.getMarketProducts).toHaveBeenLastCalledWith({
-      page: 1,
-      pageSize: 24,
-      search: 'olive oil',
-    });
-  });
+      expect(
+        await screen.findByRole('heading', { name: 'Olive Oil' }),
+      ).toBeVisible();
+      await act(async () => {
+        latePage.resolve(page([product('Skimmed Milk')], 2, 2));
+        await latePage.promise;
+      });
+      expect(screen.queryByRole('heading', { name: /milk/i })).toBeNull();
+      expect(marketServiceMocks.getMarketProducts).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 24,
+        ...expectedFilter,
+      });
+    },
+  );
 
   it('distinguishes a first-page error from an empty result after retry', async () => {
     marketServiceMocks.getMarketProducts

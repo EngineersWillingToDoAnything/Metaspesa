@@ -37,3 +37,9 @@ export function stringParam(
   const value = paramValue(params, key);
   return value && value.length > 0 ? value : undefined;
 }
+
+export function singleStringParam(params: SearchParamSource, key: string) {
+  return params instanceof URLSearchParams && params.getAll(key).length > 1
+    ? undefined
+    : stringParam(params, key);
+}

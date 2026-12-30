@@ -93,6 +93,12 @@ test('intersects Brand search with the selected Market and compares pack and uni
     'Integration Market A',
   );
   await expect(mass).toBeVisible();
+
+  const missingMarket = new URL(page.url());
+  missingMarket.searchParams.set('market', crypto.randomUUID());
+  await page.goto(missingMarket.href);
+  await expect(market.locator('option:checked')).toHaveText('All markets');
+  await expect(results).toHaveCount(3);
 });
 
 test('appends real Catalogue pages and resets after changing either filter', async ({

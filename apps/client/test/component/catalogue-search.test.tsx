@@ -71,4 +71,21 @@ describe('Catalogue search', () => {
     vi.runOnlyPendingTimers();
     expect(window.location.search).toBe('?query=milk');
   });
+
+  it('restores the committed search when Back changes only the Market', () => {
+    const restoredUrl = '/markets?query=milk';
+    const market = '00000000-0000-7000-8000-000000000001';
+    window.history.replaceState(null, '', `${restoredUrl}&market=${market}`);
+    navigationMocks.searchParams = new URLSearchParams(window.location.search);
+    render(<CatalogueSearch />);
+
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'oats' } });
+    window.history.replaceState(null, '', restoredUrl);
+    fireEvent.popState(window);
+    vi.runOnlyPendingTimers();
+
+    expect(search).toHaveValue('milk');
+    expect(window.location.search).toBe('?query=milk');
+  });
 });
