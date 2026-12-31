@@ -40,7 +40,7 @@ public class LoginUserHandlerTest {
   [Fact(DisplayName = "Throws invalid credentials when password does not match")]
   public async Task Handler_ThrowsInvalidCredentialsException_WhenPasswordDoesNotMatch() {
     // Arrange
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
     var query = new Query("estela", "WrongPassword");
 
     _userRepository
@@ -61,7 +61,7 @@ public class LoginUserHandlerTest {
   [Fact(DisplayName = "Does not generate token when password does not match")]
   public async Task Handler_DoesNotGenerateToken_WhenPasswordDoesNotMatch() {
     // Arrange
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
     var query = new Query("estela", "WrongPassword");
 
     _userRepository
@@ -83,7 +83,7 @@ public class LoginUserHandlerTest {
   [Fact(DisplayName = "Returns token when credentials are valid")]
   public async Task Handler_ReturnsToken_WhenCredentialsAreValid() {
     // Arrange
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
     var query = new Query("estela", "SecurePass1!");
 
     _userRepository
@@ -107,7 +107,7 @@ public class LoginUserHandlerTest {
   [Fact(DisplayName = "Generates token with the loaded user")]
   public async Task Handler_GeneratesToken_WithLoadedUser() {
     // Arrange
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
     var query = new Query("estela", "SecurePass1!");
 
     _userRepository

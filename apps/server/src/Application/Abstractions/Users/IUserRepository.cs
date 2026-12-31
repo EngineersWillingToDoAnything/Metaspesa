@@ -8,4 +8,6 @@ public interface IUserRepository {
   Task SaveAsync(User user, CancellationToken cancellationToken = default);
   Task<User?> GetUserByUsernameAsync(
     Username username, CancellationToken cancellationToken = default);
+  Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+  Task<ShopperProfile?> GetProfileAsync(Guid id, CancellationToken cancellationToken);
 }

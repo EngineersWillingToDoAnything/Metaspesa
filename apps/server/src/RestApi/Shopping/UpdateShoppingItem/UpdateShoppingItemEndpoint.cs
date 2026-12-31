@@ -39,7 +39,7 @@ internal static class UpdateShoppingItemEndpoint {
     CancellationToken cancellationToken
   ) {
     await handler.Handle(new UpdateItem.Command(
-      ShoppingUser.GetUid(context), listId, shoppingItemId,
+      new AuthenticatedShopper(context.User).Id, listId, shoppingItemId,
       request.Amount, request.Checked), cancellationToken);
     return Results.NoContent();
   }

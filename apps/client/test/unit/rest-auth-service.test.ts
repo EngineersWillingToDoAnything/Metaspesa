@@ -47,11 +47,19 @@ describe('RestAuthService', () => {
       .mockResolvedValue(new Response(null, { status: 201 }));
     const service = new RestAuthService('http://identity/api/v1', fetcher);
 
-    await service.register({ password: 'SecurePass1!', username: 'estela' });
+    const credentials = {
+      displayName: 'Estela',
+      password: 'SecurePass1!',
+      username: 'estela',
+    };
+    await service.register(credentials);
 
     expect(fetcher).toHaveBeenCalledWith(
       'http://identity/api/v1/auth/registrations',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({
+        body: JSON.stringify(credentials),
+        method: 'POST',
+      }),
     );
   });
 
@@ -79,7 +87,11 @@ describe('RestAuthService', () => {
     const service = new RestAuthService('http://identity/api/v1', fetcher);
 
     await expect(
-      service.register({ password: 'SecurePass1!', username: 'estela' }),
+      service.register({
+        displayName: 'Estela',
+        password: 'SecurePass1!',
+        username: 'estela',
+      }),
     ).rejects.toThrow('Registration failed.');
   });
 });

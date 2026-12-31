@@ -6,6 +6,7 @@ import { useActionState, useEffect } from 'react';
 import AuthCard from './auth-card';
 import CredentialField from './credential-field';
 import { authHref } from './destination';
+import { displayNamePattern } from './display-name';
 import { register } from './submit-credentials';
 
 import styles from './field-notes.module.css';
@@ -34,14 +35,22 @@ export default function RegistrationForm({
     >
       <form action={submit}>
         <CredentialField
+          autoComplete="name"
+          label="Name"
+          name="display-name"
+          pattern={displayNamePattern}
+          placeholder="Your name"
+        />
+        <CredentialField
           autoComplete="username"
+          hint="Letters A-Z, numbers and underscores only."
           label="Username"
           name="username"
           placeholder="Choose a username"
         />
         <CredentialField
           autoComplete="new-password"
-          hint="Use at least 10 characters, including uppercase and lowercase letters, a number, and a special character."
+          hint="At least 10 characters, including uppercase, lowercase, a digit and a special character."
           label="Password"
           name="password"
           placeholder="Create a password"

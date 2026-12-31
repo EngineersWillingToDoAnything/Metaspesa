@@ -15,3 +15,11 @@ export function recordBrowserSignIn(): void {
     // Sign-in also works when browser storage is unavailable.
   }
 }
+
+export function clearBrowserSignIn(): void {
+  try {
+    window.localStorage.removeItem(signInKey);
+  } catch {
+    // The session cookie is cleared even when browser storage is unavailable.
+  }
+}

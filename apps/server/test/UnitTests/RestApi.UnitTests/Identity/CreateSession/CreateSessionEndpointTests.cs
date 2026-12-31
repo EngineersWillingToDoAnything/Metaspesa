@@ -16,7 +16,7 @@ public class CreateSessionEndpointTests {
     public FakeLoginUserHandler(
       IUserRepository repository, IHasher hasher, ITokenProvider tokenProvider
     ) : base(repository, hasher, tokenProvider) {
-      var user = User.Create("estela", "hashed");
+      var user = User.Create("estela", "hashed", "Shopper");
       repository.GetUserByUsernameAsync(
           Arg.Any<Username>(), TestContext.Current.CancellationToken)
         .Returns(user);
@@ -45,7 +45,7 @@ public class CreateSessionEndpointTests {
       request,
       _handler,
       _context,
-      Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" }),
+      new BrowserSessionCookie(Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" })),
       TestContext.Current.CancellationToken);
 
     Assert.IsType<NoContent>(result);
@@ -59,7 +59,7 @@ public class CreateSessionEndpointTests {
       request,
       _handler,
       _context,
-      Options.Create(new SessionCookieOptions { CookieName = "custom_session" }),
+      new BrowserSessionCookie(Options.Create(new SessionCookieOptions { CookieName = "custom_session" })),
       TestContext.Current.CancellationToken);
 
     string setCookie = _context.Response.Headers.SetCookie.ToString();
@@ -75,7 +75,7 @@ public class CreateSessionEndpointTests {
       request,
       _handler,
       _context,
-      Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" }),
+      new BrowserSessionCookie(Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" })),
       TestContext.Current.CancellationToken);
 
     string setCookie = _context.Response.Headers.SetCookie.ToString();
@@ -90,7 +90,7 @@ public class CreateSessionEndpointTests {
       request,
       _handler,
       _context,
-      Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" }),
+      new BrowserSessionCookie(Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" })),
       TestContext.Current.CancellationToken);
 
     string setCookie = _context.Response.Headers.SetCookie.ToString();
@@ -105,7 +105,7 @@ public class CreateSessionEndpointTests {
       request,
       _handler,
       _context,
-      Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" }),
+      new BrowserSessionCookie(Options.Create(new SessionCookieOptions { CookieName = "metaspesa_session" })),
       TestContext.Current.CancellationToken);
 
     string setCookie = _context.Response.Headers.SetCookie.ToString();

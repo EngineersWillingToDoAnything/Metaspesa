@@ -2295,6 +2295,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     var market = new MarketDbEntity { Id = Guid.CreateVersion7(), Name = "Market" };
     var brand = new BrandDbEntity { Id = Guid.CreateVersion7(), Name = "Brand" };
     var owner = new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = Guid.CreateVersion7(), Username = Guid.CreateVersion7().ToString(),
       EncryptedPassword = "hash", RoleId = UserRoleIds.Shopper
     };

@@ -763,6 +763,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   private async Task<Guid> SeedUserAsync() {
     var id = Guid.CreateVersion7();
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = id,
       Username = id.ToString(),
       EncryptedPassword = "x",

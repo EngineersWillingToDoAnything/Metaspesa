@@ -31,7 +31,10 @@ export async function registerAndLogin(existingAccount?: {
 
   if (!existingAccount) {
     const registration = await fetch(`${restApiUrl}/auth/registrations`, {
-      body: JSON.stringify(credentials),
+      body: JSON.stringify({
+        ...credentials,
+        displayName: 'Integration Shopper',
+      }),
       headers: {
         'Content-Type': 'application/json',
         Origin: 'http://localhost:3000',

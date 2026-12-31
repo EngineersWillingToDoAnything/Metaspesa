@@ -1,4 +1,10 @@
-import { CredentialsMessage } from '@/lib/auth-contracts';
+import { fetchWithSessionRecovery } from '@/features/identity/recover-browser-session';
+
+import type {
+  CredentialsMessage,
+  RegistrationMessage,
+  ShopperProfile,
+} from '@/lib/auth-contracts';
 import AuthService from '@/lib/auth-service';
 import { getRestApiUrl } from '@/lib/rest-api-url';
 
@@ -19,26 +25,76 @@ export default class RestAuthService implements AuthService {
   }
 
   public async login(credentials: CredentialsMessage): Promise<void> {
-    await this.post('/auth/sessions', credentials, 'Login failed.');
-  }
-
-  public async register(credentials: CredentialsMessage): Promise<void> {
-    await this.post('/auth/registrations', credentials, 'Registration failed.');
-  }
-
-  private async post(
-    path: string,
-    credentials: CredentialsMessage,
-    fallbackMessage: string,
-  ): Promise<void> {
-    const response = await this.fetcher(`${this.baseUrl}${path}`, {
+    await this.request('/auth/sessions', 'Login failed.', {
       body: JSON.stringify(credentials),
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
       method: 'POST',
     });
+  }
+
+  public async register(credentials: RegistrationMessage): Promise<void> {
+    await this.request('/auth/registrations', 'Registration failed.', {
+      body: JSON.stringify(credentials),
+      method: 'POST',
+    });
+  }
+
+  public async getProfile(token: string): Promise<ShopperProfile> {
+    const response = await this.request(
+      '/auth/profile',
+      'Could not load your account details.',
+      {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    return (await response.json()) as ShopperProfile;
+  }
+
+  public async updateDisplayName(displayName: string): Promise<void> {
+    await this.request(
+      '/auth/profile',
+      'Could not save your display name.',
+      {
+        body: JSON.stringify({ displayName }),
+        method: 'PATCH',
+      },
+      true,
+    );
+  }
+
+  public async signOut(): Promise<void> {
+    await this.request(
+      '/auth/sessions/current',
+      'Could not sign out. Please try again.',
+      {
+        method: 'DELETE',
+      },
+    );
+  }
+
+  private async request(
+    path: string,
+    fallbackMessage: string,
+    init: RequestInit,
+    recoverSession = false,
+  ): Promise<Response> {
+    const request: RequestInit = {
+      credentials: 'include',
+      ...init,
+      headers: init.body
+        ? { 'Content-Type': 'application/json' }
+        : init.headers,
+    };
+    const response = recoverSession
+      ? await fetchWithSessionRecovery(
+          this.fetcher,
+          this.baseUrl,
+          path,
+          request,
+        )
+      : await this.fetcher(`${this.baseUrl}${path}`, request);
     if (response.ok) {
-      return;
+      return response;
     }
 
     let message = fallbackMessage;

@@ -19,6 +19,8 @@ public static class ApplicationDependencyInjection {
 
     private IServiceCollection AddIdentityUseCases() {
       services.AddScoped<RegisterUser.Handler>();
+      services.AddScoped<GetShopperProfile.Handler>();
+      services.AddScoped<UpdateUserDisplayName.Handler>();
       services.AddScoped<LoginUser.Handler>();
 
       return services;

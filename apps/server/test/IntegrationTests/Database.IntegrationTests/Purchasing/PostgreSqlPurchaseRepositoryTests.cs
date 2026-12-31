@@ -102,7 +102,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
   }
 
   private async Task<(Guid FirstSnapshot, Guid SecondSnapshot, Guid BuyerId, Guid ListId)> SeedPurchaseReferencesAsync() {
-    var buyer = User.Create($"buyer_{Guid.CreateVersion7():N}", "hashed");
+    var buyer = User.Create($"buyer_{Guid.CreateVersion7():N}", "hashed", "Shopper");
     var userRepository = new PostgreSqlUserRepository(_context);
     await userRepository.SaveAsync(buyer, TestContext.Current.CancellationToken);
 
@@ -166,6 +166,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -215,6 +216,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -264,6 +266,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -313,6 +316,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -362,6 +366,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -411,6 +416,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -460,6 +466,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -510,6 +517,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -566,6 +574,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -620,6 +629,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -674,6 +684,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -737,6 +748,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -786,6 +798,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -841,6 +854,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -928,6 +942,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -983,6 +998,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -1039,6 +1055,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -1092,6 +1109,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -1146,6 +1164,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });
@@ -1197,6 +1216,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var listId = Guid.CreateVersion7();
     var purchasedAt = new DateTime(2026, 8, 19, 12, 0, 0, DateTimeKind.Utc);
     _context.Users.Add(new UserDbEntity {
+      DisplayName = "Shopper",
       Uid = buyerId, Username = buyerId.ToString(), EncryptedPassword = "x",
       RoleId = UserRoleIds.Shopper,
     });

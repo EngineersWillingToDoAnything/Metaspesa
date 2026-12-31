@@ -37,7 +37,7 @@ internal static class CreateShoppingListEndpoint {
     CancellationToken cancellationToken
   ) {
     Guid id = await handler.Handle(new CreateListUseCase.Command(
-      ShoppingUser.GetUid(context),
+      new AuthenticatedShopper(context.User).Id,
       request.Name),
       cancellationToken);
     return Results.Created($"/api/v1/shopping-lists/{id}", new IdResponse(id));

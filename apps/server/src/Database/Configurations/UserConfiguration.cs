@@ -22,6 +22,11 @@ internal class UserConfiguration : IEntityTypeConfiguration<UserDbEntity> {
       .HasMaxLength(255)
       .IsRequired();
 
+    builder.Property(e => e.DisplayName)
+      .HasColumnName("display_name")
+      .HasMaxLength(255)
+      .IsRequired();
+
     builder.Property(e => e.EncryptedPassword)
       .HasColumnName("encrypted_password")
       .HasMaxLength(255)

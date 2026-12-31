@@ -14,17 +14,17 @@ paths:
       description: Create a shopper account. Requests must come from an allowed browser origin.
       operationId: RegisterShopper
       requestBody:
-        description: Credentials supplied when registering or authenticating a shopper.
+        description: Shopper credentials and the name shown in the app.
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CredentialsRequest'
+              $ref: '#/components/schemas/RegistrationRequest'
         required: true
       responses:
         '201':
           description: Account created; no response body.
         '400':
-          description: 'Username or password violates registration rules, or the body is invalid.'
+          description: 'Username, password or display name violates registration rules, or the body is invalid.'
           content:
             application/problem+json:
               schema:
@@ -123,6 +123,64 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
         '500':
           description: An unexpected server or database failure occurred.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/auth/sessions/current:
+    delete:
+      tags:
+        - Identity
+      summary: Sign out of the current browser.
+      operationId: DeleteBrowserSession
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/auth/profile:
+    get:
+      tags:
+        - Identity
+      summary: Get the profile of the signed-in Shopper.
+      operationId: GetShopperProfile
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopperProfile'
+        '401':
+          description: Unauthorized
+    patch:
+      tags:
+        - Identity
+      summary: Change the display name of the signed-in Shopper.
+      operationId: UpdateShopperDisplayName
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDisplayNameRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
           content:
             application/problem+json:
               schema:
@@ -999,6 +1057,23 @@ components:
           type: string
           description: 'Unit of measure, such as kg, g, or l.'
       description: Quantity associated with one product format.
+    RegistrationRequest:
+      required:
+        - username
+        - password
+        - displayName
+      type: object
+      properties:
+        username:
+          type: string
+          description: Unique sign-in username.
+        password:
+          type: string
+          description: Plaintext password for this request.
+        displayName:
+          type: string
+          description: Required name shown in the app.
+      description: Shopper credentials and the name shown in the app.
     RenameShoppingListRequest:
       required:
         - name
@@ -1017,6 +1092,20 @@ components:
           type: string
           format: date
       additionalProperties: false
+    ShopperProfile:
+      required:
+        - id
+        - username
+        - displayName
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        displayName:
+          type: string
     ShoppingItemRequest:
       required:
         - productFormatId
@@ -1186,6 +1275,13 @@ components:
           description: UTC instant after which the token is invalid.
           format: date-time
       description: Bearer token issued after successful machine authentication.
+    UpdateDisplayNameRequest:
+      required:
+        - displayName
+      type: object
+      properties:
+        displayName:
+          type: string
     UpdateShoppingItemRequest:
       required:
         - amount

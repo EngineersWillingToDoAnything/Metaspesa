@@ -139,7 +139,8 @@
   font-weight: 400;
 }
 
-.authCard button {
+.authCard button,
+.nameEditor button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -154,11 +155,13 @@
   cursor: pointer;
 }
 
-.authCard button:hover {
+.authCard button:hover,
+.nameEditor button:hover {
   background: #134532;
 }
 
-.authCard button:disabled {
+.authCard button:disabled,
+.nameEditor button:disabled {
   opacity: 0.7;
   cursor: wait;
 }
@@ -181,7 +184,7 @@
 }
 
 .authScreen :is(input, button, a):focus-visible,
-.rail a:focus-visible {
+.rail :is(a, button, input):focus-visible {
   outline: 2px solid #ba4812;
   outline-offset: 3px;
 }
@@ -200,6 +203,131 @@
 
 .railContent {
   display: none;
+}
+
+.accountTools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.editName,
+.signOut {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.editName:hover,
+.signOut:hover {
+  background: #96b98633;
+}
+
+.accountTools svg {
+  width: 21px;
+  height: 21px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.accountIdentity,
+.editingLabel,
+.railEditIcon {
+  display: none;
+}
+
+.nameEditor:popover-open {
+  position: fixed;
+  inset: 62px 12px auto auto;
+  display: block;
+  width: min(346px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
+  margin: 0;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid #91ae93;
+  border-radius: 6px 5px 10px 4px;
+  background: var(--field-paper);
+  box-shadow:
+    0 3px #8aa58b,
+    0 12px 30px #17382738;
+  color: var(--field-ink);
+}
+
+.nameHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed #88a791;
+}
+
+.nameEditor form {
+  display: grid;
+  gap: 10px;
+}
+
+.nameHeading h2 {
+  flex-shrink: 0;
+  font: 700 1.8rem / 1.1 var(--field-heading);
+}
+
+.nameHeading span {
+  min-width: 0;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #d9ebcb;
+  color: var(--field-leaf);
+  font-size: 0.88rem;
+  font-weight: bold;
+  text-overflow: ellipsis;
+}
+
+.nameEditor label {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.nameEditor input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #849d87;
+  border-radius: 6px;
+  background: #fffef9;
+}
+
+.nameEditor input:invalid {
+  border-color: #982e1c;
+}
+
+.nameEditor button {
+  min-height: 44px;
+  font-size: 0.92rem;
+}
+
+.nameEditor form:has(input:invalid) button {
+  display: none;
+}
+
+.nameEditor small {
+  color: #465e54;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.nameEditor small[role='alert'] {
+  color: #982e1c;
+  font-weight: bold;
 }
 
 .navigation {
@@ -275,6 +403,61 @@
     display: block;
     min-height: 0;
     overflow: auto;
+  }
+
+  .accountTools {
+    gap: 4px;
+    margin: auto 0 0;
+    padding-top: 14px;
+    border-top: 1px dashed #85a793;
+  }
+
+  .editName {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 25px;
+    min-width: 0;
+    height: 46px;
+    padding-inline: 4px 3px;
+    text-align: left;
+  }
+
+  .editName svg {
+    width: 17px;
+  }
+
+  .accountIdentity {
+    display: grid;
+    width: 100%;
+    line-height: 1.2;
+  }
+
+  .accountIdentity > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobileEditIcon,
+  .accountTools:has(.nameEditor:popover-open) .accountIdentity strong {
+    display: none;
+  }
+
+  .railEditIcon,
+  .accountTools:has(.nameEditor:popover-open) .editingLabel {
+    display: block;
+  }
+
+  .editingLabel {
+    font-size: 0.82rem;
+  }
+
+  .nameEditor:popover-open {
+    inset: auto auto 84px 14px;
+    max-height: calc(100dvh - 100px);
+  }
+
+  .nameEditor button {
+    font-size: 1rem;
   }
 
   .railBrand .brand {
