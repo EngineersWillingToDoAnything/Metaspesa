@@ -379,8 +379,13 @@ async function checkout(page: Page, capture: Capture) {
   expect(addRequest.postDataJSON() as AddShoppingItemsRequest).toEqual({
     items: [{ amount: 1, checked: false, productFormatId: product.formatId }],
   });
-  await expect(picker.getByRole('status')).toContainText(`Added to ${name}`);
-  const manage = picker.getByRole('link', { name: 'Manage lists' });
+  await expect(
+    page.getByRole('button', {
+      exact: true,
+      name: `Increase ${product.name}, ${product.pack}, from ${product.market}`,
+    }),
+  ).toBeEnabled();
+  const manage = picker.getByRole('link', { name: 'Manage list' });
   await expect(manage).toHaveAttribute('href', shoppingLink(listId));
   await manage.click();
   await expect(page).toHaveURL(

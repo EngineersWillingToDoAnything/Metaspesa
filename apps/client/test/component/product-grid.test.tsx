@@ -175,7 +175,7 @@ describe('product grid component', () => {
     expect(
       screen.getByRole('button', { name: 'Switch shopping list: Weekly' }),
     ).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'Manage lists' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Manage list' })).toHaveAttribute(
       'href',
       `/shopping?listId=${weeklyId}`,
     );

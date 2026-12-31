@@ -52,81 +52,63 @@ function CatalogueCheckout({
 }
 
 function CataloguePreview({
+  expanded,
+  id,
   products,
-}: Readonly<{ products: ShoppingItemMessage[] }>) {
-  const [expanded, setExpanded] = useState(false);
-  const previewId = useId();
-  if (!products.length) {
-    return <p className={styles.emptyPreview}>No products yet</p>;
-  }
-  const checked = products.filter(item => item.checked).length;
+}: Readonly<{
+  expanded: boolean;
+  id: string;
+  products: ShoppingItemMessage[];
+}>) {
   return (
-    <>
-      <section
-        aria-label="Shopping List preview"
-        className={styles.previewItems}
-        data-expanded={expanded}
-        id={previewId}
-        tabIndex={0}
-      >
-        <ul aria-label="List products">
-          {products.map(item => {
-            const preview = new ShoppingItemViewModel(item);
-            return (
-              <li className={styles.previewItem} key={item.shoppingItemId}>
-                <ProductPack
-                  className={styles.previewPack}
-                  compact
-                  imageUrl={item.imageUrl}
-                  quantity={item.quantity}
-                />
-                <div>
-                  {item.brand ? (
-                    <small className={styles.brand}>{item.brand}</small>
-                  ) : null}
-                  <strong>{item.name}</strong>
-                  <small>
-                    {preview.packageSize} · {item.marketName}
-                  </small>
-                  <small>
-                    {item.amount} ×{' '}
-                    {formatShoppingPrice(
-                      item.unitPrice.amount,
-                      item.unitPrice.currency,
-                    )}
-                  </small>
-                </div>
-                <strong>{preview.price}</strong>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <dl className={styles.previewTotals}>
-        <div>
-          <dt>List estimate</dt>
-          <dd>{formatListEstimate(products)}</dd>
-        </div>
-        <div>
-          <dt>
-            Checked estimate{' '}
-            <small>
-              {checked} of {products.length} checked
-            </small>
-          </dt>
-          <dd>{formatCheckedEstimate(products)}</dd>
-        </div>
+    <div className={styles.preview} data-expanded={expanded} id={id}>
+      {products.length > 0 ? (
+        <section
+          aria-label="Shopping List preview"
+          className={styles.previewItems}
+          tabIndex={0}
+        >
+          <ul aria-label="List products">
+            {products.map(item => {
+              const preview = new ShoppingItemViewModel(item);
+              return (
+                <li className={styles.previewItem} key={item.shoppingItemId}>
+                  <ProductPack
+                    className={styles.previewPack}
+                    compact
+                    imageUrl={item.imageUrl}
+                    quantity={item.quantity}
+                  />
+                  <div>
+                    {item.brand ? (
+                      <small className={styles.brand}>{item.brand}</small>
+                    ) : null}
+                    <strong>{item.name}</strong>
+                    <small>
+                      {preview.packageSize} · {item.marketName}
+                    </small>
+                    <small>
+                      {item.amount} ×{' '}
+                      {formatShoppingPrice(
+                        item.unitPrice.amount,
+                        item.unitPrice.currency,
+                      )}
+                    </small>
+                  </div>
+                  <strong>{preview.price}</strong>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : (
+        <p className={styles.emptyPreview}>No products yet</p>
+      )}
+      <dl className={styles.listEstimate}>
+        <dt>List estimate</dt>
+        <dd>{formatListEstimate(products)}</dd>
       </dl>
-      <button
-        aria-controls={previewId}
-        aria-expanded={expanded}
-        className={styles.previewToggle}
-        type="button"
-        onClick={() => setExpanded(open => !open)}
-      >
-        {expanded ? 'Hide list items' : 'Preview list items'}
-      </button>
-    </>
+    </div>
   );
 }
 
@@ -146,10 +128,16 @@ export function CatalogueListPicker({
     message,
     needsRefresh,
     retryRefresh,
-    setChoice,
+    selectList,
   } = shopping;
   const { tabs } = new ShoppingListTabsViewModel(summaries, selectedId);
   const selected = tabs.find(tab => tab.active);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
+  const previewId = useId();
+  const products = detail?.products ?? [];
+  const checked = products.filter(item => item.checked).length;
+  const estimate = formatCheckedEstimate(products);
+  const count = `${checked} of ${products.length} checked`;
   const isLoading = !detail && !needsRefresh;
   const status = isLoading ? 'Loading list…' : message;
 
@@ -165,26 +153,55 @@ export function CatalogueListPicker({
           label={selected.label}
           tabs={tabs}
           variant="catalogue"
-          onSelectList={setChoice}
+          onSelectList={id => {
+            if (id !== selectedId) setPreviewExpanded(false);
+            selectList(id);
+          }}
         />
       ) : null}
       {detail ? (
-        <CataloguePreview key={detail.id} products={detail.products} />
+        <CataloguePreview
+          expanded={previewExpanded}
+          id={previewId}
+          products={products}
+        />
       ) : null}
       <Link
         className={styles.manageLists}
         href={selectedId ? shoppingListHref(selectedId) : '/shopping'}
         prefetch={false}
       >
-        Manage lists
+        <ShoppingIcon kind="items" />
+        {selectedId ? 'Manage list' : 'Manage lists'}
       </Link>
       {selectedId ? (
-        <CatalogueCheckout
-          listId={selectedId}
-          canCheckout={
-            !isPending && Boolean(detail?.products.some(item => item.checked))
-          }
-        />
+        <div className={styles.checkoutPanel}>
+          <div className={styles.checkedEstimate}>
+            <span>Checked estimate</span>
+            <strong>{estimate}</strong>
+            <small>{count}</small>
+          </div>
+          {detail ? (
+            <button
+              aria-controls={previewId}
+              aria-describedby={`${previewId}-estimate ${previewId}-count`}
+              aria-expanded={previewExpanded}
+              aria-label={
+                previewExpanded ? 'Hide list items' : 'Preview list items'
+              }
+              className={styles.previewToggle}
+              type="button"
+              onClick={() => setPreviewExpanded(expanded => !expanded)}
+            >
+              <strong id={`${previewId}-estimate`}>{estimate}</strong>
+              <small id={`${previewId}-count`}>{count}</small>
+            </button>
+          ) : null}
+          <CatalogueCheckout
+            listId={selectedId}
+            canCheckout={!isPending && checked > 0}
+          />
+        </div>
       ) : null}
       {selectedId ? (
         <div className={styles.listFeedback}>
@@ -200,7 +217,9 @@ export function CatalogueListPicker({
               </button>
             </>
           ) : null}
-          <output>{isPending ? 'Updating list…' : status}</output>
+          <output className={!needsRefresh && !message ? 'sr-only' : undefined}>
+            {isPending ? 'Updating list…' : status}
+          </output>
         </div>
       ) : null}
     </aside>

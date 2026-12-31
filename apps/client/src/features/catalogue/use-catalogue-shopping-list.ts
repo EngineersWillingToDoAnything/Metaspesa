@@ -25,7 +25,10 @@ type ListState = {
   needsRefresh?: boolean;
   pending?: boolean;
   message?: string;
+  resumeShopping?: boolean;
 };
+
+type RefreshOptions = Pick<ListState, 'message' | 'resumeShopping'>;
 
 export function useCatalogueShoppingList(
   summaries: ShoppingListSummaryMessage[],
@@ -58,17 +61,24 @@ export function useCatalogueShoppingList(
   }, []);
 
   const refresh = useCallback(
-    async (id: string, activity: ListState['activity'], message?: string) => {
-      const signal = workflow.current?.signal;
-      if (!signal || signal.aborted) return;
+    async (
+      id: string,
+      activity: ListState['activity'],
+      { message, resumeShopping }: RefreshOptions = {},
+    ) => {
       try {
-        const read = () => client.getShoppingList(id);
-        const latest = message
-          ? await withBrowserSessionResume(shoppingListHref(id), signal, read)
-          : await read();
+        const signal = workflow.current?.signal;
+        if (!signal || signal.aborted) return;
+        const latest = resumeShopping
+          ? await withBrowserSessionResume(
+              shoppingListHref(id),
+              signal,
+              resume => client.getShoppingList(id, resume),
+            )
+          : await client.getShoppingList(id);
         save(id, { activity, detail: latest, message });
       } catch {
-        save(id, { activity, needsRefresh: true });
+        save(id, { activity, needsRefresh: true, resumeShopping });
       } finally {
         busy.current.delete(id);
       }
@@ -89,6 +99,18 @@ export function useCatalogueShoppingList(
     void refresh(selectedId, checkout);
   }, [checkout, refresh, saved, selected, selectedId]);
 
+  function selectList(id: string) {
+    if (id === selectedId) return;
+    if (!busy.current.has(id)) {
+      setLists(current => {
+        const next = new Map(current);
+        next.delete(id);
+        return next;
+      });
+    }
+    setChoice(id);
+  }
+
   function retryRefresh() {
     if (
       !selectedId ||
@@ -101,7 +123,10 @@ export function useCatalogueShoppingList(
     save(selectedId, { activity: checkout, pending: true });
     const summary = summaries.find(list => list.id === selectedId);
     const name = summary?.name ?? 'shopping list';
-    void refresh(selectedId, checkout, `Refreshed ${name}.`);
+    void refresh(selectedId, checkout, {
+      message: `Refreshed ${name}.`,
+      resumeShopping: selected.resumeShopping,
+    });
   }
 
   async function changeAmount(
@@ -130,19 +155,16 @@ export function useCatalogueShoppingList(
     busy.current.add(id);
     save(id, { activity: checkout, detail, pending: true });
 
-    let message: string;
+    let message: string | undefined;
     try {
       if (!item) {
         await client.addItemsToList(id, [
           { checked: false, productFormatUid: formatId },
         ]);
-        message = `Added to ${detail.name}.`;
       } else if (amount === 0) {
         await client.removeItem(id, item.shoppingItemId);
-        message = 'Item removed.';
       } else {
         await client.updateItem(id, item.shoppingItemId, { amount });
-        message = 'Quantity saved.';
       }
     } catch (error) {
       message =
@@ -158,7 +180,10 @@ export function useCatalogueShoppingList(
       return;
     }
 
-    await refresh(id, getCheckoutActivity(id), message);
+    await refresh(id, getCheckoutActivity(id), {
+      message,
+      resumeShopping: true,
+    });
   }
 
   return {
@@ -169,8 +194,8 @@ export function useCatalogueShoppingList(
     message: selected?.message,
     needsRefresh: Boolean(selected?.needsRefresh),
     retryRefresh,
+    selectList,
     selectedId,
-    setChoice,
   };
 }
 

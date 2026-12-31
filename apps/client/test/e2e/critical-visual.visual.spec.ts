@@ -71,9 +71,12 @@ test.describe('critical visual coverage', () => {
         await expect(preview).toBeHidden();
         await page.getByRole('button', { name: 'Preview list items' }).click();
         await expect(preview).toBeVisible();
+        await expect(page.getByText('List estimate')).toBeVisible();
         await page.getByRole('button', { name: 'Hide list items' }).click();
       } else {
         await expect(preview).toBeVisible();
+        await expect(page.getByText('List estimate')).toBeHidden();
+        await expect(page.getByText('Checked estimate')).toBeVisible();
       }
       await expect(
         page

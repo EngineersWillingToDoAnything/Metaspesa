@@ -98,7 +98,7 @@ export default function ProductCard({
           href={shoppingItemHref(listId, item.shoppingItemId)}
           prefetch={false}
         >
-          <ShoppingIcon kind="check" />
+          <ShoppingIcon kind="lock" />
           <strong>Checked · {item.amount}</strong>
         </Link>
       ) : null}

@@ -58,7 +58,7 @@ test('a late add refreshes its original list while the new selection stays edita
   page,
 }) => {
   const { add, groceries, pantry } = await prepareCatalogue(page);
-  const manage = page.getByRole('link', { name: 'Manage lists' });
+  const manage = page.getByRole('link', { name: 'Manage list' });
   const posted = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   await page.route(
@@ -139,14 +139,11 @@ test('Catalogue edits package counts, previews prices and opens the checked item
     release.resolve();
   }
   await expect(preview.getByText('1 × €1.25')).toBeVisible();
-  await expect(page.getByText('List estimate').locator('..')).toContainText(
-    '€1.25',
-  );
+  await expect(page.getByText(/^Added to /)).toHaveCount(0);
+  await expect(preview.getByText('€1.25', { exact: true })).toBeVisible();
   await increase.click();
   await expect(preview.getByText('2 × €1.25')).toBeVisible();
-  await expect(page.getByText('List estimate').locator('..')).toContainText(
-    '€2.50',
-  );
+  await expect(preview.getByText('€2.50', { exact: true })).toBeVisible();
   await decrease.click();
   await expect(preview.getByText('1 × €1.25')).toBeVisible();
   await decrease.click();
@@ -159,17 +156,20 @@ test('Catalogue edits package counts, previews prices and opens the checked item
   const {
     items: [item],
   } = (await detail.json()) as { items: { id: string }[] };
+  await selectList(page, 'Groceries');
   const checked = await page.request.patch(`${detailPath}/items/${item.id}`, {
     data: { amount: 3, checked: true },
     headers: { Origin: new URL(page.url()).origin },
   });
   expect(checked.ok()).toBe(true);
-  await page.reload();
   await selectList(page, 'Pantry');
   const link = page.getByRole('link', {
     name: /^Manage checked Integration Milk/,
   });
   await expect(link).toContainText('3');
+  await expect(page.getByText('Checked estimate').locator('..')).toContainText(
+    '€3.75',
+  );
   await expect(increase).toHaveCount(0);
   await link.click();
   await expect(page).toHaveURL(
@@ -182,20 +182,24 @@ test('Catalogue edits package counts, previews prices and opens the checked item
   );
 });
 
+async function expireSession(page: Page) {
+  await page.context().addCookies([
+    {
+      httpOnly: true,
+      name: 'metaspesa_session',
+      url: new URL(page.url()).origin,
+      value: 'expired-session',
+    },
+  ]);
+}
+
 async function expireSessionAfterAdd(page: Page, listId: string) {
   let submissions = 0;
   await page.route(`**/api/v1/shopping-lists/${listId}/items`, async route => {
     submissions += 1;
     const response = await route.fetch();
     expect(response.status()).toBe(noContent);
-    await page.context().addCookies([
-      {
-        httpOnly: true,
-        name: 'metaspesa_session',
-        url: new URL(page.url()).origin,
-        value: 'expired-session',
-      },
-    ]);
+    await expireSession(page);
     await route.fulfill({ response });
   });
   return () => submissions;
@@ -216,7 +220,7 @@ test('an accepted add resumes its original list after sign-in when refresh retur
 }) => {
   await page.setViewportSize({ height: 844, width: 390 });
   const { add, pantry, username } = await prepareCatalogue(page);
-  await expect(page.getByRole('link', { name: 'Manage lists' })).toBeHidden();
+  await expect(page.getByRole('link', { name: 'Manage list' })).toBeHidden();
   const submissions = await expireSessionAfterAdd(page, pantry);
   const refreshed = page.waitForResponse(
     response =>
@@ -263,6 +267,48 @@ test('a concurrent Catalogue search still resumes the original list when it dete
   }
 });
 
+test('overlapping Catalogue refreshes resume the list whose request confirmed expiry', async ({
+  page,
+}) => {
+  const { add, groceries, pantry, username } = await prepareCatalogue(page);
+  const pantryRefresh = Promise.withResolvers<void>();
+  const groceriesRefresh = Promise.withResolvers<void>();
+  const releasePantry = Promise.withResolvers<void>();
+  const releaseGroceries = Promise.withResolvers<void>();
+  await page.route(
+    `**/shopping-lists/${pantry}`,
+    async route => {
+      pantryRefresh.resolve();
+      await releasePantry.promise;
+      await route.fulfill({ status: unauthorized }).catch(() => undefined);
+    },
+    { times: 1 },
+  );
+  try {
+    await add.click();
+    await pantryRefresh.promise;
+    await selectList(page, 'Groceries');
+    await expect(add).toBeEnabled();
+    await page.route(
+      `**/shopping-lists/${groceries}`,
+      async route => {
+        groceriesRefresh.resolve();
+        await releaseGroceries.promise;
+        await route.continue().catch(() => undefined);
+      },
+      { times: 1 },
+    );
+    await add.click();
+    await groceriesRefresh.promise;
+    await expireSession(page);
+    releasePantry.resolve();
+    await signInToPantry(page, username, pantry);
+  } finally {
+    releasePantry.resolve();
+    releaseGroceries.resolve();
+  }
+});
+
 test('retrying after a failed list refresh reads the list without repeating the accepted add', async ({
   page,
 }) => {
@@ -285,7 +331,7 @@ test('retrying after a failed list refresh reads the list without repeating the 
   await page.getByRole('button', { name: 'Retry refresh' }).click();
   await expect(page.getByRole('status')).toContainText('Refreshed Pantry');
   expect(submissions).toBe(1);
-  await page.getByRole('link', { name: 'Manage lists' }).click();
+  await page.getByRole('link', { name: 'Manage list' }).click();
   await expectMilkInPantry(page, pantry);
 });
 
@@ -314,7 +360,7 @@ test('a late Catalogue write leaves sign-in pointed at the Shopping List the Sho
   try {
     await accepted.promise;
     await selectList(page, 'Groceries');
-    await page.getByRole('link', { name: 'Manage lists' }).click();
+    await page.getByRole('link', { name: 'Manage list' }).click();
     await expect(
       page.getByRole('heading', { name: 'Groceries' }),
     ).toBeVisible();
@@ -384,8 +430,10 @@ test('a failed refresh blocks edits until a retry reads the current list', async
   await page.getByRole('button', { name: 'Retry refresh' }).click();
   await expect(add).toBeEnabled();
   await add.click();
-  await expect(page.getByRole('status')).toContainText('Added to Pantry');
-  await page.getByRole('link', { name: 'Manage lists' }).click();
+  await expect(
+    page.getByRole('button', { name: /^Increase Integration Milk/ }),
+  ).toBeEnabled();
+  await page.getByRole('link', { name: 'Manage list' }).click();
   await expectMilkInPantry(page, pantry);
 });
 
@@ -484,6 +532,8 @@ test('a delayed list read hides controls and cannot replace another list or its 
     page.getByRole('button', { name: /^Add Integration Milk/ }),
   ).toBeEnabled();
   await selectList(page, 'Groceries');
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.getByRole('button', { name: 'Preview list items' }).click();
   await expect(page.getByText('List estimate').locator('..')).toContainText(
     '€2.50',
   );
@@ -491,7 +541,9 @@ test('a delayed list read hides controls and cannot replace another list or its 
     '£2.00',
   );
   await selectList(page, 'Pantry');
-  await expect(page.getByText('No products yet')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Add Integration Milk/ }),
+  ).toBeEnabled();
 });
 
 for (const outcome of [
