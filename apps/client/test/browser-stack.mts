@@ -5,6 +5,38 @@ import { fileURLToPath } from 'node:url';
 const clientDirectory = fileURLToPath(new URL('../', import.meta.url));
 const playwright = fileURLToPath(import.meta.resolve('@playwright/test/cli'));
 const project = `metaspesa-browser-tests-${process.pid}`;
+const frontendOrigin = 'http://localhost:3200';
+const apiOrigin = 'http://localhost:3201';
+const playwrightArgs = process.argv.slice(2);
+const separateOrigins = playwrightArgs[0] === '--separate-origins';
+if (separateOrigins) {
+  playwrightArgs.shift();
+}
+const projectOption = (arg: string) =>
+  arg === '--project' || arg.startsWith('--project=');
+const projectOptions = playwrightArgs.filter(projectOption);
+const [option] = projectOptions;
+if (projectOptions.length > 1 || (separateOrigins && option)) {
+  throw new Error('Select one Firefox project per seeded stack.');
+}
+let browserProject = 'firefox-e2e';
+if (option) {
+  const index = playwrightArgs.findIndex(projectOption);
+  const name =
+    option === '--project'
+      ? playwrightArgs[index + 1]
+      : option.slice('--project='.length);
+  if (name !== 'firefox-e2e' && name !== 'firefox-visual') {
+    throw new Error('Select firefox-e2e or firefox-visual.');
+  }
+  browserProject = name;
+  playwrightArgs.splice(index, option === '--project' ? 2 : 1);
+}
+playwrightArgs.push(`--project=${browserProject}`);
+if (separateOrigins) {
+  playwrightArgs.unshift('--grep', '@identity-smoke');
+}
+
 const composeArgs = [
   'compose',
   '--env-file',
@@ -13,6 +45,9 @@ const composeArgs = [
   '../compose.yaml',
   '-f',
   '../compose.browser-tests.yaml',
+  ...(separateOrigins
+    ? ['-f', '../compose.browser-tests.separate-origins.yaml']
+    : []),
   '-p',
   project,
 ];
@@ -74,18 +109,13 @@ try {
     'proxy',
   );
   if (process.exitCode === 0 && interruptionCode === undefined) {
-    const args = process.argv.slice(2);
-    if (
-      !args.some(arg => arg === '--project' || arg.startsWith('--project='))
-    ) {
-      args.unshift('--project=firefox-e2e');
-    }
     process.exitCode = await run(
       process.execPath,
-      [playwright, 'test', ...args],
+      [playwright, 'test', ...playwrightArgs],
       {
         ...process.env,
-        PLAYWRIGHT_BASE_URL: 'http://localhost:3200',
+        PLAYWRIGHT_API_ORIGIN: separateOrigins ? apiOrigin : frontendOrigin,
+        PLAYWRIGHT_BASE_URL: frontendOrigin,
         PLAYWRIGHT_START_SERVER: 'false',
       },
     );

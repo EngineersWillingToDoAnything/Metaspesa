@@ -173,6 +173,10 @@ jobs:
         working-directory: apps/client
         run: pnpm run test:browser
 
+      - name: Run separate-origin identity smoke test
+        working-directory: apps/client
+        run: pnpm run test:browser:identity
+
       - name: Upload browser failure report
         if: failure()
         uses: actions/upload-artifact@v7

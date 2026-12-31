@@ -109,61 +109,66 @@ test.describe('auth e2e', () => {
     await expect(displayName).toHaveValue('Market Shopper');
   });
 
-  test('sign-out clears the shared browser session and leaves a separate browser signed in', async ({
-    page,
-    context,
-    browser,
-    baseURL,
-  }) => {
-    const unauthorized = 401;
-    const username = uniqueUsername('signout');
-    await registerShopper(page, username);
-    await submitLogin(page, username);
-    await expect(page).toHaveURL(/\/markets$/);
+  test(
+    'sign-out clears the shared browser session and leaves a separate browser signed in',
+    { tag: '@identity-smoke' },
+    async ({ page, context, browser, baseURL }) => {
+      const unauthorized = 401;
+      const username = uniqueUsername('signout');
+      await registerShopper(page, username);
+      await submitLogin(page, username);
+      await expect(page).toHaveURL(/\/markets$/);
 
-    const otherTab = await context.newPage();
-    await otherTab.goto('/markets');
-    await expect(
-      otherTab.getByRole('button', { name: 'Sign out' }),
-    ).toBeVisible();
-
-    const separate = await browser.newContext({ baseURL });
-    try {
-      const separatePage = await separate.newPage();
-      await signInShopper(separatePage, username);
-      await expect(separatePage).toHaveURL(/\/markets$/);
-
-      const signOutResponse = page.waitForResponse(response =>
-        response.url().endsWith('/auth/sessions/current'),
-      );
-      await page.getByRole('button', { name: 'Sign out' }).click();
-      const sessionResponse = await signOutResponse;
-      const profileUrl = new URL('../profile', sessionResponse.url());
+      const otherTab = await context.newPage();
+      await otherTab.goto('/markets');
       await expect(
-        page.getByRole('heading', { name: 'Welcome back' }),
-      ).toBeVisible();
-      expect(
-        (await context.cookies()).find(
-          cookie => cookie.name === 'metaspesa_session',
-        ),
-      ).toBeUndefined();
-      expect((await otherTab.request.get(profileUrl.href)).status()).toBe(
-        unauthorized,
-      );
-      await otherTab.reload();
-      await expect(
-        otherTab.getByRole('heading', { name: 'Welcome back' }),
+        otherTab.getByRole('button', { name: 'Sign out' }),
       ).toBeVisible();
 
-      await separatePage.reload();
-      await expect(separatePage).toHaveURL(/\/markets$/);
-      await expect(
-        separatePage.getByRole('button', { name: 'Sign out' }),
-      ).toBeVisible();
-    } finally {
-      await separate.close();
-    }
-  });
+      const separate = await browser.newContext({ baseURL });
+      try {
+        const separatePage = await separate.newPage();
+        await signInShopper(separatePage, username);
+        await expect(separatePage).toHaveURL(/\/markets$/);
+
+        const signOutResponse = page.waitForResponse(
+          response =>
+            response.request().method() === 'DELETE' &&
+            response.url().endsWith('/auth/sessions/current'),
+        );
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        const sessionResponse = await signOutResponse;
+        const profileUrl = new URL('../profile', sessionResponse.url());
+        const expectedApiOrigin = process.env.PLAYWRIGHT_API_ORIGIN;
+        if (expectedApiOrigin) {
+          expect(profileUrl.origin).toBe(expectedApiOrigin);
+        }
+        await expect(
+          page.getByRole('heading', { name: 'Welcome back' }),
+        ).toBeVisible();
+        expect(
+          (await context.cookies()).find(
+            cookie => cookie.name === 'metaspesa_session',
+          ),
+        ).toBeUndefined();
+        expect((await otherTab.request.get(profileUrl.href)).status()).toBe(
+          unauthorized,
+        );
+        await otherTab.reload();
+        await expect(
+          otherTab.getByRole('heading', { name: 'Welcome back' }),
+        ).toBeVisible();
+
+        await separatePage.reload();
+        await expect(separatePage).toHaveURL(/\/markets$/);
+        await expect(
+          separatePage.getByRole('button', { name: 'Sign out' }),
+        ).toBeVisible();
+      } finally {
+        await separate.close();
+      }
+    },
+  );
 
   test('a returning Shopper resumes a Catalogue query', async ({ page }) => {
     const username = uniqueUsername('catalogue_user');

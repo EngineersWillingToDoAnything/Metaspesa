@@ -42,15 +42,21 @@ From `apps/client/`, install Firefox with `pnpm exec playwright install firefox`
 ```powershell
 pnpm run test:browser
 pnpm run test:browser market-search.spec.ts
+pnpm run test:browser:identity
+pnpm run test:visual
 ```
 
 The runner builds the client and API, seeds an isolated database, and serves both through the shared proxy at `http://localhost:3200`. It prints service logs on failure and removes its Compose project and test database after the run or on SIGINT and SIGTERM. Playwright writes reports and traces under `playwright-report/` and `test-results/`.
+
+The identity smoke test serves the frontend on port 3200 and the API on port 3201. It checks that sign-out reaches the API origin, clears the cookie shared by tabs, and keeps a separate browser signed in. Run visual snapshots in their own seeded stack so functional tests that create Markets cannot change the snapshot fixtures.
 
 If a forced stop leaves port 3200 occupied, find the project name in the runner output or with `docker compose ls --all`. Once you confirm that the browser run has stopped, replace `<project-name>` below with its `metaspesa-browser-tests-<pid>` project name and run this from `apps/client/`.
 
 ```powershell
 docker compose --env-file ../browser-tests.env.defaults -f ../compose.yaml -f ../compose.browser-tests.yaml -p '<project-name>' down --volumes
 ```
+
+For a separate-origin stack, include `-f ../compose.browser-tests.separate-origins.yaml` before `-p`.
 
 To run a spec against an already-running seeded stack, use Playwright directly.
 
