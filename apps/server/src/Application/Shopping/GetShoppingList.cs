@@ -13,6 +13,7 @@ public static class GetShoppingList {
 
   public record ResponseItem(
     Guid Id,
+    Guid ProductFormatId,
     string ProductName,
     string BrandName,
     MarketSummary Market,

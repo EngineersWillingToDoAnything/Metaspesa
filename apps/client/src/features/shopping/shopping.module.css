@@ -157,7 +157,23 @@
 }
 
 .catalogueSwitcher .trigger {
+  gap: 0.5rem;
   font-weight: 700;
+}
+
+.catalogueListName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalogueSwitcher .listStamp {
+  width: 1.875rem;
+}
+
+.catalogueSwitcher .listStamp svg {
+  width: 1rem;
 }
 
 .catalogueSwitcher .choices {
@@ -172,6 +188,19 @@
 }
 
 @media (width < 45.0625rem) {
+  .catalogueSwitcher .trigger {
+    gap: 0.375rem;
+    font-size: 0.875rem;
+  }
+
+  .catalogueSwitcher .listStamp {
+    width: 1.5rem;
+  }
+
+  .catalogueSwitcher .chevron {
+    width: 0.45rem;
+  }
+
   .catalogueSwitcher .choices {
     inset: auto auto calc(100% + 0.375rem) 0;
   }
@@ -917,4 +946,9 @@
   .emptySwitcher :is(.trigger, .choices) {
     display: none;
   }
+}
+.itemRow:target {
+  outline: 2px solid var(--field-leaf);
+  outline-offset: -2px;
+  scroll-margin-block: 1.5rem;
 }

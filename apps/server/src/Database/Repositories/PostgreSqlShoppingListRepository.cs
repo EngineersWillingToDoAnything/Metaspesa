@@ -136,6 +136,7 @@ internal class PostgreSqlShoppingListRepository(
           .Where(item => item.DeletedAt == null)
           .Select(item => new {
             item.Id,
+            item.ProductFormatId,
             item.Amount,
             item.IsChecked,
             ProductName = item.ProductFormat.Product.Name,
@@ -165,6 +166,7 @@ internal class PostgreSqlShoppingListRepository(
       projection.Name,
       [.. projection.Items.Select(item => new GetShoppingList.ResponseItem(
         item.Id,
+        item.ProductFormatId,
         item.ProductName,
         item.BrandName,
         new MarketSummary(

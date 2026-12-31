@@ -15,6 +15,7 @@ export interface ProductMessage {
 
 export interface ShoppingItemMessage {
   shoppingItemId: string;
+  productFormatId: string;
   name: string;
   amount: number;
   brand: string;

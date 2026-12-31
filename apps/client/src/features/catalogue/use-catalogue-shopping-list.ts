@@ -1,18 +1,16 @@
-import { withBrowserSessionResume } from '@/features/identity/recover-browser-session';
+﻿import { withBrowserSessionResume } from '@/features/identity/recover-browser-session';
 import {
   getCheckoutActivity,
   useCheckoutActivity,
 } from '@/features/shopping/checkout-activity';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
+import { ShoppingListClient } from '@/lib/shopping-list';
 import {
-  ShoppingListClient,
-  ShoppingListTabViewModel,
-} from '@/lib/shopping-list';
-import type {
-  ShoppingListMessage,
-  ShoppingListSummaryMessage,
+  MAX_SHOPPING_ITEM_AMOUNT,
+  type ShoppingListMessage,
+  type ShoppingListSummaryMessage,
 } from '@/lib/shopping-list-contracts';
 import {
   defaultShoppingListId,
@@ -21,68 +19,40 @@ import {
 
 const conflictStatus = 409;
 
-type ListTarget = { id: string; name: string };
-type CheckoutAvailability = {
+type ListState = {
   activity: ReturnType<typeof getCheckoutActivity>;
-} & ({ canCheckout: boolean } | { failed: true });
-
-export type CatalogueAddResult = {
-  message: string;
-  list?: ListTarget;
-  isError?: boolean;
-  offerOpenList?: boolean;
-  canRetryRefresh?: boolean;
+  detail?: ShoppingListMessage;
+  needsRefresh?: boolean;
+  pending?: boolean;
+  message?: string;
+  resumeShopping?: boolean;
 };
+
+type RefreshOptions = Pick<ListState, 'message' | 'resumeShopping'>;
 
 export function useCatalogueShoppingList(
   summaries: ShoppingListSummaryMessage[],
 ) {
   const [client] = useState(() => new ShoppingListClient());
   const [choice, setChoice] = useState<string>();
-  const [pendingMessage, setPendingMessage] = useState<string>();
-  const [result, setResult] = useState<CatalogueAddResult>();
-  const adding = useRef(false);
+  const [lists, setLists] = useState(() => new Map<string, ListState>());
+  const busy = useRef(new Set<string>());
   const workflow = useRef<AbortController>(null);
   const selectedId = summaries.some(list => list.id === choice)
     ? choice
     : defaultShoppingListId(summaries);
-  const checkoutActivity = useCheckoutActivity(selectedId);
-  const [availability, setAvailability] = useState(
-    () => new Map<string, CheckoutAvailability>(),
-  );
-  const [availabilityAttempt, setAvailabilityAttempt] = useState(0);
-  const selectedAvailability = selectedId
-    ? availability.get(selectedId)
-    : undefined;
-  const currentAvailability =
-    selectedAvailability?.activity === checkoutActivity
-      ? selectedAvailability
-      : undefined;
-  const hasCheckoutAvailabilityError = Boolean(
-    currentAvailability && 'failed' in currentAvailability,
-  );
-  const canCheckout = Boolean(
-    !checkoutActivity.pending &&
-    currentAvailability &&
-    'canCheckout' in currentAvailability &&
-    currentAvailability.canCheckout,
+  const checkout = useCheckoutActivity(selectedId);
+  const saved = selectedId ? lists.get(selectedId) : undefined;
+  const selected = saved?.activity === checkout ? saved : undefined;
+  const detail = selected?.detail;
+  const items = useMemo(
+    () => new Map(detail?.products.map(item => [item.productFormatId, item])),
+    [detail],
   );
 
-  const rememberCheckoutAvailability = useCallback(
-    (
-      id: string,
-      list: ShoppingListMessage,
-      activity: CheckoutAvailability['activity'],
-    ) => {
-      if (getCheckoutActivity(id) !== activity) return;
-      const state = {
-        activity,
-        canCheckout: list.products.some(item => item.checked),
-      };
-      setAvailability(current => new Map(current).set(id, state));
-    },
-    [],
-  );
+  const save = useCallback((id: string, state: ListState) => {
+    setLists(current => new Map(current).set(id, state));
+  }, []);
 
   useEffect(() => {
     const lifetime = new AbortController();
@@ -90,144 +60,143 @@ export function useCatalogueShoppingList(
     return () => lifetime.abort();
   }, []);
 
+  const refresh = useCallback(
+    async (
+      id: string,
+      activity: ListState['activity'],
+      { message, resumeShopping }: RefreshOptions = {},
+    ) => {
+      try {
+        const signal = workflow.current?.signal;
+        if (!signal || signal.aborted) return;
+        const latest = resumeShopping
+          ? await withBrowserSessionResume(
+              shoppingListHref(id),
+              signal,
+              resume => client.getShoppingList(id, resume),
+            )
+          : await client.getShoppingList(id);
+        save(id, { activity, detail: latest, message });
+      } catch {
+        save(id, { activity, needsRefresh: true, resumeShopping });
+      } finally {
+        busy.current.delete(id);
+      }
+    },
+    [client, save],
+  );
+
   useEffect(() => {
-    if (!selectedId || checkoutActivity.pending) return;
-    let active = true;
-    void client
-      .getShoppingList(selectedId)
-      .then(list => {
-        if (active) {
-          rememberCheckoutAvailability(selectedId, list, checkoutActivity);
-        }
-      })
-      .catch(() => {
-        if (active && getCheckoutActivity(selectedId) === checkoutActivity) {
-          setAvailability(current => {
-            const previous = current.get(selectedId);
-            if (
-              previous?.activity === checkoutActivity &&
-              'canCheckout' in previous
-            ) {
-              return current;
-            }
-            return new Map(current).set(selectedId, {
-              activity: checkoutActivity,
-              failed: true,
-            });
-          });
-        }
+    if (
+      !selectedId ||
+      selected ||
+      checkout.pending ||
+      busy.current.has(selectedId)
+    ) {
+      return;
+    }
+    busy.current.add(selectedId);
+    void refresh(selectedId, checkout);
+  }, [checkout, refresh, saved, selected, selectedId]);
+
+  function selectList(id: string) {
+    if (id === selectedId) return;
+    if (!busy.current.has(id)) {
+      setLists(current => {
+        const next = new Map(current);
+        next.delete(id);
+        return next;
       });
-    return () => {
-      active = false;
-    };
-  }, [
-    availabilityAttempt,
-    checkoutActivity,
-    client,
-    rememberCheckoutAvailability,
-    selectedId,
-  ]);
-
-  function retryCheckoutAvailability() {
-    if (!selectedId || !hasCheckoutAvailabilityError) return;
-    setAvailability(current => {
-      const updated = new Map(current);
-      updated.delete(selectedId);
-      return updated;
-    });
-    setAvailabilityAttempt(attempt => attempt + 1);
-  }
-
-  function add(formatId: string) {
-    if (!selectedId) return;
-    const target = summaries.find(list => list.id === selectedId);
-    if (!target) return;
-    const { label: name } = new ShoppingListTabViewModel(target);
-    return updateList({ id: selectedId, name }, formatId);
+    }
+    setChoice(id);
   }
 
   function retryRefresh() {
-    if (result?.canRetryRefresh && result.list) return updateList(result.list);
+    if (
+      !selectedId ||
+      !selected?.needsRefresh ||
+      busy.current.has(selectedId)
+    ) {
+      return;
+    }
+    busy.current.add(selectedId);
+    save(selectedId, { activity: checkout, pending: true });
+    const summary = summaries.find(list => list.id === selectedId);
+    const name = summary?.name ?? 'shopping list';
+    void refresh(selectedId, checkout, {
+      message: `Refreshed ${name}.`,
+      resumeShopping: selected.resumeShopping,
+    });
   }
 
-  async function updateList(list: ListTarget, formatId?: string) {
+  async function changeAmount(
+    formatId: string,
+    direction: 'increase' | 'decrease',
+  ) {
     const signal = workflow.current?.signal;
-    if (!signal || signal.aborted || adding.current) return;
-    const { pathname } = window.location;
-    const isRefresh = formatId === undefined;
-
-    adding.current = true;
-    setPendingMessage(isRefresh ? 'Refreshing list…' : 'Adding item…');
-    setResult(undefined);
-    try {
-      if (formatId !== undefined) {
-        try {
-          await client.addItemsToList(list.id, [
-            { checked: false, productFormatUid: formatId },
-          ]);
-        } catch (error) {
-          if (
-            error instanceof ShoppingApiError &&
-            error.status === conflictStatus
-          ) {
-            setResult({
-              list,
-              message: `Already in ${list.name}.`,
-              offerOpenList: true,
-            });
-          } else {
-            setResult({
-              isError: true,
-              message:
-                error instanceof Error ? error.message : 'Could not add item.',
-            });
-          }
-          return;
-        }
-      }
-
-      if (signal.aborted || window.location.pathname !== pathname) return;
-
-      try {
-        const activity = getCheckoutActivity(list.id);
-        const detail = await withBrowserSessionResume(
-          shoppingListHref(list.id),
-          signal,
-          () => client.getShoppingList(list.id),
-        );
-        rememberCheckoutAvailability(list.id, detail, activity);
-        const { label } = new ShoppingListTabViewModel({
-          id: list.id,
-          name: detail.name,
-        });
-        setResult({
-          list: { id: list.id, name: label },
-          message: isRefresh ? `Refreshed ${label}.` : `Added to ${label}.`,
-          offerOpenList: isRefresh,
-        });
-      } catch {
-        setResult({
-          canRetryRefresh: true,
-          list,
-          message: `Item saved to ${list.name}. The list could not be refreshed.`,
-          offerOpenList: true,
-        });
-      }
-    } finally {
-      adding.current = false;
-      setPendingMessage(undefined);
+    if (
+      !selectedId ||
+      !detail ||
+      checkout.pending ||
+      signal?.aborted ||
+      busy.current.has(selectedId)
+    ) {
+      return;
     }
+    const item = items.get(formatId);
+    if (item?.checked || (!item && direction === 'decrease')) return;
+    const currentAmount = item?.amount ?? 0;
+    const amount =
+      direction === 'increase' ? currentAmount + 1 : currentAmount - 1;
+    if (amount > MAX_SHOPPING_ITEM_AMOUNT) return;
+
+    const id = selectedId;
+    const { pathname } = window.location;
+    busy.current.add(id);
+    save(id, { activity: checkout, detail, pending: true });
+
+    let message: string | undefined;
+    try {
+      if (!item) {
+        await client.addItemsToList(id, [
+          { checked: false, productFormatUid: formatId },
+        ]);
+      } else if (amount === 0) {
+        await client.removeItem(id, item.shoppingItemId);
+      } else {
+        await client.updateItem(id, item.shoppingItemId, { amount });
+      }
+    } catch (error) {
+      message =
+        !item &&
+        error instanceof ShoppingApiError &&
+        error.status === conflictStatus
+          ? `Already in ${detail.name}.`
+          : 'The list has been refreshed. Review the saved quantities before trying again.';
+    }
+
+    if (signal?.aborted || window.location.pathname !== pathname) {
+      busy.current.delete(id);
+      return;
+    }
+
+    await refresh(id, getCheckoutActivity(id), {
+      message,
+      resumeShopping: true,
+    });
   }
 
   return {
-    add,
-    canCheckout,
-    hasCheckoutAvailabilityError,
-    pendingMessage,
-    result,
-    retryCheckoutAvailability,
+    changeAmount,
+    detail,
+    isPending: Boolean(selected?.pending) || checkout.pending,
+    items,
+    message: selected?.message,
+    needsRefresh: Boolean(selected?.needsRefresh),
     retryRefresh,
+    selectList,
     selectedId,
-    setChoice,
   };
 }
+
+export type CatalogueShoppingList = ReturnType<typeof useCatalogueShoppingList>;

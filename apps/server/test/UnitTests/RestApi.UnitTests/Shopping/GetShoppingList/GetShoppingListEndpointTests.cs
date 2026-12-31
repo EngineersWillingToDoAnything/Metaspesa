@@ -13,11 +13,13 @@ namespace Metaspesa.RestApi.UnitTests.Shopping.GetShoppingList;
 public static class GetShoppingListEndpointTests {
   [Fact(DisplayName = "Maps complete application response to API response")]
   public static async Task Get_MapsCompleteApplicationResponse() {
+    var itemId = Guid.CreateVersion7();
     IShoppingListRepository repository = Substitute.For<IShoppingListRepository>();
     repository.GetWithPricesAsync(
       OwnerUid, ListId, TestContext.Current.CancellationToken
     ).Returns(new GetList.Response(ListId, "Weekly", [
       new GetList.ResponseItem(
+        itemId,
         FormatId,
         "Milk",
         "Brand",
@@ -41,6 +43,7 @@ public static class GetShoppingListEndpointTests {
       ListId,
       "Weekly",
       [new ShoppingItemResponse(
+        itemId,
         FormatId,
         "Milk",
         "Brand",

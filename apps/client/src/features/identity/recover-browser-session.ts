@@ -5,26 +5,26 @@ const unauthorized = 401;
 const confirmationTimeoutMs = 3_000;
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
-type SessionResume = {
+export type BrowserSessionResume = {
   destination: string;
   pathname: string;
   signal: AbortSignal;
 };
 
-let pendingResume: SessionResume | undefined;
+const pendingResumes = new Set<BrowserSessionResume>();
 let redirectingFrom: string | undefined;
 
 export async function withBrowserSessionResume<T>(
   destination: string,
   signal: AbortSignal,
-  request: () => Promise<T>,
+  request: (resume: BrowserSessionResume) => Promise<T>,
 ): Promise<T> {
   const resume = { destination, pathname: window.location.pathname, signal };
-  pendingResume = resume;
+  pendingResumes.add(resume);
   try {
-    return await request();
+    return await request(resume);
   } finally {
-    if (pendingResume === resume) pendingResume = undefined;
+    pendingResumes.delete(resume);
   }
 }
 
@@ -33,6 +33,7 @@ export async function fetchWithSessionRecovery(
   baseUrl: string,
   path: string,
   init: RequestInit,
+  resume?: BrowserSessionResume,
 ): Promise<Response> {
   const url = `${baseUrl}${path}`;
   if (typeof window === 'undefined') return fetcher(url, init);
@@ -44,8 +45,21 @@ export async function fetchWithSessionRecovery(
     if (window.location.pathname !== pathname || redirectingFrom === pathname) {
       return undefined;
     }
-    if (pendingResume?.pathname === pathname && !pendingResume.signal.aborted) {
-      return pendingResume.destination;
+    if (resume) {
+      return resume.pathname === pathname && !resume.signal.aborted
+        ? resume.destination
+        : undefined;
+    }
+    const destinations = new Set(
+      [...pendingResumes]
+        .filter(
+          pending => pending.pathname === pathname && !pending.signal.aborted,
+        )
+        .map(pending => pending.destination),
+    );
+    if (destinations.size === 1) {
+      const [destination] = destinations;
+      return destination;
     }
     return window.location.href === requestUrl.href
       ? appDestination(pathname, searchParams)

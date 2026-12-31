@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 
 import {
   breadName,
-  createShoppingList,
   milkName,
   password,
   seedShoppingList,
@@ -58,9 +57,27 @@ test.describe('critical visual coverage', () => {
   ]) {
     test(`seeded Catalogue at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await createShoppingList(page, 'Weekly groceries');
+      await seedShoppingList(page, {
+        milkChecked: true,
+        name: 'Weekly groceries',
+      });
       await page.goto('/markets?query=Integration');
       await expect(page.getByRole('article')).toHaveCount(3);
+      await expect(
+        page.getByRole('link', { name: /^Manage checked Integration Milk/ }),
+      ).toBeVisible();
+      const preview = page.getByRole('list', { name: 'List products' });
+      if (viewport.width === 390) {
+        await expect(preview).toBeHidden();
+        await page.getByRole('button', { name: 'Preview list items' }).click();
+        await expect(preview).toBeVisible();
+        await expect(page.getByText('List estimate')).toBeVisible();
+        await page.getByRole('button', { name: 'Hide list items' }).click();
+      } else {
+        await expect(preview).toBeVisible();
+        await expect(page.getByText('List estimate')).toBeHidden();
+        await expect(page.getByText('Checked estimate')).toBeVisible();
+      }
       await expect(
         page
           .getByRole('combobox', { exact: true, name: 'Market' })

@@ -22,7 +22,14 @@ const product = {
 };
 
 function renderProductCard(onAdd = vi.fn()) {
-  render(<ProductCard format={format} product={product} onAdd={onAdd} />);
+  render(
+    <ProductCard
+      format={format}
+      listId="list"
+      product={product}
+      onChangeAmount={onAdd}
+    />,
+  );
   return { onAdd };
 }
 
@@ -42,7 +49,7 @@ describe('product card component', () => {
       <ProductCard
         format={{ ...format, imageUrl: undefined }}
         product={product}
-        onAdd={vi.fn()}
+        onChangeAmount={vi.fn()}
       />,
     );
 
@@ -67,7 +74,7 @@ describe('product card component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /add/i }));
 
-    expect(onAdd).toHaveBeenCalledOnce();
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith(format.id, 'increase');
   });
 
   it.each([
@@ -78,7 +85,7 @@ describe('product card component', () => {
       <ProductCard
         format={{ ...format, quantity }}
         product={product}
-        onAdd={vi.fn()}
+        onChangeAmount={vi.fn()}
       />,
     );
     expect(screen.getByText('€1.29')).toBeVisible();

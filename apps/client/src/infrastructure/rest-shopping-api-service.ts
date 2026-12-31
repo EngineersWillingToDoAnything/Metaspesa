@@ -1,4 +1,7 @@
-import { fetchWithSessionRecovery } from '@/features/identity/recover-browser-session';
+import {
+  fetchWithSessionRecovery,
+  type BrowserSessionResume,
+} from '@/features/identity/recover-browser-session';
 import { z } from 'zod';
 
 import {
@@ -59,8 +62,16 @@ export default class RestShoppingApiService {
     await response.arrayBuffer();
   }
 
-  public async getShoppingList(listId: string): Promise<ShoppingListMessage> {
-    const response = await this.request(`/shopping-lists/${listId}`, 'GET');
+  public async getShoppingList(
+    listId: string,
+    resume?: BrowserSessionResume,
+  ): Promise<ShoppingListMessage> {
+    const response = await this.request(
+      `/shopping-lists/${listId}`,
+      'GET',
+      undefined,
+      resume,
+    );
     const body = shoppingDetailSchema.parse(await response.json());
     return {
       id: body.id,
@@ -72,6 +83,7 @@ export default class RestShoppingApiService {
         imageUrl: item.imageUrl ?? undefined,
         marketName: item.market.name,
         name: item.productName,
+        productFormatId: item.productFormatId,
         quantity: item.quantity,
         shoppingItemId: item.id,
         unitPrice: item.unitPrice,
@@ -146,6 +158,7 @@ export default class RestShoppingApiService {
     path: string,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     body?: unknown,
+    resume?: BrowserSessionResume,
   ): Promise<Response> {
     const response = await fetchWithSessionRecovery(
       this.fetcher,
@@ -162,6 +175,7 @@ export default class RestShoppingApiService {
         method,
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
+      resume,
     );
     if (!response.ok) {
       let title = `Shopping request failed (${response.status}).`;

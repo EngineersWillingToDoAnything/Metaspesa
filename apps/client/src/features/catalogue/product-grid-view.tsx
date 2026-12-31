@@ -4,6 +4,7 @@ import { MarketProductMessage } from '@/lib/market-contracts';
 
 import ProductCard from './product-card';
 import { EmptyState, LoadingState, RetryButton } from './product-grid-states';
+import type { CatalogueShoppingList } from './use-catalogue-shopping-list';
 
 import styles from './catalogue.module.css';
 
@@ -11,18 +12,19 @@ export function ProductGridView({
   hasFailed,
   hasMore,
   isLoading,
-  isAddDisabled,
   products,
-  onAddProduct,
+  shopping,
   onLoadPage,
   sentinelRef,
 }: Readonly<{
   hasFailed: boolean;
   hasMore: boolean;
   isLoading: boolean;
-  isAddDisabled: boolean;
   products: MarketProductMessage[];
-  onAddProduct: (formatId: string) => void;
+  shopping: Pick<
+    CatalogueShoppingList,
+    'changeAmount' | 'detail' | 'isPending' | 'items'
+  >;
   onLoadPage: () => void;
   sentinelRef: RefObject<HTMLDivElement | null>;
 }>) {
@@ -39,9 +41,11 @@ export function ProductGridView({
             <ProductCard
               key={`${product.id}:${format.id}`}
               format={format}
-              isAddDisabled={isAddDisabled}
+              isPending={shopping.isPending}
+              item={shopping.items.get(format.id)}
+              listId={shopping.detail?.id}
               product={product}
-              onAdd={() => onAddProduct(format.id)}
+              onChangeAmount={shopping.changeAmount}
             />
           )),
         )}

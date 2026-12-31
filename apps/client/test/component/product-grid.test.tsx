@@ -83,7 +83,7 @@ describe('product grid component', () => {
     vi.unstubAllGlobals();
   });
 
-  it('retries checkout availability with a read and enables Checkout only after it succeeds', async () => {
+  it('loads the selected list again before enabling checkout and quantity controls', async () => {
     const listId = '00000000-0000-7000-8000-000000000007';
     const itemId = '00000000-0000-7000-8000-000000000001';
     const pending = Promise.withResolvers<Response>();
@@ -98,12 +98,10 @@ describe('product grid component', () => {
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not check checkout availability.',
+      'Could not refresh the shopping list.',
     );
     expect(screen.getByRole('button', { name: 'Checkout' })).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry checkout availability' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry refresh' }));
     expect(screen.getByRole('button', { name: 'Checkout' })).toBeDisabled();
 
     pending.resolve(
@@ -116,6 +114,7 @@ describe('product grid component', () => {
             checked: true,
             id: itemId,
             market: { id: itemId, name: 'Market' },
+            productFormatId: itemId,
             productName: 'Milk',
             quantity: { amount: 1, unit: 'l' },
             unitPrice: { amount: 1, currency: 'EUR' },
@@ -138,11 +137,22 @@ describe('product grid component', () => {
   });
 
   it('lets a Shopper switch from the default list to a named destination', async () => {
+    const weeklyId = '00000000-0000-7000-8000-000000000009';
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation(() =>
+          Promise.resolve(
+            Response.json({ id: weeklyId, items: [], name: 'Weekly' }),
+          ),
+        ),
+    );
     render(
       <ProductGrid
         shoppingListSummaries={[
           { id: 'groceries', name: 'Groceries' },
-          { id: 'weekly', name: 'Weekly' },
+          { id: weeklyId, name: 'Weekly' },
         ]}
       />,
     );
@@ -165,9 +175,9 @@ describe('product grid component', () => {
     expect(
       screen.getByRole('button', { name: 'Switch shopping list: Weekly' }),
     ).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'Manage lists' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Manage list' })).toHaveAttribute(
       'href',
-      '/shopping?listId=weekly',
+      `/shopping?listId=${weeklyId}`,
     );
     expect(
       await screen.findByRole('button', { name: /^Add Whole Milk/ }),
@@ -181,9 +191,10 @@ describe('product grid component', () => {
       'href',
       '/shopping',
     );
+    await screen.findByRole('heading', { name: 'Whole Milk' });
     expect(
-      await screen.findByRole('button', { name: /^Add Whole Milk/ }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: /^Add Whole Milk/ }),
+    ).toBeNull();
   });
 
   it('renders each Product Format as a separate card with its own quantity and pack price', async () => {

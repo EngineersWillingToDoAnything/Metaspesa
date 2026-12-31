@@ -3,6 +3,7 @@ import { useId, useRef, type KeyboardEvent } from 'react';
 
 import type { ShoppingItemViewModel } from '@/lib/shopping-list';
 import { MAX_SHOPPING_ITEM_AMOUNT } from '@/lib/shopping-list-contracts';
+import { shoppingItemAnchor } from '@/lib/shopping-list/selection';
 
 import { ShoppingIcon } from './shopping-icon';
 
@@ -55,6 +56,7 @@ export function ShoppingListItemRow({
       aria-label={name}
       className={styles.itemRow}
       data-checked={checked}
+      id={shoppingItemAnchor(shoppingItemId)}
     >
       <button
         aria-label={
