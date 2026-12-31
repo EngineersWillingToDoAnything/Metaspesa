@@ -37,6 +37,8 @@ describeIfRest('auth REST integration', () => {
     const second = account();
     const originalName = 'Alex';
     const displayName = 'Alex Lee';
+    const oversizedLength = 256;
+    const oversizedName = 'A'.repeat(oversizedLength);
     const postRegistration = (body: object) =>
       fetch(`${restApiUrl}/auth/registrations`, {
         body: JSON.stringify(body),
@@ -68,6 +70,9 @@ describeIfRest('auth REST integration', () => {
       (await postRegistration({ ...first, displayName: '  ' })).status,
     ).toBe(badRequest);
     expect(
+      (await postRegistration({ ...first, displayName: oversizedName })).status,
+    ).toBe(badRequest);
+    expect(
       (await postRegistration({ ...first, displayName: originalName })).status,
     ).toBe(created);
     expect((await postRegistration({ ...second, displayName })).status).toBe(
@@ -84,6 +89,7 @@ describeIfRest('auth REST integration', () => {
       username: first.username,
     });
     expect((await edit('   ', token)).status).toBe(badRequest);
+    expect((await edit(oversizedName, token)).status).toBe(badRequest);
     expect((await edit(`  ${displayName}  `, token)).status).toBe(noContent);
     const newSession = await registerAndLogin(first);
     const updated = await read(newSession.token);
@@ -101,5 +107,9 @@ describeIfRest('auth REST integration', () => {
       username: second.username,
     });
     expect(otherProfile.id).not.toBe(profile.id);
+
+    expect((await edit('Second Shopper', other.token)).status).toBe(noContent);
+    const firstProfile = await read(newSession.token);
+    expect(await firstProfile.json()).toEqual({ ...profile, displayName });
   });
 });

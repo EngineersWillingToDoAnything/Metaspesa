@@ -8,6 +8,7 @@ namespace Metaspesa.Database.Migrations;
 public partial class AddShopperDisplayName : Migration {
   /// <inheritdoc />
   protected override void Up(MigrationBuilder migrationBuilder) {
+    // Apply during maintenance with the previous registration API stopped.
     migrationBuilder.AddColumn<string>(
         name: "display_name",
         schema: "identity",

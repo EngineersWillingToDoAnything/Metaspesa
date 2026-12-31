@@ -133,7 +133,12 @@ test.describe('auth e2e', () => {
       await signInShopper(separatePage, username);
       await expect(separatePage).toHaveURL(/\/markets$/);
 
+      const signOutResponse = page.waitForResponse(response =>
+        response.url().endsWith('/auth/sessions/current'),
+      );
       await page.getByRole('button', { name: 'Sign out' }).click();
+      const sessionResponse = await signOutResponse;
+      const profileUrl = new URL('../profile', sessionResponse.url());
       await expect(
         page.getByRole('heading', { name: 'Welcome back' }),
       ).toBeVisible();
@@ -142,9 +147,9 @@ test.describe('auth e2e', () => {
           cookie => cookie.name === 'metaspesa_session',
         ),
       ).toBeUndefined();
-      expect(
-        (await otherTab.request.get('/api/v1/auth/profile')).status(),
-      ).toBe(unauthorized);
+      expect((await otherTab.request.get(profileUrl.href)).status()).toBe(
+        unauthorized,
+      );
       await otherTab.reload();
       await expect(
         otherTab.getByRole('heading', { name: 'Welcome back' }),

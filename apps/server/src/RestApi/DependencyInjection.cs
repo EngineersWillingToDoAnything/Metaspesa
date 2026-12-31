@@ -16,6 +16,7 @@ internal static class ServiceCollectionExtensions {
       .Get<string[]>() ?? [];
 
     services.AddProblemDetails();
+    services.AddValidation();
     services.ConfigureHttpJsonOptions(options =>
       options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
     services.AddOpenApi(options => {

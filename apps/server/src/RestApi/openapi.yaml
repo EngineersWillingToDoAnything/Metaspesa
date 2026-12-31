@@ -1071,6 +1071,7 @@ components:
           type: string
           description: Plaintext password for this request.
         displayName:
+          maxLength: 255
           type: string
           description: Required name shown in the app.
       description: Shopper credentials and the name shown in the app.
@@ -1281,6 +1282,7 @@ components:
       type: object
       properties:
         displayName:
+          maxLength: 255
           type: string
     UpdateShoppingItemRequest:
       required:

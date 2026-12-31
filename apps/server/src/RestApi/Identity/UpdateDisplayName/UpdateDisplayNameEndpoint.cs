@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Metaspesa.Application.Identity;
 using Metaspesa.RestApi.Security;
 
@@ -27,4 +28,5 @@ internal static class UpdateDisplayNameEndpoint {
   }
 }
 
-internal sealed record UpdateDisplayNameRequest(string DisplayName);
+internal sealed record UpdateDisplayNameRequest(
+  [property: MaxLength(255)] string DisplayName);
