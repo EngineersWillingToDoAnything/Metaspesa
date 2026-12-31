@@ -39,7 +39,7 @@ internal static class CheckoutShoppingListEndpoint {
     CheckoutUseCase.Handler handler,
     CancellationToken cancellationToken
   ) {
-    var command = new CheckoutUseCase.Command(ShoppingUser.GetUid(context), listId);
+    var command = new CheckoutUseCase.Command(new AuthenticatedShopper(context.User).Id, listId);
 
     Guid checkoutId = await handler.Handle(command, cancellationToken);
 

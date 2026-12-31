@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Metaspesa.RestApi.Errors;
+using Metaspesa.RestApi.Identity;
 using Metaspesa.RestApi.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi;
@@ -15,6 +16,7 @@ internal static class ServiceCollectionExtensions {
       .Get<string[]>() ?? [];
 
     services.AddProblemDetails();
+    services.AddValidation();
     services.ConfigureHttpJsonOptions(options =>
       options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
     services.AddOpenApi(options => {
@@ -75,6 +77,7 @@ internal static class ServiceCollectionExtensions {
     });
     services.AddExceptionHandler<RestExceptionHandler>();
     services.AddTransient<AllowedOriginFilter>();
+    services.AddSingleton<BrowserSessionCookie>();
     services.AddRequestDecompression();
     services.AddOptionsWithValidateOnStart<BrowserSecurityOptions>()
       .BindConfiguration("BrowserSecurity")

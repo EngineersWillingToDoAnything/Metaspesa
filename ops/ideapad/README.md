@@ -132,6 +132,8 @@ A scrape failure leaves a Failed Job with diagnostic output in `k logs job/JOB_N
 
 ### Planned maintenance
 
+The release that adds the mandatory Shopper display name requires planned maintenance. Stop the previous API before the migration so it cannot register accounts without the new column.
+
 The release author checks compatibility with the deployed API and ingestion, including migrations from any skipped releases. For incompatible changes, stop the timer **before approving publication** and let any running service invocation finish. Arrange downtime, suspend the CronJob if it exists and stop triggering manual Jobs. Use the Job conditions to confirm every submitted scrape has completed or failed before continuing.
 
 ```sh

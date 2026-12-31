@@ -53,6 +53,7 @@ internal sealed class IntegrationSeeder(MainContext context, IConfiguration conf
     context.Users.Add(new UserDbEntity {
       Uid = Uid.Create(),
       Username = CatalogAdminUsername,
+      DisplayName = "Integration Catalog Admin",
       EncryptedPassword = new PasswordHasher<string>().HashPassword(CatalogAdminUsername, password),
       RoleId = UserRoleIds.CatalogAdmin,
     });

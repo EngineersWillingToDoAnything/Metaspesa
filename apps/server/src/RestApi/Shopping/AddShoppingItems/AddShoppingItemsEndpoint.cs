@@ -43,7 +43,7 @@ internal static class AddShoppingItemsEndpoint {
       throw new BadHttpRequestException("Items must be an array.");
     }
     await handler.Handle(new AddItemsToList.Command(
-      ShoppingUser.GetUid(context), listId,
+      new AuthenticatedShopper(context.User).Id, listId,
       [.. request.Items.Select(item => new AddItemsParams(
         item.ProductFormatId, item.Amount, item.Checked))]), cancellationToken);
     return Results.NoContent();

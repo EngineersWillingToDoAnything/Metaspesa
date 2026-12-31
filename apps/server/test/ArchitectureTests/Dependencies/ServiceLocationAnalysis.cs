@@ -42,7 +42,9 @@ internal sealed class ServiceLocationAnalysis {
     var violations = new List<DependencyAnalysis.MethodUse>();
 
     foreach (DependencyAnalysis.MethodUse call in _calls) {
-      if (IsContainerOperation(call) && !allowedOwners.Contains(TypeIdentity.FromCall(call))) {
+      if (IsContainerOperation(call) &&
+          !IsGeneratedValidationLookup(call) &&
+          !allowedOwners.Contains(TypeIdentity.FromCall(call))) {
         violations.Add(call);
       }
     }
@@ -115,6 +117,13 @@ internal sealed class ServiceLocationAnalysis {
       "BuildServiceProvider" or
       "GetServiceOrCreateInstance";
   }
+
+  private static bool IsGeneratedValidationLookup(DependencyAnalysis.MethodUse call) =>
+    call.Assembly == "RestApi" &&
+    call.OwnerType.StartsWith(
+      "Microsoft.Extensions.Validation.Generated.<ValidatableInfoResolver_g>", StringComparison.Ordinal) &&
+    call.Target == "System.IServiceProvider" &&
+    call.Method == "GetService";
 }
 
 internal sealed record TypeIdentity(string AssemblyName, string TypeName) {

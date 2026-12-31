@@ -11,7 +11,7 @@ public static class UserTest {
     int storedRole
   ) {
     // Arrange
-    var persisted = new UserPrimitives(Guid.Empty, "legacy user", "", storedRole);
+    var persisted = new UserPrimitives(Guid.Empty, "legacy user", "", storedRole, "legacy user");
 
     // Act
     var user = User.Rehydrate(persisted);
@@ -23,7 +23,7 @@ public static class UserTest {
   [Fact]
   public static void Rehydrate_PreservesState() {
     // Arrange
-    var original = User.Create("shopper", "password_hash");
+    var original = User.Create("shopper", "password_hash", "Shopper");
 
     // Act
     var restored = User.Rehydrate(original.ToPrimitives());
@@ -39,7 +39,7 @@ public static class UserTest {
       Guid.Parse("00000000-0000-7000-8000-000000000001"),
       "estela",
       "hashed",
-      (int)Role.Shopper);
+      (int)Role.Shopper, "Estela");
 
     // Act
     var user = User.Rehydrate(persisted);
@@ -51,7 +51,7 @@ public static class UserTest {
   [Fact(DisplayName = "Creates shopper user")]
   public static void User_CreatedAsShopper_WhenValuesAreValid() {
     // Act
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
 
     // Assert
     Assert.Equal(Role.Shopper, user.Role);
@@ -60,7 +60,7 @@ public static class UserTest {
   [Fact(DisplayName = "Creates user with supplied username")]
   public static void User_CreatedWithSuppliedUsername_WhenValuesAreValid() {
     // Act
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
 
     // Assert
     Assert.Equal("estela", user.Username.Value);
@@ -69,7 +69,7 @@ public static class UserTest {
   [Fact(DisplayName = "Creates user with supplied password hash")]
   public static void User_CreatedWithSuppliedPasswordHash_WhenValuesAreValid() {
     // Act
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
 
     // Assert
     Assert.Equal("hashed", user.PasswordHash.Value);
@@ -78,7 +78,7 @@ public static class UserTest {
   [Fact(DisplayName = "Creates user with version 7 identifier")]
   public static void User_CreatedWithVersion7Identifier_WhenValuesAreValid() {
     // Act
-    var user = User.Create("estela", "hashed");
+    var user = User.Create("estela", "hashed", "Shopper");
 
     // Assert
     Assert.Equal(7, user.Id.Value.Version);
@@ -92,7 +92,7 @@ public static class UserTest {
     string? username
   ) {
     // Act & Assert
-    Assert.Throws<InvalidUsernameException>(() => User.Create(username!, "hashed"));
+    Assert.Throws<InvalidUsernameException>(() => User.Create(username!, "hashed", "Shopper"));
   }
 
   [Theory(DisplayName = "Rejects invalid password hash")]
@@ -104,15 +104,35 @@ public static class UserTest {
   ) {
     // Act & Assert
     Assert.Throws<InvalidPasswordHashException>(
-      () => User.Create("estela", passwordHash!));
+      () => User.Create("estela", passwordHash!, "Shopper"));
+  }
+
+  [Fact]
+  public static void ChangeDisplayName_SetsTrimmedName() {
+    var user = User.Create("estela", "hashed", "Estela");
+
+    user.ChangeDisplayName("  Estela Garza  ");
+
+    Assert.True(user.HasDisplayName("Estela Garza"));
+  }
+
+  [Theory]
+  [InlineData(null)]
+  [InlineData("")]
+  [InlineData(" \t\r\n ")]
+  public static void ChangeDisplayName_RejectsBlankNameAndPreservesCurrentName(string? name) {
+    var user = User.Create("estela", "hashed", "Estela");
+
+    Assert.Throws<InvalidDisplayNameException>(() => user.ChangeDisplayName(name!));
+    Assert.True(user.HasDisplayName("Estela"));
   }
 
   [Fact]
   public static void ToPrimitives_PreservesUserState() {
     // Arrange
-    var user = User.Create("shopper", "password_hash");
+    var user = User.Create("shopper", "password_hash", "Shopper");
     var expected = new UserPrimitives(
-      user.Id.Value, "shopper", "password_hash", (int)Role.Shopper);
+      user.Id.Value, "shopper", "password_hash", (int)Role.Shopper, "Shopper");
 
     // Act
     UserPrimitives state = user.ToPrimitives();

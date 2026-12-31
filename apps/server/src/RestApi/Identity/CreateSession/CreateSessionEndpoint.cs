@@ -2,7 +2,6 @@ using Metaspesa.Application.Abstractions.Users;
 using Metaspesa.Application.Identity;
 using Metaspesa.Infrastructure;
 using Metaspesa.RestApi.Security;
-using Microsoft.Extensions.Options;
 
 namespace Metaspesa.RestApi.Identity.CreateSession;
 
@@ -33,7 +32,7 @@ internal static class CreateSessionEndpoint {
     CredentialsRequest request,
     LoginUser.Handler handler,
     HttpContext context,
-    IOptions<SessionCookieOptions> sessionOptions,
+    BrowserSessionCookie sessionCookie,
     CancellationToken cancellationToken
   ) {
     Token token = await handler.Handle(
@@ -41,16 +40,7 @@ internal static class CreateSessionEndpoint {
         TextSanitizer.Sanitize(request.Username),
         request.Password),
       cancellationToken);
-    context.Response.Cookies.Append(
-      sessionOptions.Value.CookieName,
-      token.Value,
-      new CookieOptions {
-        Expires = token.ExpiresAt,
-        HttpOnly = true,
-        Path = "/",
-        SameSite = SameSiteMode.Lax,
-        Secure = true,
-      });
+    sessionCookie.Set(context.Response.Cookies, token);
 
     return Results.NoContent();
   }

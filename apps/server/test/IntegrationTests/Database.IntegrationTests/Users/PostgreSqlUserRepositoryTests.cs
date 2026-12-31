@@ -49,6 +49,7 @@ public static class PostgreSqlUserRepositoryTests {
       // Arrange
       var uid = Guid.CreateVersion7();
       _context.Users.Add(new UserDbEntity {
+        DisplayName = "Shopper",
         Uid = uid, Username = "estela", EncryptedPassword = "x", Role = TestRole
       });
       await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -67,6 +68,7 @@ public static class PostgreSqlUserRepositoryTests {
       // Arrange
       var uid = Guid.CreateVersion7();
       _context.Users.Add(new UserDbEntity {
+        DisplayName = "Shopper",
         Uid = uid, Username = "Alice", EncryptedPassword = "x", Role = TestRole
       });
       await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -85,6 +87,7 @@ public static class PostgreSqlUserRepositoryTests {
       // Arrange
       var uid = Guid.CreateVersion7();
       _context.Users.Add(new UserDbEntity {
+        DisplayName = "Shopper",
         Uid = uid, Username = "Pedro", EncryptedPassword = "x", Role = TestRole
       });
       await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -216,6 +219,7 @@ public static class PostgreSqlUserRepositoryTests {
         Description = "Shopper role for testing"
       };
       var persisted = new UserDbEntity {
+        DisplayName = "Shopper",
         Uid = Guid.CreateVersion7(),
         Username = "legacy_user",
         EncryptedPassword = "",
@@ -337,5 +341,5 @@ public static class PostgreSqlUserRepositoryTests {
   }
 
   private static User CreateUser(string username, string passwordHash) =>
-    User.Create(username, passwordHash);
+    User.Create(username, passwordHash, "Shopper");
 }

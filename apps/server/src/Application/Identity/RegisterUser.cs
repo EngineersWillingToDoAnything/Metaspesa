@@ -6,7 +6,7 @@ using Metaspesa.Domain.Identity.Errors;
 namespace Metaspesa.Application.Identity;
 
 public static class RegisterUser {
-  public record Command(string Username, string Password);
+  public record Command(string Username, string Password, string DisplayName);
 
   public class Handler(
     IHasher hasher,
@@ -24,7 +24,7 @@ public static class RegisterUser {
       }
 
       string hashedPassword = hasher.Hash(command.Password);
-      var user = User.Create(command.Username, hashedPassword);
+      var user = User.Create(command.Username, hashedPassword, command.DisplayName);
 
       await userRepository.SaveAsync(user, cancellationToken);
     }

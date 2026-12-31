@@ -1,6 +1,5 @@
 using Metaspesa.Application.Abstractions.Users;
 using Metaspesa.Application.Identity;
-using Metaspesa.RestApi.Identity;
 using Metaspesa.RestApi.Identity.Register;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;
@@ -26,7 +25,7 @@ public class RegisterEndpointTests {
 
   [Fact(DisplayName = "Registration returns 201 Created")]
   public async Task Handle_ReturnsCreated_WhenUserIsRegistered() {
-    var request = new CredentialsRequest("estela", "SecurePass1!");
+    var request = new RegistrationRequest("estela", "SecurePass1!", "Estela");
 
     IResult result = await RegisterEndpoint.HandleAsync(
       request,

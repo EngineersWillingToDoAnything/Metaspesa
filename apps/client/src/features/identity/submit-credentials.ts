@@ -37,8 +37,12 @@ export async function register(
   _: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
+  const displayName = readCredential(formData, 'display-name').trim();
   const username = readCredential(formData, 'username');
   const password = readCredential(formData, 'password');
+  if (!displayName) {
+    return { error: 'Enter your name.' };
+  }
   const credentials = new Credentials(username, password);
   if (!credentials.hasValidUsername()) {
     return { error: 'Username cannot be empty.' };
@@ -54,7 +58,7 @@ export async function register(
   }
 
   try {
-    await new RestAuthService().register({ password, username });
+    await new RestAuthService().register({ displayName, password, username });
     return { success: true };
   } catch (error) {
     return {

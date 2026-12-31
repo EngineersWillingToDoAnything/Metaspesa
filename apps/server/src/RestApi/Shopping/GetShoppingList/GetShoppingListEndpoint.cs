@@ -1,4 +1,5 @@
 using Metaspesa.Application.Abstractions.Markets;
+using Metaspesa.RestApi.Security;
 using static Metaspesa.Application.Shopping.GetShoppingList;
 
 namespace Metaspesa.RestApi.Shopping.GetShoppingList;
@@ -36,7 +37,7 @@ internal static class GetShoppingListEndpoint {
     Handler handler,
     CancellationToken cancellationToken
   ) {
-    var query = new Query(ShoppingUser.GetUid(context), listId);
+    var query = new Query(new AuthenticatedShopper(context.User).Id, listId);
 
     Response detail = await handler.Handle(query, cancellationToken);
 

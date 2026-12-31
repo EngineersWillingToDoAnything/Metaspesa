@@ -37,7 +37,7 @@ internal static class RemoveShoppingItemEndpoint {
     RemoveItem.Handler handler, CancellationToken cancellationToken
   ) {
     await handler.Handle(new RemoveItem.Command(
-      ShoppingUser.GetUid(context), listId, shoppingItemId),
+      new AuthenticatedShopper(context.User).Id, listId, shoppingItemId),
       cancellationToken);
     return Results.NoContent();
   }

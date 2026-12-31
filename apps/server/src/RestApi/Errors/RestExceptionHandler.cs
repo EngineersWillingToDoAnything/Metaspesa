@@ -35,6 +35,8 @@ internal sealed partial class RestExceptionHandler(
         identity.Code,
         "Invalid credentials",
         "invalid-credentials"),
+      UserDoesNotExistException identity => (
+        StatusCodes.Status401Unauthorized, identity.Code, "Invalid user", "invalid-user"),
       UnauthorizedAccessException => (
         StatusCodes.Status401Unauthorized,
         "Auth.InvalidUser", "Invalid user", "invalid-user"),

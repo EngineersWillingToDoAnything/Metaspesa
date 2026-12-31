@@ -5,44 +5,61 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Metaspesa.Database.Repositories;
 
-internal partial class PostgreSqlUserRepository(
+internal sealed class PostgreSqlUserRepository(
   MainContext context
   ) : IUserRepository {
   public async Task<bool> CheckUsernameExistsAsync(
     string username, CancellationToken cancellationToken = default
-  ) => await PostgreSqlExceptionMapper.MapAsync(
-    async () => await context.Users.AnyAsync(
-      u => EF.Functions.ILike(u.Username, username.Trim()), cancellationToken),
-    "Couldn't check if username exists.");
+  ) {
+    return await context.Users.AnyAsync(
+      u => EF.Functions.ILike(u.Username, username.Trim()),
+      cancellationToken);
+  }
 
   public async Task SaveAsync(
     User user, CancellationToken cancellationToken = default
   ) {
+    ArgumentNullException.ThrowIfNull(user);
     UserPrimitives state = user.ToPrimitives();
-    context.Users.Add(new UserDbEntity {
-      Uid = state.Id,
-      Username = state.Username,
-      EncryptedPassword = state.PasswordHash,
-      RoleId = UserRoleIds.FromRole((Role)state.Role),
-    });
-    await context.SaveChangesAsync(cancellationToken);
+    Guid roleId = UserRoleIds.FromRole((Role)state.Role);
+    await context.Database.ExecuteSqlAsync($"""
+      INSERT INTO identity.users (uid, username, display_name, encrypted_password, role_id)
+      VALUES ({state.Id}, {state.Username}, {state.DisplayName}, {state.PasswordHash}, {roleId})
+      ON CONFLICT (uid) DO UPDATE SET
+        display_name = EXCLUDED.display_name;
+      """, cancellationToken);
   }
 
   public async Task<User?> GetUserByUsernameAsync(
     Username username, CancellationToken cancellationToken = default
-  ) => await PostgreSqlExceptionMapper.MapAsync(async () => {
+  ) {
     UserDbEntity? entity = await context.Users
+      .AsNoTracking()
       .Include(u => u.Role)
       .FirstOrDefaultAsync(
         u => EF.Functions.ILike(u.Username, username.Value), cancellationToken);
 
-    if (entity is null) {
-      return null;
-    }
+    return Rehydrate(entity);
+  }
 
-    return Enum.TryParse(entity.Role.Name, out Role role)
+  public async Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) {
+    UserDbEntity? entity = await context.Users
+      .AsNoTracking()
+      .Include(user => user.Role)
+      .SingleOrDefaultAsync(user => user.Uid == id, cancellationToken);
+
+    return Rehydrate(entity);
+  }
+
+  public Task<ShopperProfile?> GetProfileAsync(Guid id, CancellationToken cancellationToken) =>
+    context.Users
+      .Where(user => user.Uid == id)
+      .Select(user => new ShopperProfile(user.Uid, user.Username, user.DisplayName))
+      .SingleOrDefaultAsync(cancellationToken);
+
+  private static User? Rehydrate(UserDbEntity? entity) =>
+    entity is not null && Enum.TryParse(entity.Role.Name, out Role role)
       ? User.Rehydrate(new UserPrimitives(
-        entity.Uid, entity.Username, entity.EncryptedPassword, (int)role))
+        entity.Uid, entity.Username, entity.EncryptedPassword, (int)role, entity.DisplayName))
       : null;
-  }, "Couldn't get user by username.");
 }

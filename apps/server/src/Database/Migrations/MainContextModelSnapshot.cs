@@ -13,7 +13,7 @@ namespace Metaspesa.Database.Migrations
     [DbContext(typeof(MainContext))]
     partial class MainContextModelSnapshot : ModelSnapshot
     {
-        public override string LastMigrationId => "20261228191408_RemoveTemporaryShoppingLists";
+        public override string LastMigrationId => "20261230231320_AddShopperDisplayName";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -454,6 +454,12 @@ namespace Metaspesa.Database.Migrations
                     b.Property<Guid>("Uid")
                         .HasColumnType("uuid")
                         .HasColumnName("uid");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("display_name");
 
                     b.Property<string>("EncryptedPassword")
                         .IsRequired()

@@ -32,7 +32,7 @@ public static class JwtTokenProviderTests {
     }
 
     private static User TestUser(Role role = Role.Shopper) =>
-      User.Rehydrate(new UserPrimitives(Guid.CreateVersion7(), "testuser", "hashed", (int)role));
+      User.Rehydrate(new UserPrimitives(Guid.CreateVersion7(), "testuser", "hashed", (int)role, "Test user"));
 
     private static JwtSecurityToken ParseToken(string tokenValue) =>
       new JwtSecurityTokenHandler().ReadJwtToken(tokenValue);

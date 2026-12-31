@@ -49,11 +49,18 @@ test.describe('auth e2e', () => {
     await expect(
       page.getByRole('heading', { name: 'Create account' }),
     ).toBeVisible();
+    const name = page.getByRole('textbox', { exact: true, name: 'Name' });
+    await expect(name).toHaveAttribute('required', '');
     await page.getByLabel('Username', { exact: true }).fill(username);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page
       .getByLabel('Confirm Password', { exact: true })
       .fill('DifferentPass1!');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Create account' }),
+    ).toBeVisible();
+    await name.fill('Alex Lee');
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByRole('main').getByRole('alert')).toHaveText(
       'Passwords do not match.',
@@ -64,6 +71,7 @@ test.describe('auth e2e', () => {
     await expect(page).toHaveURL(/\/auth\/login\?next=/);
     await submitLogin(page, username);
     await expect(page).toHaveURL(/\/markets\?query=Integration\+Milk$/);
+    await expect(page.getByText('Alex Lee', { exact: true })).toBeVisible();
     await expect(
       page.getByRole('searchbox', { name: 'Search products or brands' }),
     ).toHaveValue('Integration Milk');
@@ -75,6 +83,92 @@ test.describe('auth e2e', () => {
       }),
     );
   });
+
+  test('a Shopper edits their display name from the mobile header and it survives reload', async ({
+    page,
+  }) => {
+    const username = uniqueUsername('profile');
+    await registerShopper(page, username);
+    await submitLogin(page, username);
+    await page.setViewportSize({ height: 844, width: 390 });
+    const edit = page.getByRole('button', { name: 'Edit display name' });
+    await edit.click();
+    const editor = page.getByRole('dialog', { name: 'Edit name' });
+    await expect(
+      editor.getByText(`@${username}`, { exact: true }),
+    ).toBeVisible();
+    const displayName = editor.getByRole('textbox', { name: 'Display name' });
+    await expect(displayName).toHaveValue('Alex Lee');
+    await displayName.fill('   ');
+    await expect(editor.getByRole('button', { name: 'Done' })).toBeHidden();
+    await displayName.fill('Market Shopper');
+    await editor.getByRole('button', { name: 'Done' }).click();
+    await expect(editor).toBeHidden();
+    await page.reload();
+    await edit.click();
+    await expect(displayName).toHaveValue('Market Shopper');
+  });
+
+  test(
+    'sign-out clears the shared browser session and leaves a separate browser signed in',
+    { tag: '@identity-smoke' },
+    async ({ page, context, browser, baseURL }) => {
+      const unauthorized = 401;
+      const username = uniqueUsername('signout');
+      await registerShopper(page, username);
+      await submitLogin(page, username);
+      await expect(page).toHaveURL(/\/markets$/);
+
+      const otherTab = await context.newPage();
+      await otherTab.goto('/markets');
+      await expect(
+        otherTab.getByRole('button', { name: 'Sign out' }),
+      ).toBeVisible();
+
+      const separate = await browser.newContext({ baseURL });
+      try {
+        const separatePage = await separate.newPage();
+        await signInShopper(separatePage, username);
+        await expect(separatePage).toHaveURL(/\/markets$/);
+
+        const signOutResponse = page.waitForResponse(
+          response =>
+            response.request().method() === 'DELETE' &&
+            response.url().endsWith('/auth/sessions/current'),
+        );
+        await page.getByRole('button', { name: 'Sign out' }).click();
+        const sessionResponse = await signOutResponse;
+        const profileUrl = new URL('../profile', sessionResponse.url());
+        const expectedApiOrigin = process.env.PLAYWRIGHT_API_ORIGIN;
+        if (expectedApiOrigin) {
+          expect(profileUrl.origin).toBe(expectedApiOrigin);
+        }
+        await expect(
+          page.getByRole('heading', { name: 'Welcome back' }),
+        ).toBeVisible();
+        expect(
+          (await context.cookies()).find(
+            cookie => cookie.name === 'metaspesa_session',
+          ),
+        ).toBeUndefined();
+        expect((await otherTab.request.get(profileUrl.href)).status()).toBe(
+          unauthorized,
+        );
+        await otherTab.reload();
+        await expect(
+          otherTab.getByRole('heading', { name: 'Welcome back' }),
+        ).toBeVisible();
+
+        await separatePage.reload();
+        await expect(separatePage).toHaveURL(/\/markets$/);
+        await expect(
+          separatePage.getByRole('button', { name: 'Sign out' }),
+        ).toBeVisible();
+      } finally {
+        await separate.close();
+      }
+    },
+  );
 
   test('a returning Shopper resumes a Catalogue query', async ({ page }) => {
     const username = uniqueUsername('catalogue_user');
@@ -88,10 +182,7 @@ test.describe('auth e2e', () => {
     ).toHaveValue('Integration Bread');
   });
 
-  test('sign-in resumes a saved Shopping List by ID', async ({
-    page,
-    context,
-  }) => {
+  test('sign-in resumes a saved Shopping List by ID', async ({ page }) => {
     const username = uniqueUsername('shopping_user');
     await registerShopper(page, username);
     const sessionRequest = page.waitForRequest(request =>
@@ -113,7 +204,8 @@ test.describe('auth e2e', () => {
     const { id } = (await list.json()) as { id: string };
     const destination = `/shopping?listId=${id}`;
 
-    await context.clearCookies({ name: 'metaspesa_session' });
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/auth\/login$/);
     await page.goto(destination);
     await submitLogin(page, username);
 

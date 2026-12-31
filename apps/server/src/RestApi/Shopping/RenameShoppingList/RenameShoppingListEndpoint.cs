@@ -42,7 +42,7 @@ internal static class RenameShoppingListEndpoint {
     CancellationToken cancellationToken
   ) {
     var command = new UpdateShoppingList.Command(
-      ShoppingUser.GetUid(context),
+      new AuthenticatedShopper(context.User).Id,
       listId,
       request.Name
     );

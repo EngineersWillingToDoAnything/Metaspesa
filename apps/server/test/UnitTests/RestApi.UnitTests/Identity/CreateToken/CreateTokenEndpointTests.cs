@@ -17,7 +17,7 @@ public class CreateTokenEndpointTests {
       IUserRepository repository, IHasher hasher, ITokenProvider tokenProvider
     ) : base(repository, hasher, tokenProvider) {
       _tokenProvider = tokenProvider;
-      var user = User.Create("estela", "hashed");
+      var user = User.Create("estela", "hashed", "Shopper");
       repository.GetUserByUsernameAsync(
           Arg.Any<Username>(), TestContext.Current.CancellationToken)
         .Returns(user);

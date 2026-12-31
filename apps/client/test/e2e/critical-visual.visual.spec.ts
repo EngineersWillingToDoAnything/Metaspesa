@@ -5,8 +5,9 @@ import {
   breadName,
   createShoppingList,
   milkName,
-  registerAndLogin,
+  password,
   seedShoppingList,
+  uniqueUsername,
 } from './e2e-helpers';
 
 test('sign-in on mobile', async ({ page }) => {
@@ -32,8 +33,23 @@ test('registration on desktop', async ({ page }) => {
 });
 
 test.describe('critical visual coverage', () => {
-  test.beforeEach(async ({ page }) => {
-    await registerAndLogin(page);
+  test.beforeEach(async ({ page, baseURL }) => {
+    const { origin } = new URL(baseURL!);
+    const apiOrigin = process.env.PLAYWRIGHT_API_ORIGIN ?? origin;
+    const credentials = { password, username: uniqueUsername('e2e_user') };
+    const headers = { Origin: origin };
+    const registration = await page.request.post(
+      `${apiOrigin}/api/v1/auth/registrations`,
+      { data: { displayName: 'Alex Lee', ...credentials }, headers },
+    );
+    await expect(registration).toBeOK();
+    const session = await page.request.post(
+      `${apiOrigin}/api/v1/auth/sessions`,
+      { data: credentials, headers },
+    );
+    await expect(session).toBeOK();
+    await page.goto('/markets');
+    await expect(page).toHaveURL(/\/markets$/);
   });
 
   for (const viewport of [

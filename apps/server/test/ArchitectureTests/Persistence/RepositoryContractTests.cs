@@ -1,5 +1,6 @@
 using System.Reflection;
 using Metaspesa.Application.Identity;
+using Metaspesa.ArchitectureTests.Dependencies;
 using Metaspesa.Domain.Identity;
 using Metaspesa.Domain.Markets;
 using Metaspesa.Domain.Shopping;
@@ -32,6 +33,36 @@ public class RepositoryContractTests {
     // Assert
     Assert.Single(repositories);
   }
+
+  [Trait("ArchitectureRule", "ARCH-REP-001")]
+  [Fact]
+  public void Repositories_WriteThroughAggregateSaveMethods() {
+    var database = Assembly.Load("Database");
+    DependencyAnalysis.MethodUse[] violations = [.. DependencyAnalysis.MethodUses(database)
+      .Where(call => call.OwnerType.StartsWith("Metaspesa.Database.Repositories.", StringComparison.Ordinal))
+      .Where(call => call.Target.StartsWith("Microsoft.EntityFrameworkCore.", StringComparison.Ordinal))
+      .Where(call => call.Method is "SaveChanges" or "SaveChangesAsync" or
+        "ExecuteSql" or "ExecuteSqlAsync" or "ExecuteSqlRaw" or "ExecuteSqlRawAsync" or
+        "ExecuteSqlInterpolated" or "ExecuteSqlInterpolatedAsync" or
+        "ExecuteUpdate" or "ExecuteUpdateAsync" or "ExecuteDelete" or "ExecuteDeleteAsync")
+      .Where(call => !IsSaveImplementation(call))];
+
+    Assert.Empty(violations);
+  }
+
+  private static bool IsSaveImplementation(DependencyAnalysis.MethodUse call) {
+    if (IsCaller(call, "SaveAsync") || IsCaller(call, "SaveBatchAsync")) {
+      return true;
+    }
+
+    return call.OwnerType == "Metaspesa.Database.Repositories.PostgreSqlProductRepository" &&
+      (IsCaller(call, "InsertProductsAsync") || IsCaller(call, "InsertFormatsAsync") ||
+       IsCaller(call, "UpdateObservationDatesAsync") || IsCaller(call, "InsertSnapshotsAsync"));
+  }
+
+  private static bool IsCaller(DependencyAnalysis.MethodUse call, string method) =>
+    call.Caller.Contains($"::{method}(", StringComparison.Ordinal) ||
+    call.Caller.Contains($"/<{method}>", StringComparison.Ordinal);
 
   [Trait("ArchitectureRule", "ARCH-REP-001")]
   [Fact]

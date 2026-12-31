@@ -21,7 +21,7 @@ public class RegisterUserHandlerTest {
   [Fact(DisplayName = "Throws password validation exception when password is invalid")]
   public async Task Handler_ThrowsPasswordValidationException_WhenPasswordIsInvalid() {
     // Arrange
-    var command = new Command("user", "password");
+    var command = new Command("user", "password", "Shopper");
 
     // Act
     async Task action() => await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -33,7 +33,7 @@ public class RegisterUserHandlerTest {
   [Fact(DisplayName = "Does not hash password when validation fails")]
   public async Task Handler_DoesNotHashPassword_WhenValidationFails() {
     // Arrange
-    var command = new Command("user", "password");
+    var command = new Command("user", "password", "Shopper");
 
     // Act
     await Assert.ThrowsAsync<PasswordTooShortException>(
@@ -47,7 +47,7 @@ public class RegisterUserHandlerTest {
   public async Task Handler_ThrowsUsernameAlreadyExistsException_WhenUsernameAlreadyExists() {
     // Arrange
     const string Username = "estela";
-    var command = new Command(Username, "SecurePass1!");
+    var command = new Command(Username, "SecurePass1!", "Shopper");
     _userRepository
       .CheckUsernameExistsAsync(
         Username,
@@ -65,7 +65,7 @@ public class RegisterUserHandlerTest {
   public async Task Handler_HashesPassword_WhenValidationPasses() {
     // Arrange
     const string Password = "SecurePass1!";
-    var command = new Command("estela", Password);
+    var command = new Command("estela", Password, "Shopper");
 
     // Act
     await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -78,7 +78,7 @@ public class RegisterUserHandlerTest {
   public async Task Handler_SavesUserWithHashedPassword_ViaRepository() {
     // Arrange
     const string HashedPassword = "hashed_value";
-    var command = new Command("estela", "SecurePass1!");
+    var command = new Command("estela", "SecurePass1!", "Shopper");
     _hasher.Hash(Arg.Any<string>()).Returns(HashedPassword);
 
     // Act
@@ -93,7 +93,7 @@ public class RegisterUserHandlerTest {
   [Fact(DisplayName = "Saves user as Shopper role via repository")]
   public async Task Handler_SavesUserAsShopperRole_ViaRepository() {
     // Arrange
-    var command = new Command("estela", "SecurePass1!");
+    var command = new Command("estela", "SecurePass1!", "Shopper");
 
     // Act
     await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -107,7 +107,7 @@ public class RegisterUserHandlerTest {
   [Fact(DisplayName = "Saves user through repository")]
   public async Task Handler_SavesUserThroughRepository() {
     // Arrange
-    var command = new Command("estela", "SecurePass1!");
+    var command = new Command("estela", "SecurePass1!", "Shopper");
 
     // Act
     await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -120,7 +120,7 @@ public class RegisterUserHandlerTest {
   [Fact(DisplayName = "Completes when handling is successful")]
   public async Task Handler_Completes_WhenHandlingIsSuccessful() {
     // Arrange
-    var command = new Command("estela", "SecurePass1!");
+    var command = new Command("estela", "SecurePass1!", "Shopper");
 
     // Act
     Exception? exception = await Record.ExceptionAsync(

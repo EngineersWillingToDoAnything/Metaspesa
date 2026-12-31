@@ -17,6 +17,9 @@ export async function registerShopper(
   openForm = true,
 ) {
   if (openForm) await page.goto('/auth/register');
+  await page
+    .getByRole('textbox', { exact: true, name: 'Name' })
+    .fill('Alex Lee');
   await page.getByLabel('Username', { exact: true }).fill(username);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByLabel('Confirm Password', { exact: true }).fill(password);

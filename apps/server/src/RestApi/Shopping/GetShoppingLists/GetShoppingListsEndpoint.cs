@@ -1,4 +1,5 @@
 using Metaspesa.Application.Shopping;
+using Metaspesa.RestApi.Security;
 
 namespace Metaspesa.RestApi.Shopping.GetShoppingLists;
 
@@ -29,7 +30,7 @@ internal static class GetShoppingListsEndpoint {
     CancellationToken cancellationToken
   ) {
     IReadOnlyCollection<GetShoppingListSummaries.Response> lists = await handler.Handle(
-      new GetShoppingListSummaries.Query(ShoppingUser.GetUid(context)),
+      new GetShoppingListSummaries.Query(new AuthenticatedShopper(context.User).Id),
       cancellationToken);
     return Results.Ok(new ShoppingListCollectionResponse(
       [.. lists.Select(ToSummary)]));

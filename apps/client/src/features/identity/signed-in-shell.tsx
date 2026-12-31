@@ -5,9 +5,10 @@ import { usePathname } from 'next/navigation';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { ShopperRole } from '@/lib/auth-contracts';
+import type { ShopperProfile, ShopperRole } from '@/lib/auth-contracts';
 
 import FieldNotesBrand from './field-notes-brand';
+import ShopperAccountTools from './shopper-account-tools';
 
 import styles from './field-notes.module.css';
 
@@ -40,8 +41,13 @@ export function SignedInRailContent({
 
 export default function SignedInShell({
   children,
+  profile,
   role,
-}: Readonly<{ children: React.ReactNode; role?: ShopperRole }>) {
+}: Readonly<{
+  children: React.ReactNode;
+  profile?: ShopperProfile;
+  role?: ShopperRole;
+}>) {
   const pathname = usePathname();
   const [railContentTarget, setRailContentTarget] =
     useState<HTMLDivElement | null>(null);
@@ -76,6 +82,7 @@ export default function SignedInShell({
             ))}
           </nav>
           <div ref={setRailContentTarget} className={styles.railContent} />
+          <ShopperAccountTools key={profile?.id} profile={profile} />
         </header>
         <main className={styles.main}>{children}</main>
       </div>
