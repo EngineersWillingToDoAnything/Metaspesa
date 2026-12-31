@@ -7,6 +7,36 @@ import type {
 
 import styles from './catalogue.module.css';
 
+const comparisonUnits: Record<string, { unitsPerBase: number; label: string }> =
+  {
+    cl: { label: 'L', unitsPerBase: 100 },
+    g: { label: 'kg', unitsPerBase: 1_000 },
+    kg: { label: 'kg', unitsPerBase: 1 },
+    l: { label: 'L', unitsPerBase: 1 },
+    mg: { label: 'kg', unitsPerBase: 1_000_000 },
+    ml: { label: 'L', unitsPerBase: 1_000 },
+  };
+
+function comparisonPrice(
+  { currentPrice, quantity }: MarketProductFormatMessage,
+  currency: Intl.NumberFormat,
+) {
+  const unit = quantity.unit.toLowerCase();
+  if (
+    !Object.hasOwn(comparisonUnits, unit) ||
+    !Number.isFinite(quantity.amount) ||
+    quantity.amount <= 0
+  ) {
+    return undefined;
+  }
+
+  const { unitsPerBase, label } = comparisonUnits[unit];
+  const amount = currentPrice.amount / (quantity.amount / unitsPerBase);
+  return Number.isFinite(amount)
+    ? `${currency.format(amount)}/${label}`
+    : undefined;
+}
+
 export default function ProductCard({
   format,
   isAddDisabled,
@@ -20,10 +50,11 @@ export default function ProductCard({
 }>) {
   const { currentPrice, quantity } = format;
   const packageQuantity = `${quantity.amount} ${quantity.unit}`;
-  const price = new Intl.NumberFormat('en-IE', {
+  const currency = new Intl.NumberFormat('en-IE', {
     currency: currentPrice.currency,
     style: 'currency',
-  }).format(currentPrice.amount);
+  });
+  const unitPrice = comparisonPrice(format, currency);
 
   return (
     <article className={styles.product}>
@@ -42,8 +73,8 @@ export default function ProductCard({
         </p>
       </div>
       <div className={styles.packPrice}>
-        <strong>{price}</strong>
-        <span>per pack</span>
+        <strong>{currency.format(currentPrice.amount)}</strong>
+        <span>{unitPrice ?? 'per pack'}</span>
       </div>
       <button
         aria-label={`Add ${product.name}, ${packageQuantity}, from ${product.market.name} to a list`}

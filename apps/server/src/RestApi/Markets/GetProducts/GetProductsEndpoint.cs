@@ -64,7 +64,7 @@ internal static class GetProductsEndpoint {
       _ => throw new BadHttpRequestException("Sort must be name, priceAsc, or priceDesc."),
     };
     return new GetMarketProductsFilter(
-      request.Query, marketIds, request.Brand, pagination, sort);
+      request.Search, marketIds, pagination, sort);
   }
 
   private static ProductResponse ToProduct(CatalogProduct product) => new(

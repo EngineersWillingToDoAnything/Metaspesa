@@ -23,6 +23,14 @@ describe('resuming a Field Notes destination', () => {
     );
   });
 
+  it('resumes a trimmed search and discards an empty Market ID', () => {
+    expect(
+      resumeDestination(
+        '/markets?query=+milk+&market=00000000-0000-0000-0000-000000000000',
+      ),
+    ).toBe('/markets?query=milk');
+  });
+
   it.each(['//example.com/shopping', '/auth/login', '/shopping/../markets'])(
     'falls back to Catalogue for %s',
     destination => {

@@ -1,8 +1,9 @@
-import { stringParam, type SearchParamSource } from '@/lib/search-params';
+import { catalogueFilters } from '@/lib/catalogue-search-params';
+import { singleStringParam, type SearchParamSource } from '@/lib/search-params';
 
 const destinationParams = {
   '/administration': '',
-  '/markets': 'query',
+  '/markets': '',
   '/shopping': 'listId',
 } as const;
 
@@ -14,19 +15,17 @@ export function appDestination(
 ): string | undefined {
   if (!Object.hasOwn(destinationParams, pathname)) return undefined;
 
-  const key = destinationParams[pathname as keyof typeof destinationParams];
-  if (
-    !key ||
-    (searchParams instanceof URLSearchParams &&
-      searchParams.getAll(key).length > 1)
-  ) {
-    return pathname;
+  const params = new URLSearchParams();
+  if (pathname === '/markets') {
+    const { market, query } = catalogueFilters(searchParams);
+    if (query) params.set('query', query);
+    if (market) params.set('market', market);
+  } else {
+    const key = destinationParams[pathname as keyof typeof destinationParams];
+    const value = key && singleStringParam(searchParams, key);
+    if (value) params.set(key, value);
   }
-
-  const value = stringParam(searchParams, key);
-  return value
-    ? `${pathname}?${new URLSearchParams({ [key]: value })}`
-    : pathname;
+  return params.size ? `${pathname}?${params}` : pathname;
 }
 
 export function resumeDestination(next: string | undefined): string {

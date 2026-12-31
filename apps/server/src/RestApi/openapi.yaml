@@ -802,11 +802,11 @@ components:
     GetProductsRequest:
       type: object
       properties:
-        query:
+        search:
           type:
             - 'null'
             - string
-          description: Case-insensitive product-name fragment. Omit to include all names.
+          description: Case-insensitive literal fragment of either the product or brand name. Surrounding whitespace is ignored.
         marketId:
           type:
             - 'null'
@@ -815,11 +815,6 @@ components:
             type: string
             format: uuid
           description: Include products from several markets. IDs must be UUIDs.
-        brand:
-          type:
-            - 'null'
-            - string
-          description: Case-insensitive brand-name fragment. Omit to include all brands.
         page:
           type:
             - 'null'

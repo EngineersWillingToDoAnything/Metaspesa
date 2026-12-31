@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import RestMarketApiService from '@/infrastructure/rest-market-api-service';
+import { catalogueFilters } from '@/lib/catalogue-search-params';
 import { MarketFilter } from '@/lib/market-api-service';
 import { MarketProductsResult } from '@/lib/market-contracts';
 import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
@@ -112,14 +113,15 @@ export default function ProductGrid({
   const shopping = useCatalogueShoppingList(summaries);
   const bodyRef = useRef<HTMLDivElement>(null);
   const listPickerRef = useRef<HTMLElement>(null);
-  const query = params.get('query') ?? '';
+  const { market, query } = catalogueFilters(params);
   const filter: MarketFilter = useMemo(
     () => ({
+      marketId: market ? [market] : undefined,
       page: 1,
       pageSize: PAGE_SIZE,
-      query: query || undefined,
+      search: query || undefined,
     }),
-    [query],
+    [market, query],
   );
 
   useEffect(() => {
@@ -157,7 +159,7 @@ export default function ProductGrid({
       <div className={styles.results}>
         {header}
         <MarketProducts
-          key={query}
+          key={JSON.stringify([query, market])}
           filter={filter}
           isAddDisabled={
             !shopping.selectedId || Boolean(shopping.pendingMessage)

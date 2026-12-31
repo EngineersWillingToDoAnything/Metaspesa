@@ -34,17 +34,15 @@ internal class PostgreSqlProductRepository(
       .AsNoTracking()
       .Where(product => product.Formats.Any(format => format.PriceSnapshots.Count > 0));
 
-    if (!string.IsNullOrWhiteSpace(filter.NameSegment)) {
-      query = query.Where(product => EF.Functions.ILike(
-        EF.Functions.Collate(product.Name, "default"), $"%{EscapeLike(filter.NameSegment)}%", "\\"));
-    }
     if (filter.MarketIds.Count > 0) {
       Guid[] marketIds = [.. filter.MarketIds.Select(id => id.Value)];
       query = query.Where(product => marketIds.Contains(product.SuperMarketId));
     }
-    if (!string.IsNullOrWhiteSpace(filter.BrandNameSegment)) {
-      query = query.Where(product => EF.Functions.ILike(
-        EF.Functions.Collate(product.Brand.Name, "default"), $"%{EscapeLike(filter.BrandNameSegment)}%", "\\"));
+    if (!string.IsNullOrEmpty(filter.Search)) {
+      string pattern = $"%{EscapeLike(filter.Search)}%";
+      query = query.Where(product =>
+        EF.Functions.ILike(EF.Functions.Collate(product.Name, "default"), pattern, "\\") ||
+        EF.Functions.ILike(EF.Functions.Collate(product.Brand.Name, "default"), pattern, "\\"));
     }
 
     int totalCount = await query.CountAsync(cancellationToken);

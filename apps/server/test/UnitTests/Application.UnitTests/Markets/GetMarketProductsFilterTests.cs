@@ -11,7 +11,7 @@ public class GetMarketProductsFilterTests {
     var pagination = new Pagination(1, 24);
 
     Assert.Throws<ArgumentNullException>(() =>
-      new GetMarketProductsFilter(null, null!, null, pagination));
+      new GetMarketProductsFilter(null, null!, pagination));
   }
 
   [Fact]
@@ -19,19 +19,19 @@ public class GetMarketProductsFilterTests {
     IReadOnlyCollection<MarketId> marketIds = [];
 
     Assert.Throws<ArgumentNullException>(() =>
-      new GetMarketProductsFilter(null, marketIds, null, null!));
+      new GetMarketProductsFilter(null, marketIds, null!));
   }
 
   [Fact]
   public void Constructor_RejectsDefaultMarketIdBecauseItIsNotPositive() =>
     Assert.Throws<InvalidMarketIdException>(() =>
-      new GetMarketProductsFilter(null, [default], null,
+      new GetMarketProductsFilter(null, [default],
         new Pagination(1, 24)));
 
   [Fact]
   public void Constructor_AcceptsNoMarketIds() {
     var filter = new GetMarketProductsFilter(
-      null, [], null, new Pagination(1, 24));
+      null, [], new Pagination(1, 24));
 
     Assert.Empty(filter.MarketIds);
   }
@@ -41,7 +41,7 @@ public class GetMarketProductsFilterTests {
     MarketId[] marketIds = [MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000002")), MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000004"))];
 
     var filter = new GetMarketProductsFilter(
-      null, marketIds, null, new Pagination(1, 24));
+      null, marketIds, new Pagination(1, 24));
 
     Assert.Equal(marketIds, filter.MarketIds);
   }
@@ -50,7 +50,7 @@ public class GetMarketProductsFilterTests {
   public void Constructor_CopiesMarketIdsSoLaterInputChangesDoNotAlterFilter() {
     MarketId[] marketIds = [MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000002"))];
     var filter = new GetMarketProductsFilter(
-      null, marketIds, null, new Pagination(1, 24));
+      null, marketIds, new Pagination(1, 24));
 
     marketIds[0] = MarketId.Create(Guid.Parse("00000000-0000-7000-8000-000000000004"));
 
@@ -58,25 +58,17 @@ public class GetMarketProductsFilterTests {
   }
 
   [Fact]
-  public void Constructor_KeepsProductNameSearchSegment() {
+  public void Constructor_TrimsSearch() {
     var filter = new GetMarketProductsFilter(
-      "Milk", [], null, new Pagination(1, 24));
+      " Milk ", [], new Pagination(1, 24));
 
-    Assert.Equal("Milk", filter.NameSegment);
-  }
-
-  [Fact]
-  public void Constructor_KeepsBrandNameSearchSegment() {
-    var filter = new GetMarketProductsFilter(
-      null, [], "Brand", new Pagination(1, 24));
-
-    Assert.Equal("Brand", filter.BrandNameSegment);
+    Assert.Equal("Milk", filter.Search);
   }
 
   [Fact]
   public void Constructor_UsesNameSortByDefault() {
     var filter = new GetMarketProductsFilter(
-      null, [], null, new Pagination(1, 24));
+      null, [], new Pagination(1, 24));
 
     Assert.Equal(CatalogSort.Name, filter.Sort);
   }
@@ -84,7 +76,7 @@ public class GetMarketProductsFilterTests {
   [Fact]
   public void Constructor_KeepsRequestedPriceSort() {
     var filter = new GetMarketProductsFilter(
-      null, [], null, new Pagination(1, 24), CatalogSort.PriceDesc);
+      null, [], new Pagination(1, 24), CatalogSort.PriceDesc);
 
     Assert.Equal(CatalogSort.PriceDesc, filter.Sort);
   }
@@ -93,7 +85,7 @@ public class GetMarketProductsFilterTests {
   public void Constructor_KeepsValidatedPagination() {
     var pagination = new Pagination(3, 10);
 
-    var filter = new GetMarketProductsFilter(null, [], null, pagination);
+    var filter = new GetMarketProductsFilter(null, [], pagination);
 
     Assert.Same(pagination, filter.Pagination);
   }

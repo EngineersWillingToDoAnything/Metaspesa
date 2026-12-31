@@ -8,6 +8,8 @@ Set `SEED_PROFILE=integration` when running MigrationService against an integrat
 | Integration Market A | Integration Bread | Integration Brand | 1 unit | 2.10 | 2026-01-01 |
 | Integration Market B | Integration Pasta | Integration Brand | 1 kg | 3.40 | 2026-01-01 |
 
+Catalogue search also has literal `Harvest %_` matches across Product and Brand names, including two Products with the same name across Markets. Its formats include 500 mL at EUR 1.20 and 500 g at EUR 2.40. The `Catalogue Paging` Brand has 25 Products across both Markets.
+
 Rerunning the seed preserves existing fixture rows. Tests should create their own users, shopping lists, and purchases.
 
 ## Mercadona catalogue seed
