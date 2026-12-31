@@ -918,3 +918,8 @@
     display: none;
   }
 }
+.itemRow:target {
+  outline: 2px solid var(--field-leaf);
+  outline-offset: -2px;
+  scroll-margin-block: 1.5rem;
+}

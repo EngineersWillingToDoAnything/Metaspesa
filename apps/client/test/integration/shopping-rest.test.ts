@@ -11,6 +11,7 @@ import {
 } from './rest-test-client';
 
 const badRequestStatus = 400;
+const noContentStatus = 204;
 const invalidListNames = [{}, { name: null }, { name: '' }, { name: ' \t\n ' }];
 
 async function expectInvalidListNames(
@@ -156,18 +157,37 @@ describeIfRest('shopping REST integration', () => {
     });
   });
 
-  it('adds a shopping item', async () => {
+  it('adds one unchecked package and returns both IDs in list detail', async () => {
     const { client, listId, token } =
       await createShoppingList('Integration Add');
     const [product] = await getMarketProducts(token, 1);
 
-    await client.addItemsToList(listId, [product]);
+    const added = await fetch(`${restApiUrl}/shopping-lists/${listId}/items`, {
+      body: JSON.stringify({
+        items: [
+          {
+            amount: 1,
+            checked: false,
+            productFormatId: product.productFormatUid,
+          },
+        ],
+      }),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      method: 'POST',
+    });
+    expect(added.status).toBe(noContentStatus);
 
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
       products: [
         {
-          checked: product.checked,
+          amount: 1,
+          checked: false,
           name: product.name,
+          productFormatId: product.productFormatUid,
           shoppingItemId: expect.any(String),
         },
       ],

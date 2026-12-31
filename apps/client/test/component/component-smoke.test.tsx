@@ -16,11 +16,15 @@ describe('component smoke tests', () => {
         <ProductGridView
           hasFailed={false}
           hasMore={false}
-          isAddDisabled={false}
           isLoading={false}
           products={[]}
           sentinelRef={{ current: null }}
-          onAddProduct={() => undefined}
+          shopping={{
+            changeAmount: vi.fn(),
+            detail: undefined,
+            isPending: false,
+            items: new Map(),
+          }}
           onLoadPage={() => undefined}
         />
       </ToastProvider>,
@@ -43,6 +47,7 @@ describe('component smoke tests', () => {
                 checked: true,
                 marketName: 'Market',
                 name: 'Milk',
+                productFormatId: 'format-1',
                 quantity: { amount: 1, unit: 'l' },
                 shoppingItemId: '1',
                 unitPrice: { amount: 1.25, currency: 'EUR' },

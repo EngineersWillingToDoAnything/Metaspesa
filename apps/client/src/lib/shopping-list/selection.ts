@@ -28,6 +28,14 @@ export function shoppingListHref(id: string) {
   return `/shopping?${new URLSearchParams({ listId: id })}`;
 }
 
+export function shoppingItemAnchor(itemId: string) {
+  return `item-${itemId}`;
+}
+
+export function shoppingItemHref(listId: string, itemId: string) {
+  return `${shoppingListHref(listId)}#${shoppingItemAnchor(itemId)}`;
+}
+
 export function shoppingCheckoutHref(id: string) {
   return `${shoppingListHref(id)}&checkout=1`;
 }

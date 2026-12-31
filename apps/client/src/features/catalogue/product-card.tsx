@@ -1,9 +1,16 @@
 import { ProductPack } from '@/components/product-pack';
+import { ShoppingIcon } from '@/features/shopping/shopping-icon';
+import Link from 'next/link';
 
 import type {
   MarketProductFormatMessage,
   MarketProductMessage,
 } from '@/lib/market-contracts';
+import {
+  MAX_SHOPPING_ITEM_AMOUNT,
+  type ShoppingItemMessage,
+} from '@/lib/shopping-list-contracts';
+import { shoppingItemHref } from '@/lib/shopping-list/selection';
 
 import styles from './catalogue.module.css';
 
@@ -39,13 +46,20 @@ function comparisonPrice(
 
 export default function ProductCard({
   format,
-  isAddDisabled,
-  onAdd,
+  isPending,
+  item,
+  listId,
+  onChangeAmount,
   product,
 }: Readonly<{
   format: MarketProductFormatMessage;
-  isAddDisabled?: boolean;
-  onAdd: () => void;
+  isPending?: boolean;
+  item?: ShoppingItemMessage;
+  listId?: string;
+  onChangeAmount: (
+    formatId: string,
+    direction: 'increase' | 'decrease',
+  ) => void;
   product: MarketProductMessage;
 }>) {
   const { currentPrice, quantity } = format;
@@ -55,6 +69,7 @@ export default function ProductCard({
     style: 'currency',
   });
   const unitPrice = comparisonPrice(format, currency);
+  const description = `${product.name}, ${packageQuantity}, from ${product.market.name}`;
 
   return (
     <article className={styles.product}>
@@ -76,18 +91,55 @@ export default function ProductCard({
         <strong>{currency.format(currentPrice.amount)}</strong>
         <span>{unitPrice ?? 'per pack'}</span>
       </div>
-      <button
-        aria-label={`Add ${product.name}, ${packageQuantity}, from ${product.market.name} to a list`}
-        className={styles.add}
-        disabled={isAddDisabled}
-        type="button"
-        onClick={onAdd}
-      >
-        <span className={styles.plus} aria-hidden="true">
-          +
-        </span>
-        <span>Add</span>
-      </button>
+      {listId && item?.checked ? (
+        <Link
+          aria-label={`Manage checked ${description}: ${item.amount} packages`}
+          className={styles.checkedItem}
+          href={shoppingItemHref(listId, item.shoppingItemId)}
+          prefetch={false}
+        >
+          <ShoppingIcon kind="check" />
+          <strong>Checked · {item.amount}</strong>
+        </Link>
+      ) : null}
+      {listId && item && !item.checked ? (
+        <fieldset
+          aria-label={`Package count for ${description}`}
+          className={styles.stepper}
+          disabled={isPending}
+        >
+          <button
+            aria-label={`Decrease ${description}`}
+            type="button"
+            onClick={() => onChangeAmount(format.id, 'decrease')}
+          >
+            <ShoppingIcon kind="minus" />
+          </button>
+          <span>{item.amount}</span>
+          <button
+            aria-label={`Increase ${description}`}
+            disabled={item.amount >= MAX_SHOPPING_ITEM_AMOUNT}
+            type="button"
+            onClick={() => onChangeAmount(format.id, 'increase')}
+          >
+            <ShoppingIcon kind="plus" />
+          </button>
+        </fieldset>
+      ) : null}
+      {listId && !item ? (
+        <button
+          aria-label={`Add ${description} to a list`}
+          className={styles.add}
+          disabled={isPending}
+          type="button"
+          onClick={() => onChangeAmount(format.id, 'increase')}
+        >
+          <span className={styles.plus} aria-hidden="true">
+            +
+          </span>
+          <span>Add</span>
+        </button>
+      ) : null}
     </article>
   );
 }

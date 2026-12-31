@@ -9,10 +9,18 @@ export function formatShoppingPrice(amount: number, currency: string): string {
 export function formatCheckedEstimate(
   products: readonly ShoppingItemMessage[],
 ): string {
+  return formatListEstimate(products, true);
+}
+
+export function formatListEstimate(
+  products: readonly ShoppingItemMessage[],
+  checkedOnly = false,
+): string {
   const totals = new Map<string, number>();
   for (const product of products) {
     const { amount, currency } = product.unitPrice;
-    const subtotal = product.checked ? amount * product.amount : 0;
+    const subtotal =
+      !checkedOnly || product.checked ? amount * product.amount : 0;
     totals.set(currency, (totals.get(currency) ?? 0) + subtotal);
   }
   return (

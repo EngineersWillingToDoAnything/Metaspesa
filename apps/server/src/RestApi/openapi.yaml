@@ -1129,6 +1129,7 @@ components:
     ShoppingItemResponse:
       required:
         - id
+        - productFormatId
         - productName
         - brand
         - market
@@ -1142,6 +1143,10 @@ components:
         id:
           type: string
           description: Stable ID used to update or remove this item.
+          format: uuid
+        productFormatId:
+          type: string
+          description: Stable ID of the catalogue product format.
           format: uuid
         productName:
           type: string

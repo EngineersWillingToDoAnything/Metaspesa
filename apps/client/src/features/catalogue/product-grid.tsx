@@ -13,7 +13,10 @@ import { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 import { CatalogueListPicker } from './catalogue-list-picker';
 import { LoadingState, RetryButton } from './product-grid-states';
 import { ProductGridView } from './product-grid-view';
-import { useCatalogueShoppingList } from './use-catalogue-shopping-list';
+import {
+  useCatalogueShoppingList,
+  type CatalogueShoppingList,
+} from './use-catalogue-shopping-list';
 import { useProductGridController } from './use-product-grid-controller';
 
 import styles from './catalogue.module.css';
@@ -23,13 +26,11 @@ const PAGE_SIZE = 24;
 function LoadedProductGrid({
   filter,
   initialPage,
-  isAddDisabled,
-  onAddProduct,
+  shopping,
 }: Readonly<{
   filter: MarketFilter;
   initialPage: MarketProductsResult;
-  isAddDisabled: boolean;
-  onAddProduct: (formatId: string) => void;
+  shopping: CatalogueShoppingList;
 }>) {
   const controller = useProductGridController({
     filter,
@@ -40,11 +41,10 @@ function LoadedProductGrid({
     <ProductGridView
       hasFailed={controller.hasFailed}
       hasMore={controller.hasMore}
-      isAddDisabled={isAddDisabled}
       isLoading={controller.isLoading}
       products={controller.products}
       sentinelRef={controller.sentinelRef}
-      onAddProduct={onAddProduct}
+      shopping={shopping}
       onLoadPage={controller.loadNextPage}
     />
   );
@@ -52,12 +52,10 @@ function LoadedProductGrid({
 
 function MarketProducts({
   filter,
-  isAddDisabled,
-  onAddProduct,
+  shopping,
 }: Readonly<{
   filter: MarketFilter;
-  isAddDisabled: boolean;
-  onAddProduct: (formatId: string) => void;
+  shopping: CatalogueShoppingList;
 }>) {
   const [page, setPage] = useState<MarketProductsResult>();
   const [error, setError] = useState(false);
@@ -92,12 +90,7 @@ function MarketProducts({
     return <LoadingState />;
   }
   return (
-    <LoadedProductGrid
-      filter={filter}
-      initialPage={page}
-      isAddDisabled={isAddDisabled}
-      onAddProduct={onAddProduct}
-    />
+    <LoadedProductGrid filter={filter} initialPage={page} shopping={shopping} />
   );
 }
 
@@ -146,25 +139,15 @@ export default function ProductGrid({
     <div ref={bodyRef} className={styles.catalogueBody}>
       <CatalogueListPicker
         ref={listPickerRef}
-        canCheckout={shopping.canCheckout}
-        hasCheckoutAvailabilityError={shopping.hasCheckoutAvailabilityError}
-        pendingMessage={shopping.pendingMessage}
-        result={shopping.result}
-        selectedId={shopping.selectedId}
+        shopping={shopping}
         summaries={summaries}
-        onRetryCheckoutAvailability={shopping.retryCheckoutAvailability}
-        onRetryRefresh={shopping.retryRefresh}
-        onSelect={shopping.setChoice}
       />
       <div className={styles.results}>
         {header}
         <MarketProducts
           key={JSON.stringify([query, market])}
           filter={filter}
-          isAddDisabled={
-            !shopping.selectedId || Boolean(shopping.pendingMessage)
-          }
-          onAddProduct={shopping.add}
+          shopping={shopping}
         />
       </div>
     </div>

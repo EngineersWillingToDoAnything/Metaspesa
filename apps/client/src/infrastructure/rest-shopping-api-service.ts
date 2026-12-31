@@ -72,6 +72,7 @@ export default class RestShoppingApiService {
         imageUrl: item.imageUrl ?? undefined,
         marketName: item.market.name,
         name: item.productName,
+        productFormatId: item.productFormatId,
         quantity: item.quantity,
         shoppingItemId: item.id,
         unitPrice: item.unitPrice,

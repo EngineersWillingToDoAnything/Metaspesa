@@ -49,6 +49,7 @@ internal static class GetShoppingListEndpoint {
         MarketSummary market = item.Market;
         return new ShoppingItemResponse(
           item.Id,
+          item.ProductFormatId,
           item.ProductName,
           item.BrandName,
           new ShoppingMarketResponse(market.Id, market.Name),

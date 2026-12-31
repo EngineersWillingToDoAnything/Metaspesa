@@ -1,16 +1,28 @@
+﻿import { ProductPack } from '@/components/product-pack';
 import { ListSwitcher } from '@/features/shopping/list-switcher';
 import { ShoppingIcon } from '@/features/shopping/shopping-icon';
 import Link from 'next/link';
-import type { Ref } from 'react';
+import { useId, useState, type Ref } from 'react';
 
-import { ShoppingListTabsViewModel } from '@/lib/shopping-list';
-import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
+import {
+  ShoppingItemViewModel,
+  ShoppingListTabsViewModel,
+} from '@/lib/shopping-list';
+import type {
+  ShoppingItemMessage,
+  ShoppingListSummaryMessage,
+} from '@/lib/shopping-list-contracts';
+import {
+  formatCheckedEstimate,
+  formatListEstimate,
+  formatShoppingPrice,
+} from '@/lib/shopping-list/price-view-model';
 import {
   shoppingCheckoutHref,
   shoppingListHref,
 } from '@/lib/shopping-list/selection';
 
-import type { CatalogueAddResult } from './use-catalogue-shopping-list';
+import type { CatalogueShoppingList } from './use-catalogue-shopping-list';
 
 import styles from './catalogue.module.css';
 
@@ -39,31 +51,107 @@ function CatalogueCheckout({
   );
 }
 
+function CataloguePreview({
+  products,
+}: Readonly<{ products: ShoppingItemMessage[] }>) {
+  const [expanded, setExpanded] = useState(false);
+  const previewId = useId();
+  if (!products.length) {
+    return <p className={styles.emptyPreview}>No products yet</p>;
+  }
+  const checked = products.filter(item => item.checked).length;
+  return (
+    <>
+      <section
+        aria-label="Shopping List preview"
+        className={styles.previewItems}
+        data-expanded={expanded}
+        id={previewId}
+        tabIndex={0}
+      >
+        <ul aria-label="List products">
+          {products.map(item => {
+            const preview = new ShoppingItemViewModel(item);
+            return (
+              <li className={styles.previewItem} key={item.shoppingItemId}>
+                <ProductPack
+                  className={styles.previewPack}
+                  compact
+                  imageUrl={item.imageUrl}
+                  quantity={item.quantity}
+                />
+                <div>
+                  {item.brand ? (
+                    <small className={styles.brand}>{item.brand}</small>
+                  ) : null}
+                  <strong>{item.name}</strong>
+                  <small>
+                    {preview.packageSize} · {item.marketName}
+                  </small>
+                  <small>
+                    {item.amount} ×{' '}
+                    {formatShoppingPrice(
+                      item.unitPrice.amount,
+                      item.unitPrice.currency,
+                    )}
+                  </small>
+                </div>
+                <strong>{preview.price}</strong>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <dl className={styles.previewTotals}>
+        <div>
+          <dt>List estimate</dt>
+          <dd>{formatListEstimate(products)}</dd>
+        </div>
+        <div>
+          <dt>
+            Checked estimate{' '}
+            <small>
+              {checked} of {products.length} checked
+            </small>
+          </dt>
+          <dd>{formatCheckedEstimate(products)}</dd>
+        </div>
+      </dl>
+      <button
+        aria-controls={previewId}
+        aria-expanded={expanded}
+        className={styles.previewToggle}
+        type="button"
+        onClick={() => setExpanded(open => !open)}
+      >
+        {expanded ? 'Hide list items' : 'Preview list items'}
+      </button>
+    </>
+  );
+}
+
 export function CatalogueListPicker({
   ref,
-  canCheckout,
-  hasCheckoutAvailabilityError,
-  onRetryCheckoutAvailability,
-  onRetryRefresh,
-  onSelect,
-  pendingMessage,
-  result,
-  selectedId,
+  shopping,
   summaries,
 }: Readonly<{
   ref?: Ref<HTMLElement>;
-  canCheckout: boolean;
-  hasCheckoutAvailabilityError: boolean;
-  onRetryCheckoutAvailability: () => void;
-  onRetryRefresh: () => void;
-  onSelect: (id: string) => void;
-  pendingMessage?: string;
-  result?: CatalogueAddResult;
-  selectedId?: string;
+  shopping: CatalogueShoppingList;
   summaries: ShoppingListSummaryMessage[];
 }>) {
+  const {
+    selectedId,
+    detail,
+    isPending,
+    message,
+    needsRefresh,
+    retryRefresh,
+    setChoice,
+  } = shopping;
   const { tabs } = new ShoppingListTabsViewModel(summaries, selectedId);
   const selected = tabs.find(tab => tab.active);
+  const isLoading = !detail && !needsRefresh;
+  const status = isLoading ? 'Loading list…' : message;
 
   return (
     <aside
@@ -72,13 +160,16 @@ export function CatalogueListPicker({
       className={styles.listPicker}
       data-empty={!selectedId}
     >
-      {selectedId && selected ? (
+      {selected ? (
         <ListSwitcher
           label={selected.label}
           tabs={tabs}
           variant="catalogue"
-          onSelectList={onSelect}
+          onSelectList={setChoice}
         />
+      ) : null}
+      {detail ? (
+        <CataloguePreview key={detail.id} products={detail.products} />
       ) : null}
       <Link
         className={styles.manageLists}
@@ -87,49 +178,31 @@ export function CatalogueListPicker({
       >
         Manage lists
       </Link>
-      {selectedId && selected ? (
-        <CatalogueCheckout canCheckout={canCheckout} listId={selectedId} />
+      {selectedId ? (
+        <CatalogueCheckout
+          listId={selectedId}
+          canCheckout={
+            !isPending && Boolean(detail?.products.some(item => item.checked))
+          }
+        />
       ) : null}
-      <div className={styles.listFeedback}>
-        {hasCheckoutAvailabilityError ? (
-          <>
-            <p role="alert">Could not check checkout availability.</p>
-            <button
-              className={styles.listLink}
-              onClick={onRetryCheckoutAvailability}
-              type="button"
-            >
-              Retry checkout availability
-            </button>
-          </>
-        ) : null}
-        <output>
-          {pendingMessage ?? (!result?.isError && result?.message)}
-        </output>
-        {result?.isError ? <p role="alert">{result.message}</p> : null}
-        {result?.canRetryRefresh ? (
-          <button
-            className={styles.listLink}
-            type="button"
-            onClick={onRetryRefresh}
-          >
-            Retry refresh
-          </button>
-        ) : null}
-        {result?.list ? (
-          <Link
-            className={
-              !result.offerOpenList && result.list.id === selectedId
-                ? `${styles.listLink} ${styles.currentListLink}`
-                : styles.listLink
-            }
-            href={shoppingListHref(result.list.id)}
-            prefetch={false}
-          >
-            Open {result.list.name}
-          </Link>
-        ) : null}
-      </div>
+      {selectedId ? (
+        <div className={styles.listFeedback}>
+          {needsRefresh ? (
+            <>
+              <p role="alert">Could not refresh the shopping list.</p>
+              <button
+                className={styles.listLink}
+                onClick={retryRefresh}
+                type="button"
+              >
+                Retry refresh
+              </button>
+            </>
+          ) : null}
+          <output>{isPending ? 'Updating list…' : status}</output>
+        </div>
+      ) : null}
     </aside>
   );
 }
