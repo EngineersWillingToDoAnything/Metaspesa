@@ -19,7 +19,7 @@ public class CreateTokenEndpointTests {
       _tokenProvider = tokenProvider;
       var user = User.Create("estela", "hashed", "Shopper");
       repository.GetUserByUsernameAsync(
-          Arg.Any<Username>(), TestContext.Current.CancellationToken)
+          Arg.Any<string>(), TestContext.Current.CancellationToken)
         .Returns(user);
       hasher.VerifyHash(Arg.Any<string>(), user.PasswordHash.Value).Returns(true);
       _tokenProvider.GenerateToken(user).Returns(

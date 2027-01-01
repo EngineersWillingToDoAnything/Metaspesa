@@ -14,6 +14,7 @@ public class PersistenceSnapshotTests {
     typeof(Brand),
     typeof(Product),
     typeof(ShoppingList),
+    typeof(ShoppingListInvitation),
     typeof(Purchase),
     typeof(ProductFormat),
     typeof(PriceSnapshot),
@@ -29,6 +30,7 @@ public class PersistenceSnapshotTests {
     (typeof(ProductFormat), typeof(Product)),
     (typeof(PriceSnapshot), typeof(Product)),
     (typeof(ShoppingList), typeof(ShoppingList)),
+    (typeof(ShoppingListInvitation), typeof(ShoppingListInvitation)),
     (typeof(ShoppingItem), typeof(ShoppingList)),
     (typeof(Purchase), typeof(Purchase)),
     (typeof(PurchaseItem), typeof(Purchase))
@@ -60,6 +62,7 @@ public class PersistenceSnapshotTests {
   [InlineData(typeof(Brand), "SaveAsync")]
   [InlineData(typeof(Product), "SaveBatchAsync")]
   [InlineData(typeof(ShoppingList), "SaveAsync")]
+  [InlineData(typeof(ShoppingListInvitation), "SaveAsync")]
   [InlineData(typeof(Purchase), "SaveAsync")]
   public void AggregateSnapshotExport_IsOnlyCalledByTheOwningRepositorySave(
     Type aggregateType, string saveMethod
@@ -91,6 +94,7 @@ public class PersistenceSnapshotTests {
   [InlineData(typeof(Brand))]
   [InlineData(typeof(Product))]
   [InlineData(typeof(ShoppingList))]
+  [InlineData(typeof(ShoppingListInvitation))]
   [InlineData(typeof(Purchase))]
   public void OwningRepository_UsesTheAggregatePersistenceSnapshot(
     Type aggregateType
@@ -146,6 +150,7 @@ public class PersistenceSnapshotTests {
   [InlineData(typeof(Brand))]
   [InlineData(typeof(Product))]
   [InlineData(typeof(ShoppingList))]
+  [InlineData(typeof(ShoppingListInvitation))]
   [InlineData(typeof(Purchase))]
   public void RepositoryWrites_ReadSnapshotsInsteadOfTraversingDomainObjects(
     Type aggregateType

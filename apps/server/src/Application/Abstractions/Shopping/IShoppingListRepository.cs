@@ -8,6 +8,8 @@ public interface IShoppingListRepository {
     Guid ownerId, CancellationToken cancellationToken);
   Task<ShoppingList?> GetAsync(
     Guid ownerId, Guid listId, CancellationToken cancellationToken);
+  Task<ShoppingList?> GetAsync(
+    Guid listId, CancellationToken cancellationToken);
   Task<bool> ExistsAsync(
     Guid ownerId, string name, CancellationToken cancellationToken);
   Task<GetShoppingList.Response?> GetWithPricesAsync(

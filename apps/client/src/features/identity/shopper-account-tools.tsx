@@ -1,4 +1,5 @@
 import { useToast } from '@/app/(protected)/components/toast-provider';
+import { InvitationsInbox } from '@/features/shopping/invitations-inbox';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 
 import RestAuthService from '@/infrastructure/rest-auth-service';
@@ -144,6 +145,7 @@ export default function ShopperAccountTools({
           </dialog>
         </>
       ) : null}
+      {profile ? <InvitationsInbox username={profile.username} /> : null}
       <button
         aria-label="Sign out"
         className={styles.signOut}

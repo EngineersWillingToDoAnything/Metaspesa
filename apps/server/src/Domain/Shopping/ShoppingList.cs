@@ -66,6 +66,33 @@ public sealed class ShoppingList : AggregateRoot {
     _name = ShoppingListName.Create(name);
   }
 
+  public void Invite(Guid senderId, Guid recipientId, DateTimeOffset sentAt) {
+    EnsureSenderCanSendInvitation(senderId);
+    EnsureRecipientDoesNotOwnList(recipientId);
+
+    var domainEvent = new ShoppingListInvitationRequested(
+      Id.Value, senderId, recipientId, sentAt);
+    Record(domainEvent);
+  }
+
+  private void EnsureSenderCanSendInvitation(Guid senderId) {
+    if (!IsOwnedBy(senderId)) {
+      throw new ShoppingListInvitationSenderNotOwnerException();
+    }
+  }
+
+  private void EnsureRecipientDoesNotOwnList(Guid recipientId) {
+    if (IsOwnedBy(recipientId)) {
+      throw new ShoppingListInvitationRecipientAlreadyOwnsListException();
+    }
+  }
+
+  public void GrantOwnership(Guid recipientId) {
+    if (!IsOwnedBy(recipientId)) {
+      _ownerIds.Add(UserId.Create(recipientId));
+    }
+  }
+
   public void AddItems(IEnumerable<AddItemsParams> items) {
     ArgumentNullException.ThrowIfNull(items);
     AddItemsParams[] additions = [.. items];

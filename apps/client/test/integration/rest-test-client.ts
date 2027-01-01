@@ -23,6 +23,7 @@ export async function registerAndLogin(existingAccount?: {
   expirationInUtc: string;
   httpOnly: boolean;
   token: string;
+  username: string;
 }> {
   const credentials = existingAccount ?? {
     password,
@@ -73,5 +74,5 @@ export async function registerAndLogin(existingAccount?: {
   if (!token || !expirationInUtc) {
     throw new Error('Login did not return the session cookie.');
   }
-  return { expirationInUtc, httpOnly, token };
+  return { expirationInUtc, httpOnly, token, username: credentials.username };
 }

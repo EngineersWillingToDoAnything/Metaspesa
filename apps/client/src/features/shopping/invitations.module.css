@@ -1,0 +1,276 @@
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 450px);
+  max-height: 90dvh;
+  margin: auto;
+  overflow: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 8px;
+  background: #fffcf1;
+  color: #153d34;
+  box-shadow: 0 16px 70px #171d2a35;
+  font:
+    1rem / 1.4 'Trebuchet MS',
+    'Segoe UI',
+    sans-serif;
+}
+.dialog::backdrop {
+  background: #0b152146;
+  backdrop-filter: blur(4px);
+}
+.dialog > * + * {
+  margin-top: 14px;
+}
+.dialog output {
+  display: block;
+}
+.heading,
+.shareName,
+.inviteRow,
+.person,
+.actions,
+.listActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading {
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #c6d6c6;
+}
+.heading h2 {
+  font: 700 2rem / 1.04 var(--field-heading);
+  letter-spacing: -0.025em;
+}
+.close,
+.mail {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.close {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.mail {
+  position: relative;
+}
+.mail:hover,
+.close:hover {
+  background: #96b98633;
+}
+.unread {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 17px;
+  padding: 0 3px;
+  border: 1px solid #fffcf1;
+  border-radius: 10px;
+  background: #eb802e;
+  color: #153d34;
+  font-size: 0.69rem;
+  font-weight: 700;
+}
+.shareName {
+  margin-block: 20px;
+  font-size: 1.1rem;
+}
+.sendForm > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+.inviteRow {
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.username {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 1px solid #879e8b;
+  border-radius: 6px 4px 8px 4px;
+  background: #fffef9;
+}
+.username:focus-within {
+  outline: 3px solid #ba4812;
+  outline-offset: 2px;
+}
+.username input {
+  width: 100%;
+  min-width: 0;
+  padding-block: 10px;
+  outline: none;
+}
+.primary,
+.outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 10px 17px;
+  border: 1px solid transparent;
+  border-radius: 8px 4px 10px 5px;
+  font-weight: 650;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.primary {
+  background: #155943;
+  color: #fffdef;
+}
+.outline {
+  border-color: #c6d6c6;
+  background: #fffcf1;
+}
+.primary:hover,
+.outline:hover {
+  filter: brightness(0.93);
+}
+.primary:disabled,
+.outline:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.listActions {
+  gap: 6px;
+}
+.listActions .outline {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+.dialog small {
+  display: block;
+  color: #465e54;
+  font-size: 0.85rem;
+}
+.section,
+.letter {
+  border-top: 1px dashed #90ac9a;
+  padding-top: 14px;
+}
+.section h3 {
+  margin-bottom: 8px;
+  font-size: 0.93rem;
+  font-weight: 650;
+}
+.section ul {
+  display: grid;
+  gap: 8px;
+}
+.person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.face,
+.stamp {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 35px;
+  height: 35px;
+  border-radius: 48% 55% 52% 43%;
+}
+.face {
+  background: #f4daf0;
+  color: #6b285c;
+  font: 700 1.26rem / 1 var(--field-heading);
+}
+.stamp {
+  background: #d2edb5;
+  color: #164433;
+}
+.badge {
+  flex: none;
+  margin-left: auto;
+  padding: 5px 9px;
+  border-radius: 5px 3px 6px 4px;
+  background: #e2efd2;
+  color: #234e32;
+  font-size: 0.85rem;
+}
+.badge[data-status='Pending'],
+.recipient {
+  background: #fff3b7;
+  color: #594b1b;
+}
+.recipient {
+  padding: 9px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.badge[data-status='Declined'],
+.declined {
+  background: #fbe5da;
+  color: #7b3525;
+}
+.actions {
+  margin-top: 10px;
+}
+.actions > * {
+  flex: 1;
+}
+.question,
+.error,
+.joined,
+.declined {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.error {
+  color: #7b3525;
+}
+.joined {
+  color: #234e32;
+}
+.declined {
+  padding: 6px 9px;
+  border-radius: 4px;
+}
+.feedback {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 0;
+}
+.empty svg {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 440px) {
+  .dialog {
+    padding: 16px;
+  }
+  .dialog .primary,
+  .dialog .outline {
+    padding-inline: 11px;
+  }
+  .person {
+    gap: 7px;
+    font-size: 0.91rem;
+  }
+  .badge {
+    font-size: 0.77rem;
+  }
+}

@@ -162,7 +162,7 @@ public static class PostgreSqlUserRepositoryTests {
 
       // Assert
       User? retrieved = await _repository.GetUserByUsernameAsync(
-        Username.Create("carol"), TestContext.Current.CancellationToken);
+        "carol", TestContext.Current.CancellationToken);
       Assert.Equal(HashedPassword, retrieved!.PasswordHash.Value);
     }
 
@@ -184,7 +184,7 @@ public static class PostgreSqlUserRepositoryTests {
 
       // Assert
       User? retrieved = await _repository.GetUserByUsernameAsync(
-        Username.Create("dave"), TestContext.Current.CancellationToken);
+        "dave", TestContext.Current.CancellationToken);
       Assert.Equal(Role.Shopper, retrieved!.Role);
     }
   }
@@ -232,7 +232,7 @@ public static class PostgreSqlUserRepositoryTests {
 
       // Act
       User? restored = await _repository.GetUserByUsernameAsync(
-        Username.Create(persisted.Username), TestContext.Current.CancellationToken);
+        persisted.Username, TestContext.Current.CancellationToken);
 
       // Assert
       Assert.Equal(persisted.EncryptedPassword, restored?.PasswordHash.Value);
@@ -243,7 +243,7 @@ public static class PostgreSqlUserRepositoryTests {
     public async Task GetUserByUsernameAsync_ReturnsNull_WhenUserDoesNotExist() {
       // Act
       User? result = await _repository.GetUserByUsernameAsync(
-        Username.Create("nobody"), TestContext.Current.CancellationToken);
+        "nobody", TestContext.Current.CancellationToken);
 
       // Assert
       Assert.Null(result);
@@ -265,7 +265,7 @@ public static class PostgreSqlUserRepositoryTests {
 
       // Act
       User? result = await _repository.GetUserByUsernameAsync(
-        Username.Create("eve"), TestContext.Current.CancellationToken);
+        "eve", TestContext.Current.CancellationToken);
 
       // Assert
       Assert.NotNull(result);
@@ -283,15 +283,18 @@ public static class PostgreSqlUserRepositoryTests {
       });
       await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-      User user = CreateUser("Frank", "hashed");
+      User user = CreateUser("Frank_Lee", "hashed");
       await _repository.SaveAsync(user, TestContext.Current.CancellationToken);
 
       // Act
       User? result = await _repository.GetUserByUsernameAsync(
-        Username.Create("FRANK"), TestContext.Current.CancellationToken);
+        "FRANK_LEE", TestContext.Current.CancellationToken);
+      User? wildcardMatch = await _repository.GetUserByUsernameAsync(
+        "FRA_K_LEE", TestContext.Current.CancellationToken);
 
       // Assert
       Assert.NotNull(result);
+      Assert.Null(wildcardMatch);
     }
 
     [Fact(
@@ -310,7 +313,7 @@ public static class PostgreSqlUserRepositoryTests {
 
       // Act
       User? result = await _repository.GetUserByUsernameAsync(
-        Username.Create("grace"), TestContext.Current.CancellationToken);
+        "grace", TestContext.Current.CancellationToken);
 
       // Assert
       Assert.Equal(Role.Shopper, result!.Role);
@@ -333,7 +336,7 @@ public static class PostgreSqlUserRepositoryTests {
 
       // Act
       User? result = await _repository.GetUserByUsernameAsync(
-        Username.Create("henry"), TestContext.Current.CancellationToken);
+        "henry", TestContext.Current.CancellationToken);
 
       // Assert
       Assert.Equal(expectedUid, result!.Id.Value);

@@ -7,6 +7,8 @@ import { z } from 'zod';
 import {
   zCheckoutShoppingListResponse,
   zCreateShoppingListResponse,
+  zIncomingInvitation,
+  zSharingResponse,
   zShoppingItemResponse,
   zShoppingListCollectionResponse,
   zShoppingListResponse,
@@ -22,6 +24,10 @@ import {
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 const checkoutAcceptedStatus = 202;
+
+const inboxSchema = z.array(zIncomingInvitation);
+export type ListSharing = z.infer<typeof zSharingResponse>;
+export type IncomingInvitation = z.infer<typeof zIncomingInvitation>;
 
 const shoppingDetailSchema = zShoppingListResponse.extend({
   items: z.array(
@@ -98,6 +104,36 @@ export default class RestShoppingApiService {
 
   public async renameShoppingList(listId: string, name: string): Promise<void> {
     await this.request(`/shopping-lists/${listId}`, 'PATCH', { name });
+  }
+
+  public async getListSharing(listId: string): Promise<ListSharing> {
+    const response = await this.request(
+      `/shopping-lists/${listId}/sharing`,
+      'GET',
+    );
+    return zSharingResponse.parse(await response.json());
+  }
+
+  public async inviteShopper(listId: string, username: string): Promise<void> {
+    await this.request(`/shopping-lists/${listId}/invitations`, 'POST', {
+      username,
+    });
+  }
+
+  public async getInvitations(): Promise<IncomingInvitation[]> {
+    const response = await this.request('/shopping-invitations', 'GET');
+    return inboxSchema.parse(await response.json());
+  }
+
+  public async markInvitationsSeen(invitationIds: string[]): Promise<void> {
+    await this.request('/shopping-invitations/seen', 'POST', { invitationIds });
+  }
+
+  public async respondToInvitation(
+    id: string,
+    action: 'accept' | 'decline',
+  ): Promise<void> {
+    await this.request(`/shopping-invitations/${id}/${action}`, 'POST');
   }
 
   public async addItemsToList(
