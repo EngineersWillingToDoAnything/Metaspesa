@@ -12,9 +12,12 @@ import {
 } from '@/lib/shopping-list';
 import {
   MAX_SHOPPING_ITEM_AMOUNT,
+  defaultShoppingListAppearance,
   type ShoppingItemUpdateMessage,
+  type ShoppingListAppearance,
   type ShoppingListMessage,
   type ShoppingListSummaryMessage,
+  type ShoppingListUpdateMessage,
 } from '@/lib/shopping-list-contracts';
 import {
   defaultShoppingListId,
@@ -31,7 +34,8 @@ import {
 import { recordListSummary, useRailListSummaries } from './rail-list-summaries';
 
 type ListNameEditor =
-  { kind: 'create' } | { kind: 'rename'; id: string; name: string };
+  | { kind: 'create' }
+  | ({ kind: 'rename'; id: string; name: string } & ShoppingListAppearance);
 type PendingDeletion = { listId: string; name: string; shoppingItemId: string };
 type CachedListDetail = {
   checkoutRead?: ReturnType<typeof getCheckoutActivity>;
@@ -91,7 +95,9 @@ export function useShoppingListController({
 }: ShoppingListSeed) {
   const requestedListId = shoppingListIdParam(useSearchParams());
   const [client] = useState(() => new ShoppingListClient());
-  const [summaries, setSummaries] = useState(initialShoppingListSummaries);
+  const [localSummaries, setLocalSummaries] = useState(
+    initialShoppingListSummaries,
+  );
   const [details, setDetails] = useState(
     () =>
       new Map<string, CachedListDetail>(
@@ -117,8 +123,13 @@ export function useShoppingListController({
   const savingName = useRef(false);
   const { showToast } = useToast();
   const rail = useRailListSummaries();
+  const summaries = rail?.summaries ?? localSummaries;
 
-  const selectedListId = requestedListId ?? defaultShoppingListId(summaries);
+  const initialSelection = summaries.find(
+    summary => summary.id === initialSelectedListId,
+  );
+  const selectedListId =
+    requestedListId ?? initialSelection?.id ?? defaultShoppingListId(summaries);
   const checkoutActivity = useCheckoutActivity(selectedListId);
   const selectedSummary = summaries.find(
     summary => summary.id === selectedListId,
@@ -302,30 +313,45 @@ export function useShoppingListController({
     setEditor(nextEditor);
   }
 
-  async function refreshSavedList(id: string) {
+  async function refreshSavedList(
+    id: string,
+    appearance?: Partial<ShoppingListAppearance>,
+  ) {
+    const refreshedSummaries = rail?.refresh();
+    let detailLoaded = false;
     try {
       const list = await client.getShoppingList(id);
-      const summary = { id, name: list.name };
       setDetail(id, { list });
-      setSummaries(current => recordListSummary(current, summary));
-      rail?.setSummaries(current =>
-        recordListSummary(current ?? summaries, summary),
-      );
-      return true;
+      if (!rail) {
+        setLocalSummaries(current =>
+          recordListSummary(current, {
+            ...defaultShoppingListAppearance,
+            coOwnerLabels: [],
+            ...current.find(summary => summary.id === id),
+            ...appearance,
+            id,
+            itemCount: list.products.length,
+            name: list.name,
+          }),
+        );
+      }
+      detailLoaded = true;
     } catch {
       showToast({
         message:
           'The change was saved, but the shopping list could not be refreshed.',
         tone: 'error',
       });
-      return false;
     }
+    return rail
+      ? Boolean((await refreshedSummaries)?.some(summary => summary.id === id))
+      : detailLoaded;
   }
 
-  async function createList(name: string) {
+  async function createList(name: string, appearance: ShoppingListAppearance) {
     const originalUrl = window.location.href;
-    const id = await client.createShoppingList(name);
-    const refreshed = await refreshSavedList(id);
+    const id = await client.createShoppingList(name, appearance);
+    const refreshed = await refreshSavedList(id, appearance);
     if (window.location.href === originalUrl) {
       if (refreshed) openList(id);
       else window.location.assign(shoppingListHref(id));
@@ -333,45 +359,51 @@ export function useShoppingListController({
     showToast({ message: 'Shopping list created.', tone: 'success' });
   }
 
-  async function renameList(id: string, name: string) {
+  async function patchList(id: string, changes: ShoppingListUpdateMessage) {
     const originalUrl = window.location.href;
     const wasImplicitSelection = requestedListId === undefined;
-    await client.renameShoppingList(id, name);
+    await client.updateShoppingList(id, changes);
     if (wasImplicitSelection && window.location.href === originalUrl) {
       window.history.replaceState(null, '', shoppingListHref(id));
     }
-    await refreshSavedList(id);
+    await refreshSavedList(id, changes);
   }
 
-  function persistName(target: ListNameEditor, name: string) {
-    if (target.kind === 'create') return createList(name);
-    const { id } = target;
-    if (shoppingList && selectedListId === id) {
-      return writeList(id, () => renameList(id, name));
-    }
-  }
-
-  async function saveName(input: string) {
+  async function saveName(input: string, appearance: ShoppingListAppearance) {
     const name = input.trim();
     if (!editor || !name || savingName.current) return;
     if (editor.kind === 'rename' && writesInFlight.current.has(editor.id)) {
       return;
     }
-    if (editor.kind === 'rename' && name === editor.name.trim()) {
-      setEditor(undefined);
-      return;
+    const changes: ShoppingListUpdateMessage = {};
+    if (editor.kind === 'rename') {
+      if (name !== editor.name.trim()) changes.name = name;
+      if (appearance.icon !== editor.icon) {
+        changes.icon = appearance.icon;
+      }
+      if (appearance.color !== editor.color) {
+        changes.color = appearance.color;
+      }
+      if (Object.keys(changes).length === 0) {
+        setEditor(undefined);
+        return;
+      }
     }
 
     savingName.current = true;
     setIsSavingName(true);
     setNameError(undefined);
     try {
-      await persistName(editor, name);
+      if (editor.kind === 'create') {
+        await createList(name, appearance);
+      } else if (shoppingList && selectedListId === editor.id) {
+        await writeList(editor.id, () => patchList(editor.id, changes));
+      }
       setEditor(undefined);
     } catch (error) {
       const message = errorMessage(
         error,
-        'Could not save the shopping list name.',
+        'Could not save the shopping list details.',
       );
       if (window.location.pathname === '/shopping') setNameError(message);
       else showToast({ message, tone: 'error' });
@@ -405,6 +437,7 @@ export function useShoppingListController({
       if (successMessage) {
         showToast({ message: successMessage, tone: 'success' });
       }
+      if (products.length !== previous.products.length) void rail?.refresh();
       try {
         setDetail(id, { list: await client.getShoppingList(id) });
       } catch {
@@ -482,11 +515,13 @@ export function useShoppingListController({
     handleConfirmDeleteItem,
     handleCreateList: () => openNameEditor({ kind: 'create' }),
     handleEditListName: () => {
-      if (selectedListId && shoppingList && !selectedListBusy) {
+      if (selectedSummary && shoppingList && !selectedListBusy) {
         openNameEditor({
-          id: selectedListId,
+          color: selectedSummary.color,
+          icon: selectedSummary.icon,
+          id: selectedSummary.id,
           kind: 'rename',
-          name: shoppingList.name ?? '',
+          name: selectedSummary.name,
         });
       }
     },
@@ -522,6 +557,7 @@ export function useShoppingListController({
         : undefined,
     listUnavailable,
     nameEditor: visibleEditor && {
+      appearance: visibleEditor.kind === 'rename' ? visibleEditor : undefined,
       error: nameError,
       isSaving: isSavingName,
       kind: visibleEditor.kind,

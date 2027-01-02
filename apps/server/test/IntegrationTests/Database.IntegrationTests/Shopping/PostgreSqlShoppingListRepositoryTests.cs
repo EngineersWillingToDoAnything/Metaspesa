@@ -45,7 +45,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAndGetAsync_PreservesShoppingItemId() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     var item = new AddItemsParams(formatId.Value, 2, true);
     list.AddItems([item]);
     Guid originalItemId = list.ItemIdFor(item);
@@ -62,7 +62,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAndGetAsync_PreservesShoppingItemDeletedAt() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     var item = new AddItemsParams(formatId.Value, 2, true);
     list.AddItems([item]);
     list.RemoveItem(list.ItemIdFor(item), RemovedAt);
@@ -79,10 +79,8 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task GetByOwnerAsync_IsolatesOwners() {
     Guid ownerId = await SeedUserAsync();
     Guid otherOwnerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(ownerId,
-      "Mine"), TestContext.Current.CancellationToken);
-    await _repository.SaveAsync(ShoppingList.Create(otherOwnerId,
-      "Other"), TestContext.Current.CancellationToken);
+    await _repository.SaveAsync(ShoppingList.Create(new CreateShoppingListParams(ownerId, "Mine", "cart", "green")), TestContext.Current.CancellationToken);
+    await _repository.SaveAsync(ShoppingList.Create(new CreateShoppingListParams(otherOwnerId, "Other", "cart", "green")), TestContext.Current.CancellationToken);
 
     IReadOnlyCollection<GetShoppingListSummaries.Response> result = await _repository
       .GetByOwnerAsync(ownerId, TestContext.Current.CancellationToken);
@@ -95,7 +93,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task GetAsync_IsolatesOwners() {
     Guid ownerId = await SeedUserAsync();
     Guid otherOwnerId = await SeedUserAsync();
-    var list = ShoppingList.Create(otherOwnerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(otherOwnerId, "Weekly", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
     ShoppingList? result = await _repository.GetAsync(ownerId, list.Id.Value,
@@ -108,7 +106,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task GetAsync_ByIdIsolatesOwners() {
     Guid ownerId = await SeedUserAsync();
     Guid otherOwnerId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, "Rest list");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Rest list", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
     ShoppingList? result = await _repository.GetAsync(
@@ -120,10 +118,9 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   [Fact(DisplayName = "Orders lists by name")]
   public async Task GetByOwnerAsync_OrdersListsByName() {
     Guid ownerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(ownerId, "Groceries"),
+    await _repository.SaveAsync(ShoppingList.Create(new CreateShoppingListParams(ownerId, "Groceries", "cart", "green")),
       TestContext.Current.CancellationToken);
-    await _repository.SaveAsync(ShoppingList.Create(ownerId,
-      "Weekly"), TestContext.Current.CancellationToken);
+    await _repository.SaveAsync(ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green")), TestContext.Current.CancellationToken);
 
     IReadOnlyCollection<GetShoppingListSummaries.Response> result = await _repository.GetByOwnerAsync(
       ownerId, TestContext.Current.CancellationToken);
@@ -134,53 +131,12 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
       list => Assert.Equal("Weekly", list.Name));
   }
 
-  [Fact(DisplayName = "Doesn't find named list case-insensitively")]
-  public async Task ExistsAsync_DoesNotMatchNamedList_WithDifferentCase() {
-    Guid ownerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(ownerId,
-      "Weekly"), TestContext.Current.CancellationToken);
-
-    bool exists = await _repository.ExistsAsync(
-      ownerId,
-      "WEEKLY",
-      TestContext.Current.CancellationToken);
-
-    Assert.False(exists);
-  }
-
-  [Fact(DisplayName = "Finds named list trimming name")]
-  public async Task ExistsAsync_MatchesNamedList_TrimmingName() {
-    Guid ownerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(ownerId,
-      "Weekly"), TestContext.Current.CancellationToken);
-
-    bool exists = await _repository.ExistsAsync(
-      ownerId,
-      "   Weekly   ",
-      TestContext.Current.CancellationToken);
-
-    Assert.True(exists);
-  }
-
-  [Fact(DisplayName = "Does not find another owner's matching list")]
-  public async Task ExistsAsync_IsolatesOwners() {
-    Guid ownerId = await SeedUserAsync();
-    Guid otherOwnerId = await SeedUserAsync();
-    await _repository.SaveAsync(ShoppingList.Create(otherOwnerId, "Groceries"),
-      TestContext.Current.CancellationToken);
-
-    bool exists = await _repository.ExistsAsync(
-      ownerId, "Groceries", TestContext.Current.CancellationToken);
-
-    Assert.False(exists);
-  }
-
   [Fact(DisplayName = "Saves complete aggregate snapshot")]
   public async Task SaveAsync_PersistsCompleteAggregateSnapshot() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId milkId = await SeedProductFormatAsync("Milk");
     ProductFormatId breadId = await SeedProductFormatAsync("Bread");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(milkId.Value, 2, true)]);
     list.AddItems([new AddItemsParams(breadId.Value, 1, false)]);
 
@@ -243,9 +199,9 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   [Fact(DisplayName = "Updates existing root without creating another root")]
   public async Task SaveAsync_UpdatesExistingRoot() {
     Guid ownerId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, "Original");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Original", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
-    list.Update("Renamed");
+    list.Update(new UpdateShoppingListParams("Renamed", null, null));
 
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
@@ -262,7 +218,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_RemovesOwnershipAbsentFromAggregate() {
     Guid retainedOwnerId = await SeedUserAsync();
     Guid removedOwnerId = await SeedUserAsync();
-    var list = ShoppingList.Create(retainedOwnerId, "Shared");
+    var list = ShoppingList.Create(new CreateShoppingListParams(retainedOwnerId, "Shared", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
     _context.ShoppingListOwnerships.Add(new ShoppingListOwnershipDbEntity {
       ShoppingListId = list.Id.Value,
@@ -284,8 +240,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_InsertsOwnershipAddedToAggregate() {
     Guid originalOwnerId = await SeedUserAsync();
     Guid addedOwnerId = await SeedUserAsync();
-    var original = ShoppingList.Create(
-      originalOwnerId, "Shared");
+    var original = ShoppingList.Create(new CreateShoppingListParams(originalOwnerId, "Shared", "cart", "green"));
     await _repository.SaveAsync(original, TestContext.Current.CancellationToken);
     _context.ShoppingListOwnerships.Add(new ShoppingListOwnershipDbEntity {
       ShoppingListId = original.Id.Value,
@@ -316,7 +271,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId retainedFormatId = await SeedProductFormatAsync("Bread");
     ProductFormatId removedFormatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(retainedFormatId.Value, 1, false)]);
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
     _context.ShoppingItems.Add(new ShoppingItemDbEntity {
@@ -342,7 +297,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_PersistsItemAddedToAggregate() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
     list.AddItems([new AddItemsParams(formatId.Value, 2, true)]);
 
@@ -368,7 +323,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_PersistsChangedItemState() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(formatId.Value, 1, false)]);
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
     list.UpdateItem(
@@ -388,7 +343,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_DeletesAllItems_WhenAggregateHasNoItems() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
     _context.ShoppingItems.Add(new ShoppingItemDbEntity {
       Id = Guid.CreateVersion7(),
@@ -412,11 +367,10 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_RollsBackAggregate_WhenChildInsertFails() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var original = ShoppingList.Create(
-      ownerId, "Original");
+    var original = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Original", "cart", "green"));
     original.AddItems([new AddItemsParams(formatId.Value, 2, false)]);
     await _repository.SaveAsync(original, TestContext.Current.CancellationToken);
-    original.Update("Replacement");
+    original.Update(new UpdateShoppingListParams("Replacement", null, null));
     original.AddItems([new AddItemsParams(Guid.CreateVersion7(), 9, true)]);
 
     Exception? exception = await Record.ExceptionAsync(() =>
@@ -464,7 +418,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   [Fact(DisplayName = "Saves temporary aggregate without items")]
   public async Task SaveAsync_PersistsEmptyAggregateSnapshot() {
     Guid ownerId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, "Groceries");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Groceries", "cart", "green"));
 
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
@@ -493,7 +447,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     Guid sharedOwnerId = await SeedUserAsync();
     ProductFormatId removedFormatId = await SeedProductFormatAsync("Milk");
     ProductFormatId retainedFormatId = await SeedProductFormatAsync("Bread");
-    var list = ShoppingList.Create(newOwnerId, "Replacement");
+    var list = ShoppingList.Create(new CreateShoppingListParams(newOwnerId, "Replacement", "cart", "green"));
     list.AddItems([new AddItemsParams(retainedFormatId.Value, 5, true)]);
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
@@ -624,7 +578,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     };
     _context.ProductFormats.Add(format);
     await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(format.Id, 3, true)]);
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
     Guid itemId = await _context.ShoppingItems
@@ -678,7 +632,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   [Fact(DisplayName = "Returns empty projection for owned empty list")]
   public async Task GetWithPricesAsync_ReturnsEmptyProjection_WhenListHasNoItems() {
     Guid ownerId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, "Groceries");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Groceries", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
     GetShoppingList.Response? result = await _repository.GetWithPricesAsync(
@@ -701,7 +655,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task GetWithPricesAsync_ReturnsNull_WhenUserDoesNotOwnList() {
     Guid ownerId = await SeedUserAsync();
     Guid otherUserId = await SeedUserAsync();
-    var list = ShoppingList.Create(ownerId, "Private");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Private", "cart", "green"));
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
 
     GetShoppingList.Response? result = await _repository.GetWithPricesAsync(
@@ -715,6 +669,8 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     // Arrange
     Guid ownerId = await SeedUserAsync();
     var entity = new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = Uid.Create(),
       Name = "   ",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = ownerId }],
@@ -725,10 +681,27 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     // Act
     IReadOnlyCollection<GetShoppingListSummaries.Response> result = await _repository.GetByOwnerAsync(
       ownerId, TestContext.Current.CancellationToken);
+    GetShoppingListSummaries.Response summary = result.Single();
 
     // Assert
-    Assert.Equal(new GetShoppingListSummaries.Response(entity.Name, entity.Id),
-      Assert.Single(result));
+    Assert.Equal((entity.Id, entity.Name), (summary.Id, summary.Name));
+  }
+
+  [Fact]
+  public async Task GetByOwnerAsync_UsesUsernameWhenOtherOwnersDisplayNameIsBlank() {
+    // Arrange
+    Guid ownerId = await SeedUserAsync();
+    Guid coOwnerId = await SeedUserAsync(" ");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
+    list.GrantOwnership(coOwnerId);
+    await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
+
+    // Act
+    IReadOnlyCollection<GetShoppingListSummaries.Response> result = await _repository.GetByOwnerAsync(
+      ownerId, TestContext.Current.CancellationToken);
+
+    // Assert
+    Assert.Equal([coOwnerId.ToString()], result.Single().CoOwnerLabels);
   }
 
   [Fact(DisplayName = "Propagates cancelled reads")]
@@ -745,7 +718,7 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
   public async Task SaveAsync_PersistsCheckoutResetForSelectedList() {
     Guid ownerId = await SeedUserAsync();
     ProductFormatId formatId = await SeedProductFormatAsync("Milk");
-    var list = ShoppingList.Create(ownerId, "Groceries");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Groceries", "cart", "green"));
     var item = new AddItemsParams(formatId.Value, 1, true);
     list.AddItems([item]);
     await _repository.SaveAsync(list, TestContext.Current.CancellationToken);
@@ -760,10 +733,10 @@ public class PostgreSqlShoppingListRepositoryTests : IAsyncLifetime {
     Assert.True(result.IncludesItem(item with { IsChecked = false }));
   }
 
-  private async Task<Guid> SeedUserAsync() {
+  private async Task<Guid> SeedUserAsync(string displayName = "Shopper") {
     var id = Guid.CreateVersion7();
     _context.Users.Add(new UserDbEntity {
-      DisplayName = "Shopper",
+      DisplayName = displayName,
       Uid = id,
       Username = id.ToString(),
       EncryptedPassword = "x",

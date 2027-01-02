@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  createShoppingList,
   registerShopper,
   seedShoppingList,
   signInShopper,
   uniqueUsername,
 } from './e2e-helpers';
+
+const unavailableStatus = 503;
 
 test('Shoppers can share a list and reconcile the inbox across sessions', async ({
   baseURL,
@@ -27,6 +30,7 @@ test('Shoppers can share a list and reconcile the inbox across sessions', async 
     await registerShopper(recipient, recipientName);
     await signInShopper(recipient, recipientName);
     await expect(recipient).toHaveURL(/\/markets$/);
+    await createShoppingList(recipient, listName);
 
     const listId = await seedShoppingList(owner, { name: listName });
     await owner.goto(`/shopping?listId=${listId}`);
@@ -102,6 +106,59 @@ test('Shoppers can share a list and reconcile the inbox across sessions', async 
     const roster = secondSession.getByRole('region', { name: 'Owners' });
     await expect(roster).toContainText(`@${ownerName}`);
     await expect(roster).toContainText(`@${recipientName}`);
+    await secondSession
+      .getByRole('dialog', { name: 'Share list' })
+      .getByRole('button', { name: 'Close' })
+      .click();
+    await secondSession.getByRole('button', { name: 'List details' }).click();
+    const editor = secondSession.getByRole('dialog', { name: 'List details' });
+    await editor.getByRole('radio', { name: 'bag' }).check();
+    await editor.getByRole('radio', { name: 'purple' }).check();
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(editor).toBeHidden();
+
+    await sharing.getByRole('button', { name: 'Close' }).click();
+    const ownerSwitcher = owner.getByRole('button', {
+      name: /^Switch shopping list:/,
+    });
+    await owner.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(
+      ownerSwitcher.locator('[data-icon="bag"][data-color="purple"]'),
+    ).toBeVisible();
+    await ownerSwitcher.click();
+    const sharedRow = owner
+      .getByRole('navigation', { name: 'List choices' })
+      .getByRole('link', { name: listName });
+    await expect(sharedRow).toHaveAccessibleDescription(
+      'With Alex Lee · 2 items',
+    );
+    await expect(
+      sharedRow.locator('[data-icon="bag"][data-color="purple"]'),
+    ).toBeVisible();
+    await ownerSwitcher.press('Escape');
+
+    await owner.route(listSummariesUrl, route =>
+      route.fulfill({ status: unavailableStatus }),
+    );
+    const failedSummaryRefresh = owner.waitForResponse(
+      response =>
+        listSummariesUrl.test(response.url()) &&
+        response.status() === unavailableStatus,
+    );
+    await ownerSwitcher.click();
+    await failedSummaryRefresh;
+    await expect(
+      sharedRow.locator('[data-icon="bag"][data-color="purple"]'),
+    ).toBeVisible();
+    await ownerSwitcher.press('Escape');
+    await owner.unroute(listSummariesUrl);
+
+    await owner.getByRole('button', { name: 'List details' }).click();
+    const ownerEditor = owner.getByRole('dialog', { name: 'List details' });
+    await expect(ownerEditor.getByRole('radio', { name: 'bag' })).toBeChecked();
+    await expect(
+      ownerEditor.getByRole('radio', { name: 'purple' }),
+    ).toBeChecked();
   } finally {
     await secondSessionContext.close();
     await recipientContext.close();

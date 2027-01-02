@@ -10,8 +10,8 @@ using Metaspesa.RestApi.Shopping.GetShoppingLists;
 using Metaspesa.RestApi.Shopping.GetShoppingListSharing;
 using Metaspesa.RestApi.Shopping.InviteShopper;
 using Metaspesa.RestApi.Shopping.MarkShoppingInvitationsSeen;
+using Metaspesa.RestApi.Shopping.PatchShoppingList;
 using Metaspesa.RestApi.Shopping.RemoveShoppingItem;
-using Metaspesa.RestApi.Shopping.RenameShoppingList;
 using Metaspesa.RestApi.Shopping.UpdateShoppingItem;
 
 namespace Metaspesa.RestApi.Shopping;
@@ -29,7 +29,7 @@ internal static class ShoppingEndpoints {
     lists.MapGetShoppingListsEndpoint();
     lists.MapGetShoppingListEndpoint();
     lists.MapCreateShoppingListEndpoint();
-    lists.MapRenameShoppingListEndpoint();
+    lists.MapPatchShoppingListEndpoint();
     lists.MapAddShoppingItemsEndpoint();
     lists.MapUpdateShoppingItemEndpoint();
     lists.MapRemoveShoppingItemEndpoint();

@@ -19,6 +19,14 @@ internal class ShoppingListConfiguration : IEntityTypeConfiguration<ShoppingList
       .HasColumnName("name")
       .IsRequired();
 
+    builder.Property(e => e.Icon)
+      .HasColumnName("icon")
+      .IsRequired();
+
+    builder.Property(e => e.Color)
+      .HasColumnName("color")
+      .IsRequired();
+
     builder.Property(e => e.DeletedAt)
       .HasColumnName("deleted_at")
       .IsRequired(false);

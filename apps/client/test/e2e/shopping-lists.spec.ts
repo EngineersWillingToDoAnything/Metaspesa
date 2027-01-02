@@ -2,10 +2,29 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   breadName,
+  createShoppingList,
   milkName,
   registerAndLogin,
   seedShoppingList,
 } from './e2e-helpers';
+
+test('Shopping discovers a newly accessible list on in-app navigation', async ({
+  page,
+}) => {
+  // Arrange
+  await registerAndLogin(page);
+  const name = 'Newly accessible list';
+  await createShoppingList(page, name);
+
+  // Act
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { exact: true, name: 'Shopping' })
+    .click();
+
+  // Assert
+  await expect(page.getByRole('heading', { exact: true, name })).toBeVisible();
+});
 
 async function showListChoices(page: Page, mobile: boolean) {
   if (!mobile) return page.getByRole('navigation', { name: 'My lists' });
@@ -14,12 +33,26 @@ async function showListChoices(page: Page, mobile: boolean) {
   return page.getByRole('navigation', { name: 'List choices' });
 }
 
-async function createList(page: Page, name: string, mobile: boolean) {
+async function createList(
+  page: Page,
+  name: string,
+  mobile: boolean,
+  appearance?: { icon: string; color: string },
+) {
+  const previousListId = new URL(page.url()).searchParams.get('listId');
   const choices = await showListChoices(page, mobile);
   await choices.getByRole('button', { name: 'Create shopping list' }).click();
   const editor = page.getByRole('dialog', { name: 'New list' });
   await editor.getByRole('textbox', { name: 'List name' }).fill(`  ${name}  `);
+  if (appearance) {
+    await editor.getByRole('radio', { name: appearance.icon }).check();
+    await editor.getByRole('radio', { name: appearance.color }).check();
+  }
   await editor.getByRole('button', { name: 'Create list' }).click();
+  await expect(page).toHaveURL(url => {
+    const id = url.searchParams.get('listId');
+    return Boolean(id && id !== previousListId);
+  });
   await expect(page.getByRole('heading', { exact: true, name })).toBeVisible();
 
   const listId = new URL(page.url()).searchParams.get('listId');
@@ -248,20 +281,34 @@ for (const { height, name: viewportName, width } of viewports) {
     await registerAndLogin(page);
     if (mobile) await page.goto('/shopping');
     const groceriesName = 'Groceries 🛒';
-    const groceriesId = await createList(page, groceriesName, mobile);
+    const groceriesId = await createList(page, groceriesName, mobile, {
+      color: 'orange',
+      icon: 'home',
+    });
     const pantryName = 'Pantry_100%';
     const pantryId = await createList(page, pantryName, mobile);
     expect(pantryId).not.toBe(groceriesId);
 
-    const creationChoices = await showListChoices(page, mobile);
-    await creationChoices
-      .getByRole('button', { name: 'Create shopping list' })
-      .click();
-    const duplicate = page.getByRole('dialog', { name: 'New list' });
-    await duplicate.getByRole('textbox').fill(pantryName);
-    await duplicate.getByRole('button', { name: 'Create list' }).click();
-    await expect(duplicate.getByRole('alert')).toBeVisible();
-    await duplicate.getByRole('button', { name: 'Cancel' }).click();
+    const duplicateId = await createList(page, pantryName, mobile);
+    expect(duplicateId).not.toBe(pantryId);
+    const duplicateChoices = await showListChoices(page, mobile);
+    const sameNamedRows = duplicateChoices.getByRole('link', {
+      name: /^Pantry_100%, reference /,
+    });
+    await expect(sameNamedRows).toHaveCount(2);
+    const originalPantry = duplicateChoices.locator(
+      `a[href="/shopping?listId=${pantryId}"]`,
+    );
+    const duplicatePantry = duplicateChoices.locator(
+      `a[href="/shopping?listId=${duplicateId}"]`,
+    );
+    const originalReference = await originalPantry.getAttribute('aria-label');
+    const duplicateReference = await duplicatePantry.getAttribute('aria-label');
+    expect(originalReference).not.toBe(duplicateReference);
+    await originalPantry.click();
+    await expect(page).toHaveURL(
+      url => url.searchParams.get('listId') === pantryId,
+    );
 
     await switchList(page, groceriesName, mobile);
     await expect(page).toHaveURL(
@@ -281,10 +328,20 @@ for (const { height, name: viewportName, width } of viewports) {
     const editor = page.getByRole('dialog', { name: 'List details' });
     const name = editor.getByRole('textbox', { name: 'List name' });
     await expect(name).toHaveValue(groceriesName);
+    await expect(editor.getByRole('radio', { name: 'home' })).toBeChecked();
+    await expect(editor.getByRole('radio', { name: 'orange' })).toBeChecked();
     await name.fill(`  ${pantryName}  `);
+    await editor.getByRole('radio', { name: 'pin' }).check();
+    await editor.getByRole('radio', { name: 'blue' }).check();
     await editor.getByRole('button', { name: 'Save' }).click();
-    await expect(editor.getByRole('alert')).toBeVisible();
-    await expect(name).toHaveValue(`  ${pantryName}  `);
+    await expect(editor).toBeHidden();
+    await expect(page).toHaveURL(
+      url => url.searchParams.get('listId') === groceriesId,
+    );
+    await listDetails.click();
+    await expect(name).toHaveValue(pantryName);
+    await expect(editor.getByRole('radio', { name: 'pin' })).toBeChecked();
+    await expect(editor.getByRole('radio', { name: 'blue' })).toBeChecked();
 
     const savedName = 'Weekend shop 🛒';
     await name.fill(`  ${savedName}  `);
@@ -319,6 +376,26 @@ for (const { height, name: viewportName, width } of viewports) {
       });
       await navigation.getByRole('link', { name: 'Catalogue' }).click();
       await expect(page).toHaveURL(/\/markets$/);
+      const picker = page.getByRole('complementary', {
+        name: 'Add to shopping list',
+      });
+      for (const [reference, id] of [
+        [originalReference, pantryId],
+        [duplicateReference, duplicateId],
+      ]) {
+        await picker
+          .getByRole('button', { name: /^Switch shopping list:/ })
+          .click();
+        const row = picker.getByRole('button', {
+          exact: true,
+          name: reference!,
+        });
+        await expect(row).toHaveAccessibleDescription('Private · 0 items');
+        await row.click();
+        await expect(
+          picker.getByRole('link', { exact: true, name: 'Manage list' }),
+        ).toHaveAttribute('href', `/shopping?listId=${id}`);
+      }
       await expect(
         choices.getByRole('link', { name: savedName }),
       ).toBeVisible();
@@ -346,12 +423,15 @@ for (const { height, name: viewportName, width } of viewports) {
         hasText: 'This shopping list is unavailable',
       }),
     ).toBeVisible();
-    await switchList(page, pantryName, mobile);
+    const pantryChoices = await showListChoices(page, mobile);
+    await pantryChoices
+      .locator(`a[href="/shopping?listId=${duplicateId}"]`)
+      .click();
     await expect(
       page.getByRole('heading', { exact: true, name: pantryName }),
     ).toBeVisible();
     await expect(page).toHaveURL(
-      url => url.searchParams.get('listId') === pantryId,
+      url => url.searchParams.get('listId') === duplicateId,
     );
   });
 }

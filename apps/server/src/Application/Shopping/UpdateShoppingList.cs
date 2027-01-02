@@ -6,7 +6,7 @@ using Metaspesa.Domain.Shopping.Errors;
 namespace Metaspesa.Application.Shopping;
 
 public static class UpdateShoppingList {
-  public record Command(Guid UserUid, Guid ShoppingListId, string NewName);
+  public record Command(Guid UserUid, Guid ShoppingListId, UpdateShoppingListParams Details);
 
   public class Handler(
     IShoppingListRepository repository
@@ -16,18 +16,15 @@ public static class UpdateShoppingList {
     ) {
       ArgumentNullException.ThrowIfNull(command);
 
-      bool alreadyExists = await repository.ExistsAsync(
-        command.UserUid, command.NewName, cancellationToken);
-      if (alreadyExists) {
-        throw new ShoppingListAlreadyExistsException(
-          command.UserUid, command.NewName);
-      }
-
       ShoppingList shoppingList = await repository.GetAsync(
         command.UserUid, command.ShoppingListId, cancellationToken) ??
         throw new ShoppingListNotFoundException();
 
-      shoppingList.Update(command.NewName);
+      if (command.Details is { Name: null, Icon: null, Color: null }) {
+        return;
+      }
+
+      shoppingList.Update(command.Details);
       await repository.SaveAsync(shoppingList, cancellationToken);
     }
   }

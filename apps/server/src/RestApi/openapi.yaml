@@ -408,7 +408,7 @@ paths:
       tags:
         - Shopping
       summary: Create a shopping list.
-      description: Supply a non-blank name. Surrounding whitespace is trimmed. Requires the Shopper or CatalogAdmin role.
+      description: 'Supply a non-blank name, an icon, and a color. Surrounding whitespace is trimmed from the name. Requires the Shopper or CatalogAdmin role.'
       operationId: CreateShoppingList
       requestBody:
         description: Details for a new named shopping list.
@@ -425,7 +425,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IdResponse'
         '400':
-          description: The list name is invalid.
+          description: The list name or appearance is invalid.
           content:
             application/problem+json:
               schema:
@@ -434,12 +434,6 @@ paths:
           description: No valid authentication token was provided.
         '403':
           description: The Shopper or CatalogAdmin role is required.
-        '409':
-          description: A list with this name already exists.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
         '500':
           description: An unexpected server or database failure occurred.
           content:
@@ -493,29 +487,29 @@ paths:
     patch:
       tags:
         - Shopping
-      summary: Rename a shopping list.
-      description: Assign a non-blank name to an owned list. Requires the Shopper or CatalogAdmin role.
-      operationId: RenameShoppingList
+      summary: Edit shopping list details.
+      description: Update any supplied list details for an owned list. A supplied name must be non-blank. Requires the Shopper or CatalogAdmin role.
+      operationId: PatchShoppingList
       parameters:
         - name: listId
           in: path
-          description: ID of the shopping list to rename.
+          description: ID of the shopping list to update.
           required: true
           schema:
             type: string
             format: uuid
       requestBody:
-        description: New name for a shopping list.
+        description: Shopping list details.
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RenameShoppingListRequest'
+              $ref: '#/components/schemas/PatchShoppingListRequest'
         required: true
       responses:
         '204':
-          description: List renamed; no response body.
+          description: List details updated; no response body.
         '400':
-          description: The list ID or new name is invalid.
+          description: 'The list ID, name or appearance is invalid.'
           content:
             application/problem+json:
               schema:
@@ -526,12 +520,6 @@ paths:
           description: The Shopper or CatalogAdmin role is required.
         '404':
           description: The list was not found.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-        '409':
-          description: Another list already has this name.
           content:
             application/problem+json:
               schema:
@@ -1078,11 +1066,19 @@ components:
     CreateShoppingListRequest:
       required:
         - name
+        - icon
+        - color
       type: object
       properties:
         name:
           type: string
           description: Required non-blank list name. Surrounding whitespace is trimmed.
+        icon:
+          type: string
+          description: 'Required icon: home, pin, bag or cart.'
+        color:
+          type: string
+          description: 'Required color: green, blue, orange or purple.'
       description: Details for a new named shopping list.
     CredentialsRequest:
       required:
@@ -1255,6 +1251,25 @@ components:
           $ref: '#/components/schemas/SharingShopper'
         status:
           type: string
+    PatchShoppingListRequest:
+      type: object
+      properties:
+        name:
+          type:
+            - 'null'
+            - string
+          description: Optional new name for the list. When supplied it must be non-blank.
+        icon:
+          type:
+            - 'null'
+            - string
+          description: 'Optional icon: home, pin, bag or cart.'
+        color:
+          type:
+            - 'null'
+            - string
+          description: 'Optional color: green, blue, orange or purple.'
+      description: Shopping list details.
     ProblemDetails:
       required:
         - code
@@ -1385,15 +1400,6 @@ components:
           type: string
           description: Required name shown in the app.
       description: Shopper credentials and the name shown in the app.
-    RenameShoppingListRequest:
-      required:
-        - name
-      type: object
-      properties:
-        name:
-          type: string
-          description: Required non-blank name for the list.
-      description: New name for a shopping list.
     ReplayFailedObservationsRequest:
       required:
         - observedOn
@@ -1555,6 +1561,10 @@ components:
       required:
         - id
         - name
+        - icon
+        - color
+        - itemCount
+        - coOwnerLabels
       type: object
       properties:
         id:
@@ -1564,6 +1574,21 @@ components:
         name:
           type: string
           description: List name.
+        icon:
+          type: string
+          description: List icon.
+        color:
+          type: string
+          description: List color.
+        itemCount:
+          type: integer
+          description: Number of active item rows.
+          format: int32
+        coOwnerLabels:
+          type: array
+          items:
+            type: string
+          description: Display names or usernames of the other owners.
       description: Shopping list identity and display information.
     ShoppingMarketResponse:
       required:

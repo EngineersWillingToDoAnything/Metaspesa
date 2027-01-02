@@ -1,18 +1,29 @@
-﻿import { useEffect, useRef, type SubmitEvent } from 'react';
+﻿import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+
+import {
+  defaultShoppingListAppearance,
+  shoppingListColors,
+  shoppingListIcons,
+  type ShoppingListAppearance,
+} from '@/lib/shopping-list-contracts';
+
+import { ShoppingIcon } from './shopping-icon';
 
 import styles from './shopping.module.css';
 
 export type ListNameDialogProps = Readonly<{
+  appearance?: ShoppingListAppearance;
   error?: string;
   isSaving: boolean;
   kind: 'create' | 'rename';
   name: string;
   onCancel: () => void;
   onChangeName: (name: string) => void;
-  onConfirm: (name: string) => void;
+  onConfirm: (name: string, appearance: ShoppingListAppearance) => void;
 }>;
 
 export function ListNameDialog({
+  appearance,
   error,
   isSaving,
   kind,
@@ -21,6 +32,9 @@ export function ListNameDialog({
   onChangeName,
   onConfirm,
 }: ListNameDialogProps) {
+  const [draft, setDraft] = useState(
+    appearance ?? defaultShoppingListAppearance,
+  );
   const dialogRef = useRef<HTMLDialogElement>(null);
   const trimmedName = name.trim();
   const isCreating = kind === 'create';
@@ -41,7 +55,7 @@ export function ListNameDialog({
 
   function submitName(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (trimmedName && !isSaving) onConfirm(trimmedName);
+    if (trimmedName && !isSaving) onConfirm(trimmedName, draft);
   }
 
   function cancelFromKeyboard(event: React.SyntheticEvent<HTMLDialogElement>) {
@@ -84,6 +98,40 @@ export function ListNameDialog({
             onChange={event => onChangeName(event.target.value)}
           />
         </label>
+        <fieldset className={styles.appearanceOptions} disabled={isSaving}>
+          <legend>Icon</legend>
+          {shoppingListIcons.map(icon => (
+            <label key={icon} title={icon}>
+              <input
+                aria-label={icon}
+                checked={draft.icon === icon}
+                name="icon"
+                type="radio"
+                onChange={() => setDraft({ ...draft, icon })}
+              />
+              <span>
+                <ShoppingIcon kind={icon} />
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className={styles.appearanceOptions} disabled={isSaving}>
+          <legend>Color</legend>
+          {shoppingListColors.map(color => (
+            <label key={color} title={color}>
+              <input
+                aria-label={color}
+                checked={draft.color === color}
+                name="color"
+                type="radio"
+                onChange={() => setDraft({ ...draft, color })}
+              />
+              <span>
+                <i className={styles.colorSwatch} data-color={color} />
+              </span>
+            </label>
+          ))}
+        </fieldset>
         {error ? (
           <p
             className={styles.error}
@@ -94,7 +142,7 @@ export function ListNameDialog({
           </p>
         ) : null}
         <output className="sr-only">{isSaving ? pendingLabel : ''}</output>
-        <div className={styles.dialogActions}>
+        <div className={styles.dialogActions} data-editing={!isCreating}>
           {isCreating ? (
             <button
               className={styles.plainButton}

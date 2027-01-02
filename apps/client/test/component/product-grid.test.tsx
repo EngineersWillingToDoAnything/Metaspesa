@@ -16,6 +16,13 @@ import type {
   MarketProductsResult,
 } from '@/lib/market-contracts';
 
+const privateCart = {
+  coOwnerLabels: [] as string[],
+  color: 'green',
+  icon: 'cart',
+  itemCount: 0,
+} as const;
+
 const navigationMocks = vi.hoisted(() => ({
   searchParams: new URLSearchParams(),
 }));
@@ -94,7 +101,9 @@ describe('product grid component', () => {
     vi.stubGlobal('fetch', fetcher);
 
     render(
-      <ProductGrid shoppingListSummaries={[{ id: listId, name: 'Weekly' }]} />,
+      <ProductGrid
+        shoppingListSummaries={[{ ...privateCart, id: listId, name: 'Weekly' }]}
+      />,
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -113,7 +122,7 @@ describe('product grid component', () => {
             brand: 'Brand',
             checked: true,
             id: itemId,
-            market: { id: itemId, name: 'Market' },
+            market: { ...privateCart, id: itemId, name: 'Market' },
             productFormatId: itemId,
             productName: 'Milk',
             quantity: { amount: 1, unit: 'l' },
@@ -151,8 +160,8 @@ describe('product grid component', () => {
     render(
       <ProductGrid
         shoppingListSummaries={[
-          { id: 'groceries', name: 'Groceries' },
-          { id: weeklyId, name: 'Weekly' },
+          { ...privateCart, id: 'groceries', name: 'Groceries' },
+          { ...privateCart, id: weeklyId, name: 'Weekly' },
         ]}
       />,
     );

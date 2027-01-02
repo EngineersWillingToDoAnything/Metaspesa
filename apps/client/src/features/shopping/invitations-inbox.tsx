@@ -23,7 +23,7 @@ const staleCodes = new Set([
 ]);
 
 export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
-  const setSummaries = useRailListSummaries()?.setSummaries;
+  const refreshSummaries = useRailListSummaries()?.refresh;
   const [open, setOpen] = useState(false);
   const [invitations, setInvitations] = useState<IncomingInvitation[]>();
   const [loadError, setLoadError] = useState(false);
@@ -107,18 +107,19 @@ export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
       : 'Acceptance submitted. It may take a moment for the list to become available.';
   const checkAccess = useCallback(async () => {
     if (!pendingListIds.size) return;
-    const summaries = await new RestShoppingApiService()
-      .getShoppingListSummaries()
-      .catch(() => undefined);
+    const summaries = await (refreshSummaries
+      ? refreshSummaries()
+      : new RestShoppingApiService()
+          .getShoppingListSummaries()
+          .catch(() => undefined));
     if (summaries?.some(list => pendingListIds.has(list.id))) {
       setPendingListIds(current => {
         const remaining = new Set(current);
         for (const list of summaries) remaining.delete(list.id);
         return remaining;
       });
-      setSummaries?.(summaries);
     }
-  }, [pendingListIds, setSummaries]);
+  }, [pendingListIds, refreshSummaries]);
   useInvitationRefresh(pendingListIds.size > 0, checkAccess);
 
   function showInbox() {

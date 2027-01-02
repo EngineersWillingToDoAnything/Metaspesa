@@ -197,7 +197,7 @@ test.describe('auth e2e', () => {
 
     const listName = 'Weekend groceries';
     const list = await page.request.post(apiUrl.href, {
-      data: { name: listName },
+      data: { color: 'green', icon: 'cart', name: listName },
       headers: { Origin: new URL(page.url()).origin },
     });
     expect(list.ok()).toBe(true);

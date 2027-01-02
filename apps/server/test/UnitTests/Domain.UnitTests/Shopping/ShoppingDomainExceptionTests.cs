@@ -19,7 +19,8 @@ public class ShoppingDomainExceptionTests {
     (Exception)new InvalidShoppingListNameException(),
     (Exception)new MissingShoppingListOwnerException(),
     (Exception)new ShoppingItemNotFoundException(),
-    (Exception)new ShoppingListAlreadyExistsException(),
+    (Exception)new InvalidShoppingListIconException(),
+    (Exception)new InvalidShoppingListColorException(),
     (Exception)new ShoppingListNotFoundException(),
     (Exception)new ShoppingProductFormatNotFoundException()
   );

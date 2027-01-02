@@ -93,6 +93,9 @@ jobs:
       - name: Test server
         run: dotnet test --solution Metaspesa.slnx --no-restore
 
+      - name: Check generated REST OpenAPI contract
+        run: git diff --exit-code -- src/RestApi/openapi.yaml
+
   client-quality:
     name: Client quality and build
     runs-on: ubuntu-latest
@@ -142,7 +145,7 @@ jobs:
 
   client-browser:
     name: Client browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
 
     steps:
@@ -172,6 +175,10 @@ jobs:
       - name: Run seeded Firefox suite
         working-directory: apps/client
         run: pnpm run test:browser
+
+      - name: Run Firefox visual comparisons
+        working-directory: apps/client
+        run: pnpm run test:visual --reuse-images --workers=2 --update-snapshots=none
 
       - name: Run separate-origin identity smoke test
         working-directory: apps/client

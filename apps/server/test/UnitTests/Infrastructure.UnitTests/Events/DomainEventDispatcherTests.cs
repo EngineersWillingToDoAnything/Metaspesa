@@ -32,7 +32,7 @@ public class DomainEventDispatcherTests {
       provider.GetRequiredService<IServiceScopeFactory>(),
       Substitute.For<ILogger<DomainEventDispatcher>>());
     var ownerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(Guid.CreateVersion7(), 2, true)]);
     IShoppingListRepository repository = Substitute.For<IShoppingListRepository>();
     repository.GetAsync(ownerId, list.Id.Value, Arg.Any<CancellationToken>()).Returns(list);

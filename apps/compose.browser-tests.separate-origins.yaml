@@ -4,6 +4,7 @@ services:
       - '127.0.0.1:3201:8080'
 
   client:
+    image: metaspesa-browser-client-separate-origins
     build:
       args:
         NEXT_PUBLIC_REST_API_URL: http://localhost:3201/api/v1

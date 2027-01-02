@@ -13,7 +13,7 @@ namespace Metaspesa.Database.Migrations
     [DbContext(typeof(MainContext))]
     partial class MainContextModelSnapshot : ModelSnapshot
     {
-        public override string LastMigrationId => "20261231143136_AddShoppingListInvitations";
+        public override string LastMigrationId => "20270102121944_AddShoppingListAppearance";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -426,9 +426,19 @@ namespace Metaspesa.Database.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("color");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("icon");
 
                     b.Property<string>("Name")
                         .IsRequired()

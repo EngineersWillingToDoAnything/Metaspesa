@@ -12,13 +12,18 @@ import {
   zShoppingItemResponse,
   zShoppingListCollectionResponse,
   zShoppingListResponse,
+  zShoppingListSummaryResponse,
 } from '@/infrastructure/openapi_generated/zod.gen';
 import { getRestApiUrl } from '@/lib/rest-api-url';
 import {
   ProductMessage,
   ShoppingItemUpdateMessage,
+  ShoppingListAppearance,
   ShoppingListMessage,
   ShoppingListSummaryMessage,
+  ShoppingListUpdateMessage,
+  shoppingListColors,
+  shoppingListIcons,
 } from '@/lib/shopping-list-contracts';
 
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
@@ -32,6 +37,16 @@ export type IncomingInvitation = z.infer<typeof zIncomingInvitation>;
 const shoppingDetailSchema = zShoppingListResponse.extend({
   items: z.array(
     zShoppingItemResponse.extend({ imageUrl: z.string().nullish() }),
+  ),
+});
+
+const shoppingSummarySchema = zShoppingListCollectionResponse.extend({
+  items: z.array(
+    zShoppingListSummaryResponse.extend({
+      color: z.enum(shoppingListColors),
+      icon: z.enum(shoppingListIcons),
+      itemCount: z.number().int().nonnegative(),
+    }),
   ),
 });
 
@@ -56,11 +71,16 @@ export default class RestShoppingApiService {
     this.baseUrl = baseUrl.replace(/\/$/, '');
   }
 
-  public async getShoppingListSummaries(): Promise<
-    ShoppingListSummaryMessage[]
-  > {
-    const response = await this.request('/shopping-lists', 'GET');
-    return zShoppingListCollectionResponse.parse(await response.json()).items;
+  public async getShoppingListSummaries({
+    recoverSession = true,
+  }: { recoverSession?: boolean } = {}): Promise<ShoppingListSummaryMessage[]> {
+    const response = await this.request(
+      '/shopping-lists',
+      'GET',
+      undefined,
+      recoverSession ? undefined : 'passive',
+    );
+    return shoppingSummarySchema.parse(await response.json()).items;
   }
 
   public async checkShopperSession(): Promise<void> {
@@ -97,13 +117,22 @@ export default class RestShoppingApiService {
     };
   }
 
-  public async createShoppingList(name: string): Promise<string> {
-    const response = await this.request('/shopping-lists', 'POST', { name });
+  public async createShoppingList(
+    name: string,
+    appearance: ShoppingListAppearance,
+  ): Promise<string> {
+    const response = await this.request('/shopping-lists', 'POST', {
+      name,
+      ...appearance,
+    });
     return zCreateShoppingListResponse.parse(await response.json()).id;
   }
 
-  public async renameShoppingList(listId: string, name: string): Promise<void> {
-    await this.request(`/shopping-lists/${listId}`, 'PATCH', { name });
+  public async updateShoppingList(
+    listId: string,
+    details: ShoppingListUpdateMessage,
+  ): Promise<void> {
+    await this.request(`/shopping-lists/${listId}`, 'PATCH', details);
   }
 
   public async getListSharing(listId: string): Promise<ListSharing> {
@@ -194,25 +223,29 @@ export default class RestShoppingApiService {
     path: string,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     body?: unknown,
-    resume?: BrowserSessionResume,
+    resume?: BrowserSessionResume | 'passive',
   ): Promise<Response> {
-    const response = await fetchWithSessionRecovery(
-      this.fetcher,
-      this.baseUrl,
-      path,
-      {
-        cache: 'no-store',
-        credentials: 'include',
-        headers: {
-          Accept: 'application/json',
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-        },
-        method,
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    const init: RequestInit = {
+      cache: 'no-store',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
       },
-      resume,
-    );
+      method,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    };
+    const response =
+      resume === 'passive'
+        ? await this.fetcher(`${this.baseUrl}${path}`, init)
+        : await fetchWithSessionRecovery(
+            this.fetcher,
+            this.baseUrl,
+            path,
+            init,
+            resume,
+          );
     if (!response.ok) {
       let title = `Shopping request failed (${response.status}).`;
       let code: string | undefined;

@@ -17,8 +17,6 @@ internal class PostgreSqlShoppingListRepository(
   ) {
     List<GetShoppingListSummaries.Response> entities = await context.ShoppingLists
       .AsNoTracking()
-      .Include(list => list.Ownerships)
-      .Include(list => list.Items)
       .Where(list => list.Ownerships.Any(
         ownership => ownership.UserUid == ownerId) &&
         list.DeletedAt == null)
@@ -26,7 +24,17 @@ internal class PostgreSqlShoppingListRepository(
       .ThenBy(list => list.Id)
       .Select(list => new GetShoppingListSummaries.Response(
         list.Name,
-        list.Id
+        list.Id,
+        list.Icon,
+        list.Color,
+        list.Items.Count(item => item.DeletedAt == null),
+        list.Ownerships
+          .Where(ownership => ownership.UserUid != ownerId)
+          .Select(ownership => string.IsNullOrWhiteSpace(ownership.Owner.DisplayName)
+            ? ownership.Owner.Username
+            : ownership.Owner.DisplayName)
+          .OrderBy(label => label)
+          .ToList()
       ))
       .ToListAsync(cancellationToken);
 
@@ -53,17 +61,6 @@ internal class PostgreSqlShoppingListRepository(
       .SingleOrDefaultAsync(cancellationToken);
 
     return dbEntity?.ToAggregate();
-  }
-
-  public async Task<bool> ExistsAsync(
-    Guid ownerId, string name, CancellationToken cancellationToken
-  ) {
-    string? trimmedName = name?.Trim();
-    return await context.ShoppingListOwnerships.AnyAsync(
-      ownership => ownership.UserUid == ownerId &&
-        ownership.ShoppingList.DeletedAt == null &&
-        ownership.ShoppingList.Name == trimmedName,
-      cancellationToken);
   }
 
   public async Task SaveAsync(
@@ -93,14 +90,16 @@ internal class PostgreSqlShoppingListRepository(
 
     await context.Database.ExecuteSqlAsync($"""
       INSERT INTO shopping.shopping_lists (
-        id, name, deleted_at
+        id, name, deleted_at, icon, color
       )
       VALUES (
-        {state.Id}, {state.Name}, {state.DeletedAt}
+        {state.Id}, {state.Name}, {state.DeletedAt}, {state.Icon}, {state.Color}
       )
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
-        deleted_at = EXCLUDED.deleted_at;
+        deleted_at = EXCLUDED.deleted_at,
+        icon = EXCLUDED.icon,
+        color = EXCLUDED.color;
 
       DELETE FROM shopping.shopping_list_ownerships
       WHERE shopping_list_id = {state.Id};

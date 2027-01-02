@@ -33,7 +33,7 @@ public class CheckoutShoppingListEndpointTests {
         Arg.Any<IReadOnlyCollection<IDomainEvent>>(), Arg.Any<CancellationToken>()))
         .Do(call => _publishedCheckoutId = call.Arg<IReadOnlyCollection<IDomainEvent>>()
           .OfType<ShoppingListCheckedOut>().Single().CheckoutId);
-      _list = ShoppingList.Create(OwnerId, "Weekly");
+      _list = ShoppingList.Create(new CreateShoppingListParams(OwnerId, "Weekly", "cart", "green"));
     }
 
     public void WithHappyPath() {

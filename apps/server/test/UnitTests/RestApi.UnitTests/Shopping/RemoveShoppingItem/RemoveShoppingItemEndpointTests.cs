@@ -22,7 +22,7 @@ public class RemoveShoppingItemEndpointTests {
 
   [Fact(DisplayName = "Returns no content for accepted request")]
   public async Task Remove_ReturnsNoContent_WhenRequestIsAccepted() {
-    var list = ShoppingList.Create(OwnerUid, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(OwnerUid, "Weekly", "cart", "green"));
     var item = new AddItemsParams(Guid.CreateVersion7(), 1, false);
     list.AddItems([item]);
     Guid itemId = list.ItemIdFor(item);

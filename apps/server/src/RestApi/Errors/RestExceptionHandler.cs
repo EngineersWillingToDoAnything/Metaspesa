@@ -62,9 +62,6 @@ internal sealed partial class RestExceptionHandler(
       ShoppingProductFormatNotFoundException shopping => (
         StatusCodes.Status404NotFound, shopping.Code,
         "Product format not found", "product-format-not-found"),
-      ShoppingListAlreadyExistsException shopping => (
-        StatusCodes.Status409Conflict, shopping.Code,
-        "Shopping list already exists", "shopping-list-already-exists"),
       DuplicateShoppingItemException shopping => (
         StatusCodes.Status409Conflict, shopping.Code,
         "Shopping item already exists", "shopping-item-already-exists"),

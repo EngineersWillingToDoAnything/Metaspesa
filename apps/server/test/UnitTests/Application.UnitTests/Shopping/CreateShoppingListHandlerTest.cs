@@ -21,44 +21,38 @@ public class CreateShoppingListHandlerTest {
   [InlineData("")]
   [InlineData(" \t ")]
   public async Task Handle_RejectsMissingOrBlankName(string? name) {
-    var command = new Command(Guid.CreateVersion7(), name!);
+    var command = new Command(new CreateShoppingListParams(Guid.CreateVersion7(), name!, "cart", "green"));
 
     await Assert.ThrowsAsync<InvalidShoppingListNameException>(
       () => _handler.Handle(command, TestContext.Current.CancellationToken));
   }
 
   [Fact]
-  public async Task Handle_RejectsDuplicateNamedList() {
-    var command = new Command(Guid.CreateVersion7(), "Weekly");
-    _repository.ExistsAsync(command.UserUid,
-        "Weekly", TestContext.Current.CancellationToken)
-      .Returns(true);
+  public async Task Handle_CreatesTwoListsWithTheSameName() {
+    var command = new Command(new CreateShoppingListParams(Guid.CreateVersion7(), "Weekly", "cart", "green"));
 
-    async Task action() => await _handler.Handle(
-      command, TestContext.Current.CancellationToken);
+    Guid first = await _handler.Handle(command, TestContext.Current.CancellationToken);
+    Guid second = await _handler.Handle(command, TestContext.Current.CancellationToken);
 
-    await Assert.ThrowsAsync<ShoppingListAlreadyExistsException>(action);
+    Assert.NotEqual(first, second);
   }
 
   [Fact]
-  public async Task Handle_SavesShoppingList_IfItDoesNotExist() {
-    var command = new Command(Guid.CreateVersion7(), "  Weekly  ");
-    _repository.ExistsAsync(Arg.Any<Guid>(),
-        Arg.Any<string>(), TestContext.Current.CancellationToken)
-      .Returns(false);
+  public async Task Handle_SavesShoppingListWithTrimmedName() {
+    var command = new Command(new CreateShoppingListParams(Guid.CreateVersion7(), "  Weekly  ", "cart", "green"));
 
     await _handler.Handle(command, TestContext.Current.CancellationToken);
 
     await _repository.Received(1).SaveAsync(
       Arg.Is<ShoppingList>(list =>
-        list.IsOwnedBy(command.UserUid) &&
+        list.IsOwnedBy(command.Details.OwnerId) &&
         list.IsNamed("Weekly")),
       TestContext.Current.CancellationToken);
   }
 
   [Fact]
   public async Task Handle_ReturnsIdFromNewList() {
-    var command = new Command(Guid.CreateVersion7(), "Weekly");
+    var command = new Command(new CreateShoppingListParams(Guid.CreateVersion7(), "Weekly", "cart", "green"));
 
     Guid id = await _handler.Handle(
       command, TestContext.Current.CancellationToken);

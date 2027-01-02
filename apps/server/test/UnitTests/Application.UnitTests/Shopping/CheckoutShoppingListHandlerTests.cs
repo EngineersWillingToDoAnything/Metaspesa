@@ -56,7 +56,7 @@ public class CheckoutShoppingListHandlerTests {
   [Fact]
   public async Task Handle_SavesCheckedOutList() {
     var ownerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(Guid.CreateVersion7(), 2, true)]);
     var command = new Command(ownerId, list.Id.Value);
 
@@ -75,7 +75,7 @@ public class CheckoutShoppingListHandlerTests {
   [Fact]
   public async Task Handle_ReturnsRecordedCheckoutId() {
     var ownerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(Guid.CreateVersion7(), 2, true)]);
     var command = new Command(ownerId, list.Id.Value);
 
@@ -99,7 +99,7 @@ public class CheckoutShoppingListHandlerTests {
   [Fact]
   public async Task Handle_PublishesDomainEvents() {
     var ownerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(Guid.CreateVersion7(), 2, true)]);
     var command = new Command(ownerId, list.Id.Value);
 
@@ -117,7 +117,7 @@ public class CheckoutShoppingListHandlerTests {
   [Fact]
   public async Task Handle_DoesNotPublishWhenSaveFails() {
     var ownerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(Guid.CreateVersion7(), 2, true)]);
 
     repository.GetAsync(ownerId, list.Id.Value, Arg.Any<CancellationToken>())
@@ -137,7 +137,7 @@ public class CheckoutShoppingListHandlerTests {
   [Fact]
   public async Task Handle_FlushesEventsAfterSuccessfulSave() {
     var ownerId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
     list.AddItems([new AddItemsParams(Guid.CreateVersion7(), 2, true)]);
 
     repository.GetAsync(ownerId, list.Id.Value, Arg.Any<CancellationToken>())

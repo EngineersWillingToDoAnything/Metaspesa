@@ -7,7 +7,9 @@ const playwright = fileURLToPath(import.meta.resolve('@playwright/test/cli'));
 const project = `metaspesa-browser-tests-${process.pid}`;
 const frontendOrigin = 'http://localhost:3200';
 const apiOrigin = 'http://localhost:3201';
-const playwrightArgs = process.argv.slice(2);
+const runnerArgs = process.argv.slice(2);
+const reuseImages = runnerArgs.includes('--reuse-images');
+const playwrightArgs = runnerArgs.filter(arg => arg !== '--reuse-images');
 const [mode] = playwrightArgs;
 const separateOrigins = mode === '--separate-origins';
 const bothProjects = mode === '--both-projects';
@@ -160,7 +162,7 @@ async function runProject(name: string, build: boolean) {
 }
 
 try {
-  const first = await runProject(browserProject, true);
+  const first = await runProject(browserProject, !reuseImages);
   process.exitCode = first.exitCode;
   if (bothProjects && first.canReuseImages && interruptionCode === undefined) {
     const visual = await runProject('firefox-visual', false);

@@ -5,7 +5,14 @@ namespace Metaspesa.Application.Shopping;
 
 public static class GetShoppingListSummaries {
   public record Query(Guid UserUid);
-  public record Response(string Name, Guid Id);
+  public record Response(
+    string Name,
+    Guid Id,
+    string Icon,
+    string Color,
+    int ItemCount,
+    IReadOnlyCollection<string> CoOwnerLabels
+  );
 
   public class Handler(
     IShoppingListRepository repository
