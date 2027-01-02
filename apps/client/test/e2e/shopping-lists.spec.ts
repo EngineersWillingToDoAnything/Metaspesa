@@ -2,10 +2,29 @@ import { expect, test, type Page } from '@playwright/test';
 
 import {
   breadName,
+  createShoppingList,
   milkName,
   registerAndLogin,
   seedShoppingList,
 } from './e2e-helpers';
+
+test('Shopping discovers a newly accessible list on in-app navigation', async ({
+  page,
+}) => {
+  // Arrange
+  await registerAndLogin(page);
+  const name = 'Newly accessible list';
+  await createShoppingList(page, name);
+
+  // Act
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { exact: true, name: 'Shopping' })
+    .click();
+
+  // Assert
+  await expect(page.getByRole('heading', { exact: true, name })).toBeVisible();
+});
 
 async function showListChoices(page: Page, mobile: boolean) {
   if (!mobile) return page.getByRole('navigation', { name: 'My lists' });

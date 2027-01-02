@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import {
   createContext,
   useCallback,
@@ -28,7 +29,9 @@ export function RailListSummariesProvider({
   initialSummaries: SummaryState;
 }>) {
   const [summaries, setSummaries] = useState(initialSummaries);
+  const pathname = usePathname();
   const [client] = useState(() => new ShoppingListClient());
+  const previousPathname = useRef(pathname);
   const latestRequest = useRef(0);
   const refresh = useCallback(async () => {
     const request = ++latestRequest.current;
@@ -44,6 +47,12 @@ export function RailListSummariesProvider({
       // Keep the last successfully loaded collection.
     }
   }, [client]);
+
+  useEffect(() => {
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
+    void refresh();
+  }, [pathname, refresh]);
 
   useEffect(() => {
     function foreground() {

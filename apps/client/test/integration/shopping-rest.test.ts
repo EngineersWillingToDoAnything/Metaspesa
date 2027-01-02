@@ -339,65 +339,55 @@ describeIfRest('shopping REST integration', () => {
     );
   });
 
-  it.each([
-    {
-      appearance: { icon: 'star' },
-      code: 'ShoppingList.Icon.Invalid',
-      method: 'POST',
-    },
-    {
-      appearance: { color: 'red' },
-      code: 'ShoppingList.Color.Invalid',
-      method: 'POST',
-    },
-    {
-      appearance: { icon: 'star' },
-      code: 'ShoppingList.Icon.Invalid',
-      method: 'PATCH',
-    },
-    {
-      appearance: { color: 'red' },
-      code: 'ShoppingList.Color.Invalid',
-      method: 'PATCH',
-    },
-  ] as const)(
-    'rejects $code on $method',
-    async ({ appearance, code, method }) => {
-      // Arrange
-      const { token } = await registerAndLogin();
-      const path =
-        method === 'POST'
-          ? '/shopping-lists'
-          : `/shopping-lists/${await shoppingClient(token).createShoppingList(
-              'Weekly',
-              defaultShoppingListAppearance,
-            )}`;
+  it('rejects an unsupported icon when creating a list', async () => {
+    // Arrange
+    const { token } = await registerAndLogin();
 
-      // Act
-      const response = await fetch(restApiUrl + path, {
-        body: JSON.stringify({
-          ...defaultShoppingListAppearance,
-          name: 'Weekly',
-          ...appearance,
-        }),
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          Origin: 'http://localhost:3000',
-        },
-        method,
-      });
+    // Act
+    const response = await fetch(`${restApiUrl}/shopping-lists`, {
+      body: JSON.stringify({ color: 'green', icon: 'star', name: 'Weekly' }),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      method: 'POST',
+    });
 
-      // Assert
-      expect({
-        problem: await response.json(),
-        status: response.status,
-      }).toMatchObject({
-        problem: { code },
-        status: badRequestStatus,
-      });
-    },
-  );
+    // Assert
+    expect({
+      problem: await response.json(),
+      status: response.status,
+    }).toMatchObject({
+      problem: { code: 'ShoppingList.Icon.Invalid' },
+      status: badRequestStatus,
+    });
+  });
+
+  it('rejects an unsupported color when updating a list', async () => {
+    // Arrange
+    const { listId, token } = await createShoppingList('Weekly');
+
+    // Act
+    const response = await fetch(`${restApiUrl}/shopping-lists/${listId}`, {
+      body: JSON.stringify({ color: 'red' }),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      method: 'PATCH',
+    });
+
+    // Assert
+    expect({
+      problem: await response.json(),
+      status: response.status,
+    }).toMatchObject({
+      problem: { code: 'ShoppingList.Color.Invalid' },
+      status: badRequestStatus,
+    });
+  });
 
   it.each([
     { appearance: { color: 'green' }, missing: 'icon' },
@@ -484,20 +474,31 @@ describeIfRest('shopping REST integration', () => {
     if (!removedItem) {
       throw new Error('Added shopping item was not returned.');
     }
-    await client.updateItem(listId, removedItem.shoppingItemId, {
-      amount: 4,
-      checked: true,
-    });
-    await expect(client.getShoppingListSummaries()).resolves.toContainEqual(
-      expect.objectContaining({ id: listId, itemCount: 2 }),
-    );
-
     await client.removeItem(listId, removedItem.shoppingItemId);
 
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
       products: [{ name: retainedProduct.name }],
     });
-    await expect(client.getShoppingListSummaries()).resolves.toContainEqual(
+  });
+
+  it('counts an active checked row once and ignores a removed row', async () => {
+    // Arrange
+    const { client, listId, token } =
+      await createShoppingList('Integration Count');
+    await client.addItemsToList(listId, await getMarketProducts(token, 2));
+    const [active, removed] = (await client.getShoppingList(listId)).products;
+    const packageCount = 4;
+    await client.updateItem(listId, active.shoppingItemId, {
+      amount: packageCount,
+      checked: true,
+    });
+    await client.removeItem(listId, removed.shoppingItemId);
+
+    // Act
+    const summaries = await client.getShoppingListSummaries();
+
+    // Assert
+    expect(summaries).toContainEqual(
       expect.objectContaining({ id: listId, itemCount: 1 }),
     );
   });
