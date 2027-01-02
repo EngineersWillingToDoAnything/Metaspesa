@@ -8,15 +8,20 @@ const project = `metaspesa-browser-tests-${process.pid}`;
 const frontendOrigin = 'http://localhost:3200';
 const apiOrigin = 'http://localhost:3201';
 const playwrightArgs = process.argv.slice(2);
-const separateOrigins = playwrightArgs[0] === '--separate-origins';
-if (separateOrigins) {
+const [mode] = playwrightArgs;
+const separateOrigins = mode === '--separate-origins';
+const bothProjects = mode === '--both-projects';
+if (separateOrigins || bothProjects) {
   playwrightArgs.shift();
 }
 const projectOption = (arg: string) =>
   arg === '--project' || arg.startsWith('--project=');
 const projectOptions = playwrightArgs.filter(projectOption);
 const [option] = projectOptions;
-if (projectOptions.length > 1 || (separateOrigins && option)) {
+if (
+  projectOptions.length > 1 ||
+  ((separateOrigins || bothProjects) && option)
+) {
   throw new Error('Select one Firefox project per seeded stack.');
 }
 let browserProject = 'firefox-e2e';
@@ -32,7 +37,6 @@ if (option) {
   browserProject = name;
   playwrightArgs.splice(index, option === '--project' ? 2 : 1);
 }
-playwrightArgs.push(`--project=${browserProject}`);
 if (separateOrigins) {
   playwrightArgs.unshift('--grep', '@identity-smoke');
 }
@@ -98,43 +102,72 @@ const onTerminate = () => interrupt('SIGTERM');
 process.on('SIGINT', onInterrupt);
 process.on('SIGTERM', onTerminate);
 
-console.log(`Starting browser-test Compose project ${project}`);
-try {
-  process.exitCode = await compose(
-    'up',
-    '--build',
-    '--wait',
-    '--wait-timeout',
-    '120',
-    'proxy',
-  );
-  if (process.exitCode === 0 && interruptionCode === undefined) {
-    process.exitCode = await run(
-      process.execPath,
-      [playwright, 'test', ...playwrightArgs],
-      {
-        ...process.env,
-        PLAYWRIGHT_API_ORIGIN: separateOrigins ? apiOrigin : frontendOrigin,
-        PLAYWRIGHT_BASE_URL: frontendOrigin,
-        PLAYWRIGHT_START_SERVER: 'false',
-      },
-    );
-  }
-  if (process.exitCode !== 0 && interruptionCode === undefined) {
-    await compose(
-      'logs',
-      '--tail',
-      '80',
+async function runProject(name: string, build: boolean) {
+  let exitCode = 0;
+  let canReuseImages = false;
+  console.log(`Starting ${name} in browser-test Compose project ${project}`);
+  try {
+    exitCode = await compose(
+      'up',
+      build ? '--build' : '--no-build',
+      '--wait',
+      '--wait-timeout',
+      '120',
       'proxy',
-      'client',
-      'server',
-      'migrations',
     );
+    if (exitCode === 0 && interruptionCode === undefined) {
+      canReuseImages = true;
+      exitCode = await run(
+        process.execPath,
+        [
+          playwright,
+          'test',
+          ...playwrightArgs,
+          `--project=${name}`,
+          ...(bothProjects ? [`--output=test-results/${name}`] : []),
+        ],
+        {
+          ...process.env,
+          ...(bothProjects && {
+            PLAYWRIGHT_HTML_OPEN: 'never',
+            PLAYWRIGHT_HTML_OUTPUT_DIR: `playwright-report/${name}`,
+          }),
+          PLAYWRIGHT_API_ORIGIN: separateOrigins ? apiOrigin : frontendOrigin,
+          PLAYWRIGHT_BASE_URL: frontendOrigin,
+          PLAYWRIGHT_START_SERVER: 'false',
+        },
+      );
+    }
+    if (exitCode !== 0 && interruptionCode === undefined) {
+      await compose(
+        'logs',
+        '--tail',
+        '80',
+        'proxy',
+        'client',
+        'server',
+        'migrations',
+      );
+    }
+  } finally {
+    cleaningUp = true;
+    const cleanup = await compose('down', '--volumes');
+    cleaningUp = false;
+    canReuseImages &&= cleanup === 0;
+    exitCode = interruptionCode ?? (exitCode || cleanup);
+  }
+  return { canReuseImages, exitCode };
+}
+
+try {
+  const first = await runProject(browserProject, true);
+  process.exitCode = first.exitCode;
+  if (bothProjects && first.canReuseImages && interruptionCode === undefined) {
+    const visual = await runProject('firefox-visual', false);
+    process.exitCode ||= visual.exitCode;
   }
 } finally {
-  cleaningUp = true;
-  const cleanup = await compose('down', '--volumes');
-  process.exitCode = interruptionCode ?? (process.exitCode || cleanup);
+  process.exitCode = interruptionCode ?? process.exitCode;
   process.off('SIGINT', onInterrupt);
   process.off('SIGTERM', onTerminate);
 }

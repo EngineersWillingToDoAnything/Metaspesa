@@ -1,5 +1,4 @@
 using System.Reflection;
-using Metaspesa.Application.Abstractions.Core;
 using Metaspesa.Application.Identity;
 using Metaspesa.ArchitectureTests.Dependencies;
 using Mono.Cecil;
@@ -13,17 +12,8 @@ public class HandlerBoundaryTests {
   public void Application_DoesNotInvokeOtherUseCaseHandlers() {
     // Arrange
     Assembly assembly = typeof(LoginUser).Assembly;
-    string[] handlers = [.. assembly.GetTypes()
-      .Where(type => type.Name == "Handler")
-      .Select(DependencyAnalysis.TypeName)
-    ];
-    Type[] contractDefinitions = [
-      typeof(ICommandHandler<>),
-      typeof(ICommandHandler<,>),
-      typeof(IQueryHandler<>),
-      typeof(IQueryHandler<,>)
-    ];
-    string[] contracts = [.. contractDefinitions.Select(DependencyAnalysis.TypeName)];
+    string[] handlers = [.. UseCaseHandlers.All.Select(DependencyAnalysis.TypeName)];
+    string[] contracts = [.. UseCaseHandlers.ContractDefinitions.Select(DependencyAnalysis.TypeName)];
 
     // Act
     DependencyAnalysis.MethodUse[] violations = [.. DependencyAnalysis
@@ -40,22 +30,14 @@ public class HandlerBoundaryTests {
   [Fact]
   public void HandlerConstructors_DoNotReceiveOtherUseCaseHandlers() {
     // Arrange
-    Type[] handlers = [.. typeof(LoginUser).Assembly.GetTypes()
-      .Where(type => type.Name == "Handler")
-    ];
-    Type[] contractDefinitions = [
-      typeof(ICommandHandler<>),
-      typeof(ICommandHandler<,>),
-      typeof(IQueryHandler<>),
-      typeof(IQueryHandler<,>)
-    ];
+    Type[] handlers = UseCaseHandlers.All;
 
     // Act
     string[] violations = [.. handlers
       .SelectMany(type => type.GetConstructors())
       .SelectMany(constructor => constructor.GetParameters())
       .Where(parameter => handlers.Contains(parameter.ParameterType) ||
-        parameter.ParameterType.IsGenericType && contractDefinitions.Contains(parameter.ParameterType.GetGenericTypeDefinition()))
+        UseCaseHandlers.IsContract(parameter.ParameterType))
       .Select(parameter => $"{parameter.Member.DeclaringType}: {parameter.Name}")
     ];
 
@@ -68,10 +50,7 @@ public class HandlerBoundaryTests {
   public void HandlerFields_AreNotAssignedOutsideConstructors() {
     // Arrange
     using var module = ModuleDefinition.ReadModule(typeof(LoginUser).Assembly.Location);
-    string[] handlers = [.. module.GetTypes()
-      .Where(type => type.Name == "Handler")
-      .Select(type => type.FullName)
-    ];
+    string[] handlers = [.. UseCaseHandlers.All.Select(DependencyAnalysis.TypeName)];
 
     // Act
     string[] assignments = [.. module.GetTypes()

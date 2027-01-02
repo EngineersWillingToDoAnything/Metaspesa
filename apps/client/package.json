@@ -18,6 +18,7 @@
     "test:component": "vitest run test/component",
     "test:integration": "vitest run test/integration",
     "test:browser": "node test/browser-stack.mts",
+    "test:browser:all": "node test/browser-stack.mts --both-projects",
     "test:browser:identity": "node test/browser-stack.mts --separate-origins",
     "test:e2e": "playwright test --project=firefox-e2e",
     "test:visual": "node test/browser-stack.mts --project=firefox-visual",
