@@ -34,7 +34,7 @@ internal sealed class PostgreSqlUserRepository(
   public async Task<User?> GetUserByUsernameAsync(
     string username, CancellationToken cancellationToken = default
   ) {
-    string pattern = EscapeUsernamePattern(username);
+    string pattern = EscapeUsernamePattern(username.Trim());
     UserDbEntity? entity = await context.Users
       .AsNoTracking()
       .Include(u => u.Role)

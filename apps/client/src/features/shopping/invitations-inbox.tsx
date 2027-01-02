@@ -30,7 +30,9 @@ export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
   const [seenError, setSeenError] = useState(false);
   const [confirmation, setConfirmation] = useState<Response>();
   const [completed, setCompleted] = useState<Response>();
-  const [availableListId, setAvailableListId] = useState<string>();
+  const [pendingListIds, setPendingListIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [working, setWorking] = useState(false);
   const [actionError, setActionError] = useState('');
   const request = useRef(0);
@@ -97,30 +99,35 @@ export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
   const acceptedListId =
     completed?.action === 'accept' ? completed.invitation.listId : undefined;
   const hasAccess = Boolean(
-    acceptedListId && availableListId === acceptedListId,
+    acceptedListId && !pendingListIds.has(acceptedListId),
   );
   const acceptanceMessage =
     hasAccess && completed
       ? `Accepted · You now have access to ${completed.invitation.listName}.`
       : 'Acceptance submitted. It may take a moment for the list to become available.';
   const checkAccess = useCallback(async () => {
-    if (!acceptedListId) return;
+    if (!pendingListIds.size) return;
     const summaries = await new RestShoppingApiService()
       .getShoppingListSummaries()
       .catch(() => undefined);
-    if (summaries?.some(list => list.id === acceptedListId)) {
-      setAvailableListId(acceptedListId);
+    if (summaries?.some(list => pendingListIds.has(list.id))) {
+      setPendingListIds(current => {
+        const remaining = new Set(current);
+        for (const list of summaries) remaining.delete(list.id);
+        return remaining;
+      });
       setSummaries?.(summaries);
     }
-  }, [acceptedListId, setSummaries]);
-  useInvitationRefresh(Boolean(acceptedListId && !hasAccess), checkAccess);
+  }, [pendingListIds, setSummaries]);
+  useInvitationRefresh(pendingListIds.size > 0, checkAccess);
 
   function showInbox() {
     if (working) return;
     setOpen(true);
     setConfirmation(undefined);
-    setCompleted(undefined);
-    setAvailableListId(undefined);
+    setCompleted(current =>
+      current?.action === 'accept' ? current : undefined,
+    );
     setActionError('');
     void reload();
   }
@@ -136,6 +143,9 @@ export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
       await service.respondToInvitation(invitation.id, action);
       ++request.current;
       setConfirmation(undefined);
+      if (action === 'accept') {
+        setPendingListIds(current => new Set(current).add(invitation.listId));
+      }
       setCompleted(response);
       setInvitations(current =>
         current?.filter(item =>
@@ -171,6 +181,7 @@ export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
       <button
         aria-label={unread ? `Invitations (${unread} unread)` : 'Invitations'}
         className={styles.mail}
+        disabled={working}
         onClick={showInbox}
         title="Invitations"
         type="button"
@@ -221,7 +232,10 @@ export function InvitationsInbox({ username }: Readonly<{ username: string }>) {
                 <Link
                   className={styles.primary}
                   href={shoppingListHref(acceptedListId)}
-                  onClick={() => setOpen(false)}
+                  onClick={() => {
+                    setOpen(false);
+                    setCompleted(undefined);
+                  }}
                   prefetch={false}
                 >
                   Open list

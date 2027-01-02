@@ -1,6 +1,7 @@
 using Metaspesa.Application.Abstractions.Core;
 using Metaspesa.Application.Abstractions.Shopping;
 using Metaspesa.Domain.Shopping;
+using Metaspesa.Domain.Shopping.Errors;
 
 namespace Metaspesa.Application.Shopping;
 
@@ -15,11 +16,18 @@ public static class MarkShoppingInvitationsSeen {
     ) {
       ArgumentNullException.ThrowIfNull(command);
 
+      Guid[] invitationIds = [.. command.InvitationIds.Distinct()];
       IReadOnlyList<ShoppingListInvitation> invitations = await repository.GetAsync(
-        [.. command.InvitationIds], cancellationToken);
+        invitationIds, cancellationToken);
+      if (invitations.Count != invitationIds.Length) {
+        throw new ShoppingListInvitationNotFoundException();
+      }
 
       foreach (ShoppingListInvitation invitation in invitations) {
         invitation.MarkSeen(command.UserUid);
+      }
+
+      foreach (ShoppingListInvitation invitation in invitations) {
         await repository.SaveAsync(invitation, cancellationToken);
       }
     }

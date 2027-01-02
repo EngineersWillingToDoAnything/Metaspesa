@@ -21,6 +21,17 @@ describeIfRest('auth REST integration', () => {
     expect(response.expirationInUtc).not.toBe('');
   });
 
+  it('signs in with surrounding whitespace in an existing username', async () => {
+    const account = await registerAndLogin();
+
+    await expect(
+      registerAndLogin({
+        password: 'SecurePass1!',
+        username: `  ${account.username}  `,
+      }),
+    ).resolves.toMatchObject({ httpOnly: true });
+  });
+
   it('requires a display name at registration and persists changes to the current profile', async () => {
     const ok = 200;
     const created = 201;

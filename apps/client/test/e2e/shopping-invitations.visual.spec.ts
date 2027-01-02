@@ -1,7 +1,17 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { password, seedShoppingList } from './e2e-helpers';
+import { password, seedShoppingList, uniqueUsername } from './e2e-helpers';
+
+async function useSnapshotLabel(
+  dialog: Locator,
+  actual: string,
+  label: string,
+) {
+  await dialog.getByText(actual, { exact: true }).evaluate((element, value) => {
+    element.textContent = value;
+  }, label);
+}
 
 async function signInAs(page: Page, displayName: string, username: string) {
   const { origin } = new URL(page.url());
@@ -34,11 +44,14 @@ for (const viewport of [
     const recipientContext = await browser.newContext({ baseURL, viewport });
     const recipient = await recipientContext.newPage();
     const suffix = viewport.width === 390 ? 'mobile' : 'desktop';
-    const username = `luna_${suffix}`;
+    const ownerLabel = `alex_${suffix}`;
+    const recipientLabel = `luna_${suffix}`;
+    const ownerUsername = uniqueUsername(ownerLabel);
+    const username = uniqueUsername(recipientLabel);
 
     try {
       await page.goto('/auth/login');
-      await signInAs(page, 'Alex Lee', `alex_${suffix}`);
+      await signInAs(page, 'Alex Lee', ownerUsername);
       await recipient.goto('/auth/login');
       await signInAs(recipient, 'Luna García', username);
 
@@ -51,6 +64,8 @@ for (const viewport of [
         .fill(username);
       await share.getByRole('button', { exact: true, name: 'Invite' }).click();
       await expect(share.getByText('Pending', { exact: true })).toBeVisible();
+      await useSnapshotLabel(share, `@${ownerUsername}`, `@${ownerLabel}`);
+      await useSnapshotLabel(share, `@${username}`, `@${recipientLabel}`);
       await page.mouse.move(0, 0);
       await expect(share).toHaveScreenshot(`share-list-${viewport.width}.png`, {
         animations: 'disabled',
@@ -64,6 +79,12 @@ for (const viewport of [
       await expect(
         inbox.getByRole('article', { name: 'Weekly groceries' }),
       ).toBeVisible();
+      await useSnapshotLabel(inbox, `@${username}`, `@${recipientLabel}`);
+      await useSnapshotLabel(
+        inbox,
+        `From @${ownerUsername}`,
+        `From @${ownerLabel}`,
+      );
       await recipient.mouse.move(0, 0);
       await expect(inbox).toHaveScreenshot(
         `invitations-${viewport.width}.png`,

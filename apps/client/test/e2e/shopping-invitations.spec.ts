@@ -85,6 +85,11 @@ test('Shoppers can share a list and reconcile the inbox across sessions', async 
     await expect(inbox.getByText(/Acceptance submitted/)).toBeVisible();
     const openList = inbox.getByRole('link', { name: 'Open list' });
     await expect(openList).toHaveCount(0);
+    await inbox.getByRole('button', { name: 'Close' }).click();
+    await secondSession
+      .getByRole('button', { exact: true, name: 'Invitations' })
+      .click();
+    await expect(inbox.getByText(/Acceptance submitted/)).toBeVisible();
     await secondSession.unroute(listSummariesUrl);
     await openList.click();
     await expect(secondSession).toHaveURL(

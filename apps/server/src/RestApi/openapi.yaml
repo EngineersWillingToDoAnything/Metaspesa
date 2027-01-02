@@ -870,8 +870,11 @@ paths:
     post:
       tags:
         - Shopping
+      summary: Mark rendered shopping list invitations as seen.
+      description: All supplied IDs must identify invitations addressed to the caller. A missing or foreign ID rejects the entire request. Invitations already seen or resolved can be submitted again. Marking an invitation as seen does not change its status.
       operationId: MarkShoppingInvitationsSeen
       requestBody:
+        description: IDs of the invitations rendered to the caller.
         content:
           application/json:
             schema:
@@ -879,23 +882,29 @@ paths:
         required: true
       responses:
         '204':
-          description: No Content
+          description: The supplied invitations were marked as seen.
         '400':
-          description: Bad Request
+          description: The request body is invalid.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '401':
-          description: Unauthorized
+          description: No valid authentication credential was provided.
         '403':
-          description: Forbidden
+          description: The browser origin is disallowed or the required role is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: At least one supplied invitation is unavailable to the caller.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '500':
-          description: Internal Server Error
+          description: The operation failed unexpectedly.
           content:
             application/problem+json:
               schema:

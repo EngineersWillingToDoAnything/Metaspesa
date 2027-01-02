@@ -157,12 +157,23 @@ describeIfRest('shopping REST integration', () => {
       status: 404,
     });
 
-    await stranger.markInvitationsSeen([first.id]);
+    await expect(
+      stranger.markInvitationsSeen([first.id]),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.NotFound',
+      status: 404,
+    });
+    await expect(
+      guest.markInvitationsSeen([first.id, crypto.randomUUID()]),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.NotFound',
+      status: 404,
+    });
     expect(await guest.getInvitations()).toContainEqual(
       expect.objectContaining({ id: first.id, seen: false }),
     );
     await guest.respondToInvitation(third.id, 'decline');
-    await guest.markInvitationsSeen([third.id, first.id]);
+    await guest.markInvitationsSeen([third.id, first.id, first.id]);
     const inbox = await shoppingClient(recipient.token).getInvitations();
     expect(inbox).toEqual(
       expect.arrayContaining([
