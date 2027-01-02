@@ -13,6 +13,18 @@ Tests are split by cost and system boundary.
 
 `pnpm run test` runs unit and component tests.
 
+## REST contract changes
+
+For changes to an endpoint or its request or response types, build the REST API to regenerate its checked-in OpenAPI contract. Then regenerate the client types and typecheck. Run these commands from the repository root.
+
+```powershell
+Set-Location apps/server
+dotnet build src/RestApi/RestApi.csproj
+Set-Location ../client
+pnpm run generate-api
+pnpm run typecheck
+```
+
 ## Connected Tests
 
 - Integration: `pnpm run test:integration`
@@ -53,6 +65,13 @@ The identity smoke test serves the frontend on port 3200 and the API on port 320
 
 Use `test:browser:all` when you need both Firefox suites. It builds the images once, runs the functional suite, then starts the visual suite with the same images and a fresh seeded database. If a functional test fails, the runner still runs the visual suite after successful cleanup and reports the failure in its exit code. Each suite writes its report and traces to a subdirectory named for its Playwright project.
 
+Use two workers on constrained machines. When only tests changed, reuse images from a previous run with the same browser stack configuration. The runner still seeds a fresh database.
+
+```powershell
+pnpm run test:browser:all --workers=2
+pnpm run test:browser market-search.spec.ts --reuse-images --workers=2
+```
+
 If a forced stop leaves port 3200 occupied, find the project name in the runner output or with `docker compose ls --all`. Once you confirm that the browser run has stopped, replace `<project-name>` below with its `metaspesa-browser-tests-<pid>` project name and run this from `apps/client/`.
 
 ```powershell
@@ -69,13 +88,13 @@ $env:PLAYWRIGHT_BASE_URL = 'http://localhost:3200'
 pnpm exec playwright test --project=firefox-e2e market-search.spec.ts
 ```
 
-For Catalogue UI changes, compare the [Field Notes v9 reference views](design-references/field-notes-v9/README.md) at both viewport sizes before review. Run the visual project on Windows to compare against the checked-in Firefox baselines. When a change intentionally alters the design, add `--update-snapshots` and review the resulting images.
+For Catalogue UI changes, compare the [Field Notes v9 reference views](design-references/field-notes-v9/README.md) at both viewport sizes before review. CI compares the Linux Firefox baselines on Ubuntu 24.04. A local Windows run compares the Windows baselines. When a change intentionally alters the design, update and review the affected snapshots on both platforms with `--update-snapshots`.
 
 ```powershell
 pnpm run test:browser --project=firefox-visual critical-visual.visual.spec.ts -g 'seeded Catalogue'
 ```
 
-For Shopping detail changes, compare the rendered list with the agreed prototype revision at 390 × 844 and 1440 × 900 before review. Run the seeded screenshot comparisons on Windows so Firefox uses the checked-in Windows baselines.
+For Shopping detail changes, compare the rendered list with the agreed prototype revision at 390 × 844 and 1440 × 900 before review.
 
 ```powershell
 pnpm run test:browser --project=firefox-visual critical-visual.visual.spec.ts -g 'seeded Shopping detail'
