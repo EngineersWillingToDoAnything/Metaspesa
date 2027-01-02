@@ -107,6 +107,115 @@ async function getMarketProducts(
 }
 
 describeIfRest('shopping REST integration', () => {
+  it('grants ownership once, resolves other pending invitations and protects recipient actions', async () => {
+    const pendingInviteCount = 3;
+    const { client, listId } = await createShoppingList('Shared groceries');
+    const recipient = await registerAndLogin();
+    const outsider = await registerAndLogin();
+    const guest = shoppingClient(recipient.token);
+    const stranger = shoppingClient(outsider.token);
+
+    await expect(client.getListSharing(listId)).resolves.toMatchObject({
+      invitations: [],
+      owners: [expect.objectContaining({ displayName: 'Integration Shopper' })],
+    });
+    await expect(
+      client.inviteShopper(listId, `${recipient.username}_missing`),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.Recipient.NotFound',
+    });
+    await client.inviteShopper(listId, recipient.username.toUpperCase());
+    await client.inviteShopper(listId, recipient.username);
+    await client.inviteShopper(listId, recipient.username);
+    await expect
+      .poll(() => guest.getInvitations())
+      .toHaveLength(pendingInviteCount);
+    const [first, second, third] = await guest.getInvitations();
+    expect(first).toMatchObject({ listName: 'Shared groceries', seen: false });
+    await expect(guest.getShoppingList(listId)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(guest.getListSharing(listId)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      guest.renameShoppingList(listId, 'Denied'),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      guest.inviteShopper(listId, outsider.username),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      stranger.respondToInvitation(first.id, 'accept'),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.NotFound',
+      status: 404,
+    });
+    await expect(
+      stranger.respondToInvitation(crypto.randomUUID(), 'accept'),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.NotFound',
+      status: 404,
+    });
+
+    await expect(
+      stranger.markInvitationsSeen([first.id]),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.NotFound',
+      status: 404,
+    });
+    await expect(
+      guest.markInvitationsSeen([first.id, crypto.randomUUID()]),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.NotFound',
+      status: 404,
+    });
+    expect(await guest.getInvitations()).toContainEqual(
+      expect.objectContaining({ id: first.id, seen: false }),
+    );
+    await guest.respondToInvitation(third.id, 'decline');
+    await guest.markInvitationsSeen([third.id, first.id, first.id]);
+    const inbox = await shoppingClient(recipient.token).getInvitations();
+    expect(inbox).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: first.id, seen: true }),
+        expect.objectContaining({ id: second.id, seen: false }),
+      ]),
+    );
+    expect(await guest.getInvitations()).toHaveLength(2);
+    await guest.respondToInvitation(first.id, 'accept');
+    await expect(
+      guest.respondToInvitation(first.id, 'accept'),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.AlreadyResolved',
+      status: 409,
+    });
+    await expect.poll(() => guest.getInvitations()).toEqual([]);
+    await expect(
+      guest.respondToInvitation(second.id, 'accept'),
+    ).rejects.toMatchObject({
+      code: 'ShoppingList.Invitation.AlreadyResolved',
+      status: 409,
+    });
+    await expect
+      .poll(() => guest.getShoppingListSummaries())
+      .toContainEqual(expect.objectContaining({ id: listId }));
+    await guest.renameShoppingList(listId, 'Renamed together');
+    await guest.inviteShopper(listId, outsider.username);
+    await expect
+      .poll(async () => (await client.getListSharing(listId)).invitations)
+      .toHaveLength(pendingInviteCount + 1);
+    const sharing = await client.getListSharing(listId);
+    expect(sharing.owners).toHaveLength(2);
+    expect(
+      sharing.invitations
+        .map(invite => invite.status)
+        .sort((left, right) => left.localeCompare(right)),
+    ).toEqual(['Accepted', 'Declined', 'Pending', 'Resolved']);
+    await expect(client.getShoppingList(listId)).resolves.toMatchObject({
+      name: 'Renamed together',
+    });
+  });
+
   it('rejects shopping list reads without authentication', async () => {
     const client = new RestShoppingApiService(undefined, restApiUrl);
 

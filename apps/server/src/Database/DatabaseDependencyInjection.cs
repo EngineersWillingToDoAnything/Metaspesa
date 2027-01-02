@@ -35,6 +35,8 @@ public static class DatabaseDependencyInjection {
     services.AddScoped<IProductRepository, PostgreSqlProductRepository>();
     services.AddScoped<IObservationQuarantineRepository, PostgreSqlObservationQuarantineRepository>();
     services.AddScoped<IShoppingListRepository, PostgreSqlShoppingListRepository>();
+    services.AddScoped<IShoppingListInvitationRepository, PostgreSqlShoppingListInvitationRepository>();
+    services.AddScoped<IShoppingInvitationQueries, PostgreSqlShoppingInvitationQueries>();
     services.AddScoped<IPurchaseRepository, PostgreSqlPurchaseRepository>();
     services.AddScoped<
       IPurchasePriceSnapshotReader,

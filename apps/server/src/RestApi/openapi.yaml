@@ -132,12 +132,13 @@ paths:
       tags:
         - Identity
       summary: Sign out of the current browser.
+      description: Expires the browser session cookie. The endpoint can also clear an expired session.
       operationId: DeleteBrowserSession
       responses:
         '204':
-          description: No Content
+          description: The browser session cookie was expired.
         '403':
-          description: Forbidden
+          description: The browser origin is disallowed.
           content:
             application/problem+json:
               schema:
@@ -147,22 +148,25 @@ paths:
       tags:
         - Identity
       summary: Get the profile of the signed-in Shopper.
+      description: The response is private and is not cached.
       operationId: GetShopperProfile
       responses:
         '200':
-          description: OK
+          description: The current Shopper profile.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShopperProfile'
         '401':
-          description: Unauthorized
+          description: No valid authenticated Shopper profile was found.
     patch:
       tags:
         - Identity
       summary: Change the display name of the signed-in Shopper.
+      description: The update applies to the signed-in account.
       operationId: UpdateShopperDisplayName
       requestBody:
+        description: The requested display name.
         content:
           application/json:
             schema:
@@ -170,17 +174,17 @@ paths:
         required: true
       responses:
         '204':
-          description: No Content
+          description: The display name was saved.
         '400':
-          description: Bad Request
+          description: The request or display name is invalid.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '401':
-          description: Unauthorized
+          description: No valid authenticated Shopper was found.
         '403':
-          description: Forbidden
+          description: The browser origin is disallowed.
           content:
             application/problem+json:
               schema:
@@ -741,6 +745,270 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  '/api/v1/shopping-lists/{listId}/sharing':
+    get:
+      tags:
+        - Shopping
+      summary: Get the sharing details of a shopping list.
+      description: Only a current owner can read the roster and outgoing invitation statuses.
+      operationId: GetShoppingListSharing
+      parameters:
+        - name: listId
+          in: path
+          description: ID of the shopping list.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The owner roster and outgoing invitation statuses.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharingResponse'
+        '401':
+          description: No valid authentication credential was provided.
+        '403':
+          description: The Shopper or CatalogAdmin role is required.
+        '404':
+          description: The shopping list is unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: The operation failed unexpectedly.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  '/api/v1/shopping-lists/{listId}/invitations':
+    post:
+      tags:
+        - Shopping
+      summary: Invite a Shopper to co-own a shopping list.
+      description: Only a current owner can invite a Shopper by username. The invitation is created in the background and expires one day after the request.
+      operationId: InviteShopper
+      parameters:
+        - name: listId
+          in: path
+          description: ID of the shopping list.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        description: 'The recipient username, with an optional @ prefix.'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteRequest'
+        required: true
+      responses:
+        '202':
+          description: The request to create the invitation was queued.
+        '400':
+          description: The request body or username is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: No valid authentication credential was provided.
+        '403':
+          description: The browser origin is disallowed or the required role is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: The list is unavailable to the caller or the username was not found.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: The recipient already owns the shopping list.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: The operation failed unexpectedly.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/shopping-invitations:
+    get:
+      tags:
+        - Shopping
+      summary: Get the signed-in Shopper's pending invitations.
+      description: Returns active invitations addressed to the caller and their seen state. Reading the inbox does not mark invitations as seen.
+      operationId: GetShoppingInvitations
+      responses:
+        '200':
+          description: The caller's pending invitations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IncomingInvitation'
+        '401':
+          description: No valid authentication credential was provided.
+        '403':
+          description: The Shopper or CatalogAdmin role is required.
+        '500':
+          description: The operation failed unexpectedly.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/shopping-invitations/seen:
+    post:
+      tags:
+        - Shopping
+      summary: Mark rendered shopping list invitations as seen.
+      description: All supplied IDs must identify invitations addressed to the caller. A missing or foreign ID rejects the entire request. Invitations already seen or resolved can be submitted again. Marking an invitation as seen does not change its status.
+      operationId: MarkShoppingInvitationsSeen
+      requestBody:
+        description: IDs of the invitations rendered to the caller.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeenRequest'
+        required: true
+      responses:
+        '204':
+          description: The supplied invitations were marked as seen.
+        '400':
+          description: The request body is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: No valid authentication credential was provided.
+        '403':
+          description: The browser origin is disallowed or the required role is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: At least one supplied invitation is unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: The operation failed unexpectedly.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  '/api/v1/shopping-invitations/{invitationId}/accept':
+    post:
+      tags:
+        - Shopping
+      summary: Accept a shopping list invitation.
+      description: Only the addressed Shopper can accept. Ownership and the other pending invitations are updated in the background.
+      operationId: AcceptShoppingInvitation
+      parameters:
+        - name: invitationId
+          in: path
+          description: ID of the shopping list invitation.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: The invitation was accepted and the ownership update was queued.
+        '400':
+          description: The invitation ID is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: No valid authentication credential was provided.
+        '403':
+          description: The browser origin is disallowed or the required role is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: The invitation is unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: The invitation has expired or was already resolved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: The operation failed unexpectedly.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  '/api/v1/shopping-invitations/{invitationId}/decline':
+    post:
+      tags:
+        - Shopping
+      summary: Decline a shopping list invitation.
+      description: Only the addressed Shopper can decline. Declining resolves the selected invitation.
+      operationId: DeclineShoppingInvitation
+      parameters:
+        - name: invitationId
+          in: path
+          description: ID of the shopping list invitation.
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The invitation was declined.
+        '400':
+          description: The invitation ID is invalid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: No valid authentication credential was provided.
+        '403':
+          description: The browser origin is disallowed or the required role is missing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: The invitation is unavailable to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: The invitation has expired or was already resolved.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: The operation failed unexpectedly.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 components:
   schemas:
     AddShoppingItemsRequest:
@@ -901,6 +1169,34 @@ components:
           description: Stable shopping list ID.
           format: uuid
       description: Identifier of a newly created shopping list.
+    IncomingInvitation:
+      required:
+        - id
+        - listId
+        - listName
+        - senderUsername
+        - seen
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        listId:
+          type: string
+          format: uuid
+        listName:
+          type: string
+        senderUsername:
+          type: string
+        seen:
+          type: boolean
+    InviteRequest:
+      required:
+        - username
+      type: object
+      properties:
+        username:
+          type: string
     MarketListResponse:
       required:
         - items
@@ -945,6 +1241,20 @@ components:
           type: string
           description: 'Currency code of the price, such as EUR.'
       description: Monetary amount and currency.
+    OutgoingResponse:
+      required:
+        - id
+        - recipient
+        - status
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        recipient:
+          $ref: '#/components/schemas/SharingShopper'
+        status:
+          type: string
     ProblemDetails:
       required:
         - code
@@ -1093,6 +1403,40 @@ components:
           type: string
           format: date
       additionalProperties: false
+    SeenRequest:
+      required:
+        - invitationIds
+      type: object
+      properties:
+        invitationIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    SharingResponse:
+      required:
+        - owners
+        - invitations
+      type: object
+      properties:
+        owners:
+          type: array
+          items:
+            $ref: '#/components/schemas/SharingShopper'
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutgoingResponse'
+    SharingShopper:
+      required:
+        - username
+        - displayName
+      type: object
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
     ShopperProfile:
       required:
         - id

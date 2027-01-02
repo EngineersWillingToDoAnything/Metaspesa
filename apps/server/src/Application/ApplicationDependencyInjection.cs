@@ -40,6 +40,15 @@ public static class ApplicationDependencyInjection {
     private IServiceCollection AddShoppingUseCases() {
       services.AddScoped<GetShoppingList.Handler>();
       services.AddScoped<GetShoppingListSummaries.Handler>();
+      services.AddScoped<GetShoppingListSharing.Handler>();
+      services.AddScoped<InviteShopper.Handler>();
+      services.AddScoped<GetShoppingInvitations.Handler>();
+      services.AddScoped<MarkShoppingInvitationsSeen.Handler>();
+      services.AddScoped<AcceptShoppingInvitation.Handler>();
+      services.AddScoped<DeclineShoppingInvitation.Handler>();
+      services.AddScoped<CreateShoppingListInvitation.Handler>();
+      services.AddScoped<GrantShoppingListOwnership.Handler>();
+      services.AddScoped<ResolveOtherShoppingInvitations.Handler>();
 
       services.AddScoped<CreateShoppingList.Handler>();
       services.AddScoped<AddItemsToList.Handler>();

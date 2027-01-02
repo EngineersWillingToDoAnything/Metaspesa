@@ -13,7 +13,7 @@ namespace Metaspesa.Database.Migrations
     [DbContext(typeof(MainContext))]
     partial class MainContextModelSnapshot : ModelSnapshot
     {
-        public override string LastMigrationId => "20261230231320_AddShopperDisplayName";
+        public override string LastMigrationId => "20261231143136_AddShoppingListInvitations";
 
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
@@ -319,6 +319,52 @@ namespace Metaspesa.Database.Migrations
                             t.HasComment("Immutable purchase receipt lines. Each line references the exact market\nprice snapshot used at purchase time.");
 
                             t.HasCheckConstraint("chk_purchase_item_positive_amount", "amount > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Metaspesa.Database.Entities.ShoppingListInvitationDbEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("ListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("list_id");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_id");
+
+                    b.Property<bool>("Seen")
+                        .HasColumnType("boolean")
+                        .HasColumnName("seen");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListId");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("RecipientId", "ListId");
+
+                    b.ToTable("shopping_list_invitations", "shopping", t =>
+                        {
+                            t.HasComment("Username invitations to co-own shopping lists and their recipient inbox state");
                         });
                 });
 
@@ -628,6 +674,33 @@ namespace Metaspesa.Database.Migrations
                     b.Navigation("PriceSnapshot");
 
                     b.Navigation("Purchase");
+                });
+
+            modelBuilder.Entity("Metaspesa.Database.Entities.ShoppingListInvitationDbEntity", b =>
+                {
+                    b.HasOne("Metaspesa.Database.Entities.ShoppingListDbEntity", "List")
+                        .WithMany()
+                        .HasForeignKey("ListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Metaspesa.Database.Entities.UserDbEntity", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Metaspesa.Database.Entities.UserDbEntity", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("List");
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("Sender");
                 });
 
             modelBuilder.Entity("Metaspesa.Database.Entities.ShoppingItemDbEntity", b =>

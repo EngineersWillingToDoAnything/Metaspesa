@@ -128,6 +128,9 @@ public static class InfrastructureDependencyInjection {
       provider.GetRequiredService<InMemoryDomainEventPublisher>());
 
     services.AddScoped<IDomainEventHandler, ShoppingListCheckedOutHandler>();
+    services.AddScoped<IDomainEventHandler, CreateRequestedShoppingInvitationHandler>();
+    services.AddScoped<IDomainEventHandler, GrantAcceptedShoppingListOwnershipHandler>();
+    services.AddScoped<IDomainEventHandler, ResolveOtherShoppingInvitationsHandler>();
 
     return services.AddHostedService<DomainEventDispatcher>();
   }

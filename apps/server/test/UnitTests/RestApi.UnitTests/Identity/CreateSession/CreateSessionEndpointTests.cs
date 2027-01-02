@@ -18,7 +18,7 @@ public class CreateSessionEndpointTests {
     ) : base(repository, hasher, tokenProvider) {
       var user = User.Create("estela", "hashed", "Shopper");
       repository.GetUserByUsernameAsync(
-          Arg.Any<Username>(), TestContext.Current.CancellationToken)
+          Arg.Any<string>(), TestContext.Current.CancellationToken)
         .Returns(user);
       hasher.VerifyHash(Arg.Any<string>(), user.PasswordHash.Value).Returns(true);
       tokenProvider.GenerateToken(user).Returns(

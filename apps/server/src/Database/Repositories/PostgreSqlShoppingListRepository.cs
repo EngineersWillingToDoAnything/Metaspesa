@@ -33,18 +33,26 @@ internal class PostgreSqlShoppingListRepository(
     return entities;
   }
 
-  public async Task<ShoppingList?> GetAsync(
+  public Task<ShoppingList?> GetAsync(
     Guid ownerId, Guid listId, CancellationToken cancellationToken
+  ) => LoadAsync(ActiveList(listId).Where(list =>
+    list.Ownerships.Any(ownership => ownership.UserUid == ownerId)), cancellationToken);
+
+  public Task<ShoppingList?> GetAsync(Guid listId, CancellationToken cancellationToken) =>
+    LoadAsync(context.ShoppingLists.AsNoTracking().Where(list => list.Id == listId), cancellationToken);
+
+  private IQueryable<ShoppingListDbEntity> ActiveList(Guid listId) =>
+    context.ShoppingLists.AsNoTracking().Where(list => list.Id == listId && list.DeletedAt == null);
+
+  private static async Task<ShoppingList?> LoadAsync(
+    IQueryable<ShoppingListDbEntity> query, CancellationToken cancellationToken
   ) {
-    ShoppingListDbEntity? entity = await context.ShoppingLists
-      .AsNoTracking()
+    ShoppingListDbEntity? dbEntity = await query
       .Include(list => list.Ownerships)
       .Include(list => list.Items)
-      .Where(list => list.Id == listId && list.DeletedAt == null &&
-        list.Ownerships.Any(ownership => ownership.UserUid == ownerId))
-      .FirstOrDefaultAsync(cancellationToken);
+      .SingleOrDefaultAsync(cancellationToken);
 
-    return entity?.ToAggregate();
+    return dbEntity?.ToAggregate();
   }
 
   public async Task<bool> ExistsAsync(
@@ -81,8 +89,7 @@ internal class PostgreSqlShoppingListRepository(
       deletedStates[i] = item.DeletedAt;
     }
 
-    await using IDbContextTransaction transaction = await context.Database
-      .BeginTransactionAsync(cancellationToken);
+    await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
     await context.Database.ExecuteSqlAsync($"""
       INSERT INTO shopping.shopping_lists (
@@ -98,11 +105,8 @@ internal class PostgreSqlShoppingListRepository(
       DELETE FROM shopping.shopping_list_ownerships
       WHERE shopping_list_id = {state.Id};
 
-      INSERT INTO shopping.shopping_list_ownerships (
-        shopping_list_id, user_uid
-      )
-      SELECT {state.Id}, owner_id
-      FROM unnest({ownerIds}) AS owners(owner_id);
+      INSERT INTO shopping.shopping_list_ownerships (shopping_list_id, user_uid)
+      SELECT {state.Id}, owner_id FROM unnest({ownerIds}) AS owners(owner_id);
 
       DELETE FROM shopping.shopping_items
       WHERE shopping_list_id = {state.Id};

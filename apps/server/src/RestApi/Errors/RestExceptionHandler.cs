@@ -40,12 +40,25 @@ internal sealed partial class RestExceptionHandler(
       UnauthorizedAccessException => (
         StatusCodes.Status401Unauthorized,
         "Auth.InvalidUser", "Invalid user", "invalid-user"),
-      ShoppingListNotFoundException shopping => (
-        StatusCodes.Status404NotFound, shopping.Code,
+      ShoppingListNotFoundException => (
+        StatusCodes.Status404NotFound, "ShoppingList.NotFound",
         "Shopping list not found", "shopping-list-not-found"),
       ShoppingItemNotFoundException shopping => (
         StatusCodes.Status404NotFound, shopping.Code,
         "Shopping item not found", "shopping-item-not-found"),
+      ShoppingListInvitationSenderNotOwnerException => (
+        StatusCodes.Status404NotFound, "ShoppingList.NotFound",
+        "Shopping list not found", "shopping-list-not-found"),
+      ShoppingListInvitationNotFoundException or InvalidShoppingListInvitationRecipientException => (
+        StatusCodes.Status404NotFound, ShoppingListInvitationNotFoundException.ErrorCode,
+        ShoppingListInvitationNotFoundException.ErrorMessage, "shopping-invitation-not-found"),
+      ShoppingListInvitationRecipientNotFoundException invitation => (
+        StatusCodes.Status404NotFound, invitation.Code, invitation.Message, "shopping-invitation-recipient-not-found"),
+      ShoppingDomainException invitation when invitation is
+        ShoppingListInvitationExpiredException or
+        ShoppingListInvitationAlreadyResolvedException or
+        ShoppingListInvitationRecipientAlreadyOwnsListException => (
+        StatusCodes.Status409Conflict, invitation.Code, invitation.Message, "shopping-invitation"),
       ShoppingProductFormatNotFoundException shopping => (
         StatusCodes.Status404NotFound, shopping.Code,
         "Product format not found", "product-format-not-found"),

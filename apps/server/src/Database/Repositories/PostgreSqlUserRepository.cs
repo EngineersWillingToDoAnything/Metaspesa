@@ -11,8 +11,9 @@ internal sealed class PostgreSqlUserRepository(
   public async Task<bool> CheckUsernameExistsAsync(
     string username, CancellationToken cancellationToken = default
   ) {
+    string pattern = EscapeUsernamePattern(username.Trim());
     return await context.Users.AnyAsync(
-      u => EF.Functions.ILike(u.Username, username.Trim()),
+      u => EF.Functions.ILike(u.Username, pattern, @"\"),
       cancellationToken);
   }
 
@@ -31,13 +32,14 @@ internal sealed class PostgreSqlUserRepository(
   }
 
   public async Task<User?> GetUserByUsernameAsync(
-    Username username, CancellationToken cancellationToken = default
+    string username, CancellationToken cancellationToken = default
   ) {
+    string pattern = EscapeUsernamePattern(username.Trim());
     UserDbEntity? entity = await context.Users
       .AsNoTracking()
       .Include(u => u.Role)
       .FirstOrDefaultAsync(
-        u => EF.Functions.ILike(u.Username, username.Value), cancellationToken);
+        u => EF.Functions.ILike(u.Username, pattern, @"\"), cancellationToken);
 
     return Rehydrate(entity);
   }
@@ -62,4 +64,9 @@ internal sealed class PostgreSqlUserRepository(
       ? User.Rehydrate(new UserPrimitives(
         entity.Uid, entity.Username, entity.EncryptedPassword, (int)role, entity.DisplayName))
       : null;
+
+  private static string EscapeUsernamePattern(string username) =>
+    username.Replace(@"\", @"\\", StringComparison.Ordinal)
+      .Replace("%", @"\%", StringComparison.Ordinal)
+      .Replace("_", @"\_", StringComparison.Ordinal);
 }

@@ -26,7 +26,7 @@ public class LoginUserHandlerTest {
 
     _userRepository
       .GetUserByUsernameAsync(
-        Arg.Is<Username>(u => u.Value == query.Username),
+        query.Username,
         TestContext.Current.CancellationToken)
       .Returns((User?)null);
 
@@ -45,7 +45,7 @@ public class LoginUserHandlerTest {
 
     _userRepository
       .GetUserByUsernameAsync(
-        Arg.Is<Username>(u => u.Value == query.Username),
+        query.Username,
         TestContext.Current.CancellationToken)
       .Returns(user);
 
@@ -66,7 +66,7 @@ public class LoginUserHandlerTest {
 
     _userRepository
       .GetUserByUsernameAsync(
-        Arg.Is<Username>(u => u.Value == query.Username),
+        query.Username,
         TestContext.Current.CancellationToken)
       .Returns(user);
 
@@ -88,7 +88,7 @@ public class LoginUserHandlerTest {
 
     _userRepository
       .GetUserByUsernameAsync(
-        Arg.Is<Username>(u => u.Value == query.Username),
+        query.Username,
         TestContext.Current.CancellationToken)
       .Returns(user);
 
@@ -112,7 +112,7 @@ public class LoginUserHandlerTest {
 
     _userRepository
       .GetUserByUsernameAsync(
-        Arg.Is<Username>(u => u.Value == query.Username),
+        query.Username,
         TestContext.Current.CancellationToken)
       .Returns(user);
 

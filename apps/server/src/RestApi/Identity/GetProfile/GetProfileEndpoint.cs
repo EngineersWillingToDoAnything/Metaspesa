@@ -8,13 +8,19 @@ internal static class GetProfileEndpoint {
   public static void MapGetProfileEndpoint(this IEndpointRouteBuilder endpoints) {
     endpoints.MapGet("/profile", ReadAsync)
       .WithName("GetShopperProfile")
-      .WithSummary("Get the profile of the signed-in Shopper.")
       .Produces<ShopperProfile>()
       .Produces(StatusCodes.Status401Unauthorized)
       .RequireAuthorization();
   }
 
-  private static async Task<IResult> ReadAsync(
+  /// <summary>Get the profile of the signed-in Shopper.</summary>
+  /// <remarks>The response is private and is not cached.</remarks>
+  /// <param name="context">Authenticated request context.</param>
+  /// <param name="handler">Shopper profile query handler.</param>
+  /// <param name="cancellationToken">Request cancellation token.</param>
+  /// <response code="200">The current Shopper profile.</response>
+  /// <response code="401">No valid authenticated Shopper profile was found.</response>
+  internal static async Task<IResult> ReadAsync(
     HttpContext context, GetShopperProfile.Handler handler, CancellationToken cancellationToken
   ) {
     context.Response.Headers.CacheControl = "no-store";

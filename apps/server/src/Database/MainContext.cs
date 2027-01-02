@@ -12,6 +12,7 @@ internal class MainContext(
   public DbSet<ShoppingListDbEntity> ShoppingLists { get; set; } = null!;
   public DbSet<ShoppingItemDbEntity> ShoppingItems { get; set; } = null!;
   public DbSet<ShoppingListOwnershipDbEntity> ShoppingListOwnerships { get; set; } = null!;
+  public DbSet<ShoppingListInvitationDbEntity> ShoppingInvitations { get; set; } = null!;
   public DbSet<PurchaseDbEntity> Purchases { get; set; } = null!;
   public DbSet<PurchaseItemDbEntity> PurchaseItems { get; set; } = null!;
 
