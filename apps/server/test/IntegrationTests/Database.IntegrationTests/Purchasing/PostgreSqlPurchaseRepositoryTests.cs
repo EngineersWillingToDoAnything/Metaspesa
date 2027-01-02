@@ -106,7 +106,7 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
     var userRepository = new PostgreSqlUserRepository(_context);
     await userRepository.SaveAsync(buyer, TestContext.Current.CancellationToken);
 
-    var list = ShoppingList.Create(buyer.Id.Value, "Weekly");
+    var list = ShoppingList.Create(new CreateShoppingListParams(buyer.Id.Value, "Weekly", "cart", "green"));
     var listRepository = new PostgreSqlShoppingListRepository(_context);
     await listRepository.SaveAsync(list, TestContext.Current.CancellationToken);
 
@@ -171,6 +171,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -221,6 +223,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -271,6 +275,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -321,6 +327,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -371,6 +379,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -421,6 +431,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -471,6 +483,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -522,6 +536,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -579,6 +595,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -634,6 +652,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -689,6 +709,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -753,6 +775,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -803,6 +827,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -859,6 +885,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -947,6 +975,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -1003,6 +1033,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -1060,6 +1092,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -1114,6 +1148,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -1169,6 +1205,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });
@@ -1221,6 +1259,8 @@ public class PostgreSqlPurchaseRepositoryTests : IAsyncLifetime {
       RoleId = UserRoleIds.Shopper,
     });
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = listId, Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = buyerId }],
     });

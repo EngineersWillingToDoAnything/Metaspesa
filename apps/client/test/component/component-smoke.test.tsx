@@ -9,6 +9,13 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const privateCart = {
+  coOwnerLabels: [] as string[],
+  color: 'green',
+  icon: 'cart',
+  itemCount: 0,
+} as const;
+
 describe('component smoke tests', () => {
   it('renders an empty product grid state', () => {
     const markup = renderToStaticMarkup(
@@ -54,7 +61,9 @@ describe('component smoke tests', () => {
               },
             ],
           }}
-          initialShoppingListSummaries={[{ id: '7', name: 'Groceries' }]}
+          initialShoppingListSummaries={[
+            { ...privateCart, id: '7', name: 'Groceries' },
+          ]}
           initialSelectedListId="7"
         />
       </ToastProvider>,

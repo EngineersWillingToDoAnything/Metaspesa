@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import type { ProductPageResponse } from '@/infrastructure/openapi_generated/types.gen';
+import { defaultShoppingListAppearance } from '@/lib/shopping-list-contracts';
 
 export const password = 'SecurePass1!';
 export const milkName = 'Integration Milk 1L';
@@ -47,7 +48,7 @@ export async function registerAndLogin(page: Page) {
 
 export async function createShoppingList(page: Page, name: string) {
   const response = await page.request.post('/api/v1/shopping-lists', {
-    data: { name },
+    data: { name, ...defaultShoppingListAppearance },
     headers: { Origin: new URL(page.url()).origin },
   });
   expect(response.ok()).toBe(true);

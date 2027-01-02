@@ -7,7 +7,7 @@ public static class ShoppingListDbEntityTest {
   [Fact]
   public static void ToAggregate_MapsListOwnershipAndItems() {
     // Arrange
-    var expected = ShoppingList.Create(Guid.CreateVersion7(), "Weekly");
+    var expected = ShoppingList.Create(new CreateShoppingListParams(Guid.CreateVersion7(), "Weekly", "cart", "green"));
     var active = new AddItemsParams(Guid.CreateVersion7(), 2, true);
     var removed = new AddItemsParams(Guid.CreateVersion7(), 3, false);
     expected.AddItems([active, removed]);
@@ -17,6 +17,8 @@ public static class ShoppingListDbEntityTest {
     var entity = new ShoppingListDbEntity {
       Id = persisted.Id,
       Name = persisted.Name,
+      Icon = persisted.Icon,
+      Color = persisted.Color,
       DeletedAt = persisted.DeletedAt,
       Ownerships = [.. persisted.OwnerIds.Select(ownerId => new ShoppingListOwnershipDbEntity {
         ShoppingListId = persisted.Id, UserUid = ownerId,

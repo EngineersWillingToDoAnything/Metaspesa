@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest';
 
 import RestShoppingApiService from '@/infrastructure/rest-shopping-api-service';
-import type { ProductMessage } from '@/lib/shopping-list-contracts';
+import {
+  defaultShoppingListAppearance,
+  type ProductMessage,
+} from '@/lib/shopping-list-contracts';
 
 import {
   describeIfRest,
@@ -12,16 +15,23 @@ import {
 
 const badRequestStatus = 400;
 const noContentStatus = 204;
-const invalidListNames = [{}, { name: null }, { name: '' }, { name: ' \t\n ' }];
 
 async function expectInvalidListNames(
   token: string,
   path: string,
   method: 'POST' | 'PATCH',
 ) {
-  for (const data of invalidListNames) {
+  const invalidListNames = [{ name: '' }, { name: ' \t\n ' }];
+  const requests =
+    method === 'POST'
+      ? [{}, { name: null }, ...invalidListNames]
+      : invalidListNames;
+  for (const data of requests) {
     const response = await fetch(`${restApiUrl}${path}`, {
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        ...(method === 'POST' ? defaultShoppingListAppearance : {}),
+        ...data,
+      }),
       headers: {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
@@ -48,7 +58,10 @@ function shoppingClient(token: string): RestShoppingApiService {
 async function createShoppingList(name: string) {
   const { token } = await registerAndLogin();
   const client = shoppingClient(token);
-  const listId = await client.createShoppingList(name);
+  const listId = await client.createShoppingList(
+    name,
+    defaultShoppingListAppearance,
+  );
   return { client, listId, token };
 }
 
@@ -114,6 +127,10 @@ describeIfRest('shopping REST integration', () => {
     const outsider = await registerAndLogin();
     const guest = shoppingClient(recipient.token);
     const stranger = shoppingClient(outsider.token);
+    const privateListId = await guest.createShoppingList(
+      'Shared groceries',
+      defaultShoppingListAppearance,
+    );
 
     await expect(client.getListSharing(listId)).resolves.toMatchObject({
       invitations: [],
@@ -139,7 +156,7 @@ describeIfRest('shopping REST integration', () => {
       status: 404,
     });
     await expect(
-      guest.renameShoppingList(listId, 'Denied'),
+      guest.updateShoppingList(listId, { color: 'blue' }),
     ).rejects.toMatchObject({ status: 404 });
     await expect(
       guest.inviteShopper(listId, outsider.username),
@@ -199,7 +216,31 @@ describeIfRest('shopping REST integration', () => {
     await expect
       .poll(() => guest.getShoppingListSummaries())
       .toContainEqual(expect.objectContaining({ id: listId }));
-    await guest.renameShoppingList(listId, 'Renamed together');
+    await expect(guest.getShoppingListSummaries()).resolves.toEqual(
+      expect.arrayContaining([
+        {
+          coOwnerLabels: [],
+          color: 'green',
+          icon: 'cart',
+          id: privateListId,
+          itemCount: 0,
+          name: 'Shared groceries',
+        },
+        {
+          coOwnerLabels: ['Integration Shopper'],
+          color: 'green',
+          icon: 'cart',
+          id: listId,
+          itemCount: 0,
+          name: 'Shared groceries',
+        },
+      ]),
+    );
+    await guest.updateShoppingList(listId, {
+      color: 'purple',
+      icon: 'bag',
+    });
+    await guest.updateShoppingList(listId, { name: 'Renamed together' });
     await guest.inviteShopper(listId, outsider.username);
     await expect
       .poll(async () => (await client.getListSharing(listId)).invitations)
@@ -214,6 +255,16 @@ describeIfRest('shopping REST integration', () => {
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
       name: 'Renamed together',
     });
+    for (const owner of [client, guest]) {
+      await expect(owner.getShoppingListSummaries()).resolves.toContainEqual({
+        coOwnerLabels: ['Integration Shopper'],
+        color: 'purple',
+        icon: 'bag',
+        id: listId,
+        itemCount: 0,
+        name: 'Renamed together',
+      });
+    }
   });
 
   it('rejects shopping list reads without authentication', async () => {
@@ -238,15 +289,22 @@ describeIfRest('shopping REST integration', () => {
       name: 'Weekly',
     });
     await expect(client.getShoppingListSummaries()).resolves.toContainEqual({
+      coOwnerLabels: [],
+      color: 'green',
+      icon: 'cart',
       id: listId,
+      itemCount: 0,
       name: 'Weekly',
     });
   });
 
-  it('rejects missing, null and blank renames and preserves the saved name', async () => {
+  it('rejects a supplied blank name and preserves the saved name', async () => {
     const { token } = await registerAndLogin();
     const client = shoppingClient(token);
-    const listId = await client.createShoppingList('Weekly');
+    const listId = await client.createShoppingList(
+      'Weekly',
+      defaultShoppingListAppearance,
+    );
 
     await expectInvalidListNames(token, `/shopping-lists/${listId}`, 'PATCH');
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
@@ -259,11 +317,108 @@ describeIfRest('shopping REST integration', () => {
     const client = shoppingClient(token);
 
     await expect(
-      client.renameShoppingList(crypto.randomUUID(), ''),
+      client.updateShoppingList(crypto.randomUUID(), { name: '' }),
     ).rejects.toMatchObject({
       code: 'ShoppingList.NotFound',
       status: 404,
     });
+  });
+
+  it('returns the appearance supplied at creation', async () => {
+    // Arrange
+    const { token } = await registerAndLogin();
+    const client = shoppingClient(token);
+    const appearance = { color: 'orange', icon: 'pin' } as const;
+
+    // Act
+    const listId = await client.createShoppingList('Weekly', appearance);
+
+    // Assert
+    await expect(client.getShoppingListSummaries()).resolves.toContainEqual(
+      expect.objectContaining({ ...appearance, id: listId }),
+    );
+  });
+
+  it.each([
+    {
+      appearance: { icon: 'star' },
+      code: 'ShoppingList.Icon.Invalid',
+      method: 'POST',
+    },
+    {
+      appearance: { color: 'red' },
+      code: 'ShoppingList.Color.Invalid',
+      method: 'POST',
+    },
+    {
+      appearance: { icon: 'star' },
+      code: 'ShoppingList.Icon.Invalid',
+      method: 'PATCH',
+    },
+    {
+      appearance: { color: 'red' },
+      code: 'ShoppingList.Color.Invalid',
+      method: 'PATCH',
+    },
+  ] as const)(
+    'rejects $code on $method',
+    async ({ appearance, code, method }) => {
+      // Arrange
+      const { token } = await registerAndLogin();
+      const path =
+        method === 'POST'
+          ? '/shopping-lists'
+          : `/shopping-lists/${await shoppingClient(token).createShoppingList(
+              'Weekly',
+              defaultShoppingListAppearance,
+            )}`;
+
+      // Act
+      const response = await fetch(restApiUrl + path, {
+        body: JSON.stringify({
+          ...defaultShoppingListAppearance,
+          name: 'Weekly',
+          ...appearance,
+        }),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Origin: 'http://localhost:3000',
+        },
+        method,
+      });
+
+      // Assert
+      expect({
+        problem: await response.json(),
+        status: response.status,
+      }).toMatchObject({
+        problem: { code },
+        status: badRequestStatus,
+      });
+    },
+  );
+
+  it.each([
+    { appearance: { color: 'green' }, missing: 'icon' },
+    { appearance: { icon: 'cart' }, missing: 'color' },
+  ])('requires $missing when creating a list', async ({ appearance }) => {
+    // Arrange
+    const { token } = await registerAndLogin();
+
+    // Act
+    const response = await fetch(`${restApiUrl}/shopping-lists`, {
+      body: JSON.stringify({ name: 'Weekly', ...appearance }),
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost:3000',
+      },
+      method: 'POST',
+    });
+
+    // Assert
+    expect(response.status).toBe(badRequestStatus);
   });
 
   it('adds one unchecked package and returns both IDs in list detail', async () => {
@@ -329,12 +484,22 @@ describeIfRest('shopping REST integration', () => {
     if (!removedItem) {
       throw new Error('Added shopping item was not returned.');
     }
+    await client.updateItem(listId, removedItem.shoppingItemId, {
+      amount: 4,
+      checked: true,
+    });
+    await expect(client.getShoppingListSummaries()).resolves.toContainEqual(
+      expect.objectContaining({ id: listId, itemCount: 2 }),
+    );
 
     await client.removeItem(listId, removedItem.shoppingItemId);
 
     await expect(client.getShoppingList(listId)).resolves.toMatchObject({
       products: [{ name: retainedProduct.name }],
     });
+    await expect(client.getShoppingListSummaries()).resolves.toContainEqual(
+      expect.objectContaining({ id: listId, itemCount: 1 }),
+    );
   });
 
   it('checks out checked items and clears their checked state', async () => {

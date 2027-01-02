@@ -2,20 +2,22 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from 'react';
 
+import { ShoppingListClient } from '@/lib/shopping-list';
 import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
 
 type SummaryState = ShoppingListSummaryMessage[] | undefined;
 const RailListSummaries = createContext<{
   summaries: SummaryState;
-  setSummaries: Dispatch<SetStateAction<SummaryState>>;
+  refresh: () => Promise<SummaryState>;
 } | null>(null);
 
 export function RailListSummariesProvider({
@@ -26,7 +28,36 @@ export function RailListSummariesProvider({
   initialSummaries: SummaryState;
 }>) {
   const [summaries, setSummaries] = useState(initialSummaries);
-  const value = useMemo(() => ({ setSummaries, summaries }), [summaries]);
+  const [client] = useState(() => new ShoppingListClient());
+  const latestRequest = useRef(0);
+  const refresh = useCallback(async () => {
+    const request = ++latestRequest.current;
+    try {
+      const lists = await client.getShoppingListSummaries({
+        recoverSession: false,
+      });
+      if (request === latestRequest.current) {
+        setSummaries(lists);
+        return lists;
+      }
+    } catch {
+      // Keep the last successfully loaded collection.
+    }
+  }, [client]);
+
+  useEffect(() => {
+    function foreground() {
+      if (document.visibilityState === 'visible') void refresh();
+    }
+    window.addEventListener('focus', foreground);
+    document.addEventListener('visibilitychange', foreground);
+    return () => {
+      window.removeEventListener('focus', foreground);
+      document.removeEventListener('visibilitychange', foreground);
+    };
+  }, [refresh]);
+
+  const value = useMemo(() => ({ refresh, summaries }), [refresh, summaries]);
   return (
     <RailListSummaries.Provider value={value}>
       {children}

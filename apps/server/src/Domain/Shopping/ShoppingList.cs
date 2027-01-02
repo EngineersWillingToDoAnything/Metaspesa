@@ -9,7 +9,7 @@ namespace Metaspesa.Domain.Shopping;
 public record AddItemsParams(Guid ProductFormatUid, int Amount, bool IsChecked);
 
 public sealed class ShoppingList : AggregateRoot {
-  private ShoppingListName _name;
+  private ShoppingListAppearance _appearance;
   private readonly DateTime? _deletedAt;
   private readonly List<UserId> _ownerIds;
   private readonly List<ShoppingItem> _items;
@@ -18,36 +18,37 @@ public sealed class ShoppingList : AggregateRoot {
 
   private ShoppingList(
     ShoppingListId id,
+    ShoppingListAppearance appearance,
     IEnumerable<UserId> ownerIds,
-    ShoppingListName name,
-    IEnumerable<ShoppingItem>? items,
+    IEnumerable<ShoppingItem> items,
     DateTime? deletedAt
   ) : base() {
     Id = id;
     _ownerIds = [.. ownerIds];
-    _name = name;
+    _appearance = appearance;
     _deletedAt = deletedAt;
-    _items = items?.ToList() ?? [];
+    _items = [.. items];
   }
 
-  public static ShoppingList Create(
-    Guid primitiveOwnerId,
-    string primitiveName
-  ) {
-    var id = ShoppingListId.Create(Uid.Create());
-    var ownerId = UserId.Create(primitiveOwnerId);
-    var name = ShoppingListName.Create(primitiveName);
+  public static ShoppingList Create(CreateShoppingListParams details) {
+    ArgumentNullException.ThrowIfNull(details);
 
-    return new ShoppingList(id, [ownerId], name, [], null);
+    var id = ShoppingListId.Create(Uid.Create());
+    var ownerId = UserId.Create(details.OwnerId);
+    var appearance = ShoppingListAppearance.Create(
+      details.Name, details.Icon, details.Color);
+    return new ShoppingList(id, appearance, [ownerId], [], null);
   }
 
   public static ShoppingList Rehydrate(ShoppingListPrimitives primitives) {
     ArgumentNullException.ThrowIfNull(primitives);
 
+    var appearance = ShoppingListAppearance.Rehydrate(
+        primitives.Name, primitives.Icon, primitives.Color);
     return new ShoppingList(
       new ShoppingListId(primitives.Id),
+      appearance,
       primitives.OwnerIds.Select(id => new UserId(id)),
-      new ShoppingListName(primitives.Name),
       primitives.Items.Select(ShoppingItem.Rehydrate),
       primitives.DeletedAt);
   }
@@ -59,11 +60,18 @@ public sealed class ShoppingList : AggregateRoot {
     ];
 
     return new ShoppingListPrimitives(
-      Id.Value, _name.Value, _deletedAt, ownerIds, items);
+      Id.Value,
+      _appearance.Name.Value,
+      _appearance.Icon.Value,
+      _appearance.Color.Value,
+      _deletedAt,
+      ownerIds,
+      items);
   }
 
-  public void Update(string name) {
-    _name = ShoppingListName.Create(name);
+  public void Update(UpdateShoppingListParams changes) {
+    ArgumentNullException.ThrowIfNull(changes);
+    _appearance = _appearance.Update(changes);
   }
 
   public void Invite(Guid senderId, Guid recipientId, DateTimeOffset sentAt) {
@@ -171,7 +179,10 @@ public sealed class ShoppingList : AggregateRoot {
     }
   }
 
-  public bool IsNamed(string name) => _name.Value == name;
+  public bool HasAppearance(string icon, string color) =>
+    _appearance.Icon.Value == icon && _appearance.Color.Value == color;
+
+  public bool IsNamed(string name) => _appearance.Name.Value == name;
 
   public bool IsOwnedBy(Guid ownerId) {
     return _ownerIds.Any(owner => owner.Value == ownerId);
@@ -202,6 +213,8 @@ public sealed class ShoppingList : AggregateRoot {
 public sealed record ShoppingListPrimitives(
   Guid Id,
   string Name,
+  string Icon,
+  string Color,
   DateTime? DeletedAt,
   ImmutableArray<Guid> OwnerIds,
   ImmutableArray<ShoppingItemPrimitives> Items

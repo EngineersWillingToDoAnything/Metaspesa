@@ -3,6 +3,7 @@
 import type { ShoppingListTabViewModel } from '@/lib/shopping-list';
 import { shoppingListHref } from '@/lib/shopping-list/selection';
 
+import { useRailListSummaries } from './rail-list-summaries';
 import { ShoppingIcon } from './shopping-icon';
 
 import styles from './shopping.module.css';
@@ -16,8 +17,32 @@ function ListChoice({
   onSelect: (id: string) => void;
   tab: ShoppingListTabViewModel;
 }>) {
-  const { active, id, label } = tab;
+  const { active, id, label, reference } = tab;
+  const descriptionId = useId();
   if (!id) return null;
+  const accessibleName = reference ? `${label}, reference ${reference}` : label;
+  const description = `${tab.ownershipLabel} · ${tab.itemCountLabel}`;
+  const content = (
+    <>
+      <span
+        className={styles.listStamp}
+        data-color={tab.color}
+        data-icon={tab.icon}
+      >
+        <ShoppingIcon kind={tab.icon} />
+      </span>
+      <span className={styles.choiceText}>
+        <span>
+          {label}
+          {reference ? (
+            <small className={styles.listReference}>#{reference}</small>
+          ) : null}
+        </span>
+        <small className={styles.choiceMeta}>{tab.ownershipLabel}</small>
+      </span>
+      <span className={styles.choiceCount}>{tab.itemCount}</span>
+    </>
+  );
 
   function followList(event: MouseEvent<HTMLAnchorElement>, listId: string) {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
@@ -32,22 +57,29 @@ function ListChoice({
       {asButton ? (
         <button
           aria-current={active ? 'true' : undefined}
+          aria-label={accessibleName}
+          aria-describedby={descriptionId}
           className={styles.choice}
           type="button"
           onClick={() => onSelect(id)}
         >
-          {label}
+          {content}
         </button>
       ) : (
         <a
           aria-current={active ? 'page' : undefined}
+          aria-label={accessibleName}
+          aria-describedby={descriptionId}
           className={styles.choice}
           href={shoppingListHref(id)}
           onClick={event => followList(event, id)}
         >
-          {label}
+          {content}
         </a>
       )}
+      <span className="sr-only" id={descriptionId}>
+        {description}
+      </span>
     </li>
   );
 }
@@ -96,6 +128,8 @@ export function ListSwitcher({
   const trigger = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const isCatalogue = variant === 'catalogue';
+  const active = tabs.find(tab => tab.active);
+  const refresh = useRailListSummaries()?.refresh;
 
   function closeChoices() {
     setIsOpen(false);
@@ -145,17 +179,27 @@ export function ListSwitcher({
         isCatalogue ? styles.trigger : `${styles.trigger} ${styles.listTrigger}`
       }
       type="button"
-      onClick={() => setIsOpen(open => !open)}
+      onClick={() => {
+        if (!isOpen) void refresh?.();
+        setIsOpen(!isOpen);
+      }}
     >
-      {tabs.length > 0 && (
-        <span className={styles.listStamp}>
-          <ShoppingIcon kind="list" />
+      {active ? (
+        <span
+          className={styles.listStamp}
+          data-color={active.color}
+          data-icon={active.icon}
+        >
+          <ShoppingIcon kind={active.icon} />
         </span>
-      )}
+      ) : null}
       <span
         className={isCatalogue ? styles.catalogueListName : styles.highlight}
       >
         {label}
+        {active?.reference ? (
+          <small className={styles.listReference}>#{active.reference}</small>
+        ) : null}
       </span>
       <span aria-hidden="true" className={styles.chevron} />
     </button>

@@ -1,4 +1,5 @@
 import type {
+  ShoppingListSummaryResponse,
   ShoppingMoneyResponse,
   ShoppingQuantityResponse,
 } from '@/infrastructure/openapi_generated/types.gen';
@@ -32,16 +33,35 @@ export interface ShoppingListMessage {
   name: string;
 }
 
-export interface ShoppingListSummaryMessage {
-  id: string;
-  name: string;
-}
+export const shoppingListIcons = ['home', 'pin', 'bag', 'cart'] as const;
+export const shoppingListColors = [
+  'green',
+  'blue',
+  'orange',
+  'purple',
+] as const;
+
+export type ShoppingListAppearance = {
+  icon: (typeof shoppingListIcons)[number];
+  color: (typeof shoppingListColors)[number];
+};
+
+export type ShoppingListSummaryMessage = Omit<
+  ShoppingListSummaryResponse,
+  keyof ShoppingListAppearance
+> &
+  ShoppingListAppearance;
+
+export const defaultShoppingListAppearance = {
+  color: 'green',
+  icon: 'cart',
+} as const satisfies ShoppingListAppearance;
 
 export interface ShoppingItemUpdateMessage {
   amount?: number;
   checked?: boolean;
 }
 
-export interface ShoppingListUpdateMessage {
+export interface ShoppingListUpdateMessage extends Partial<ShoppingListAppearance> {
   name?: string;
 }

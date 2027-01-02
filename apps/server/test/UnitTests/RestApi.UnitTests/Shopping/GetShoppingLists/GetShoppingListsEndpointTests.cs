@@ -24,10 +24,10 @@ public static class GetShoppingListsEndpointTests {
   }
 
   [Fact]
-  public static async Task List_ReturnsListNamesAndIds() {
+  public static async Task List_ReturnsEnrichedSummaries() {
     // Arrange
-    var namedList = new Response("Weekly", Guid.CreateVersion7());
-    var anotherList = new Response("Pantry", Guid.CreateVersion7());
+    var namedList = new Response("Weekly", Guid.CreateVersion7(), "bag", "purple", 2, ["Alex"]);
+    var anotherList = new Response("Pantry", Guid.CreateVersion7(), "cart", "green", 0, []);
     IShoppingListRepository repository = Substitute.For<IShoppingListRepository>();
     repository.GetByOwnerAsync(OwnerUid,
       TestContext.Current.CancellationToken).Returns([
@@ -43,8 +43,8 @@ public static class GetShoppingListsEndpointTests {
 
     // Assert
     Assert.Equal([
-      new ShoppingListSummaryResponse(namedList.Id, "Weekly"),
-      new ShoppingListSummaryResponse(anotherList.Id, "Pantry"),
+      new ShoppingListSummaryResponse(namedList.Id, "Weekly", "bag", "purple", 2, namedList.CoOwnerLabels),
+      new ShoppingListSummaryResponse(anotherList.Id, "Pantry", "cart", "green", 0, anotherList.CoOwnerLabels),
     ], Assert.IsType<Ok<ShoppingListCollectionResponse>>(result).Value!.Items);
   }
 

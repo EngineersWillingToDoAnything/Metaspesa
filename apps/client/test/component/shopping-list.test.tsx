@@ -5,6 +5,13 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const privateCart = {
+  coOwnerLabels: [] as string[],
+  color: 'green',
+  icon: 'cart',
+  itemCount: 0,
+} as const;
+
 const httpStatus = {
   conflict: 409,
   created: 201,
@@ -71,8 +78,10 @@ function renderShoppingList(includePantry = false, seedListId = listId) {
           ],
         }}
         initialShoppingListSummaries={[
-          { id: seedListId, name: 'Groceries' },
-          ...(includePantry ? [{ id: pantryListId, name: 'Pantry' }] : []),
+          { ...privateCart, id: seedListId, name: 'Groceries' },
+          ...(includePantry
+            ? [{ ...privateCart, id: pantryListId, name: 'Pantry' }]
+            : []),
         ]}
       />
     </ToastProvider>,
@@ -224,7 +233,7 @@ describe('shopping list component', () => {
               brand: 'Brand',
               checked: false,
               id: breadItemId,
-              market: { id: milkItemId, name: 'Market' },
+              market: { ...privateCart, id: milkItemId, name: 'Market' },
               productFormatId: breadItemId,
               productName: 'Bread',
               quantity: { amount: 1, unit: 'unit' },
@@ -356,7 +365,10 @@ describe('shopping list component', () => {
     expect(location.search).toBe(`?listId=${pantryListId}`);
     expect(fetcher).toHaveBeenCalledWith(
       expect.stringMatching(/\/shopping-lists$/),
-      expect.objectContaining({ body: '{"name":"Pantry"}', method: 'POST' }),
+      expect.objectContaining({
+        body: '{"name":"Pantry","color":"green","icon":"cart"}',
+        method: 'POST',
+      }),
     );
   });
 
@@ -506,8 +518,8 @@ describe('shopping list component', () => {
             products: [],
           }}
           initialShoppingListSummaries={[
-            { id: pantryListId, name: 'Cupboard' },
-            { id: listId, name: 'Groceries' },
+            { ...privateCart, id: pantryListId, name: 'Cupboard' },
+            { ...privateCart, id: listId, name: 'Groceries' },
           ]}
         />
       </ToastProvider>,
@@ -580,7 +592,7 @@ describe('shopping list component', () => {
             brand: 'Brand',
             checked: false,
             id: milkItemId,
-            market: { id: breadItemId, name: 'Market' },
+            market: { ...privateCart, id: breadItemId, name: 'Market' },
             productFormatId: milkItemId,
             productName: 'Milk',
             quantity: { amount: 1, unit: 'l' },

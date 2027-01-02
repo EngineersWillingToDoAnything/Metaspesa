@@ -1,12 +1,11 @@
 using Metaspesa.Application.Abstractions.Core;
 using Metaspesa.Application.Abstractions.Shopping;
 using Metaspesa.Domain.Shopping;
-using Metaspesa.Domain.Shopping.Errors;
 
 namespace Metaspesa.Application.Shopping;
 
 public static class CreateShoppingList {
-  public record Command(Guid UserUid, string ShoppingListName);
+  public record Command(CreateShoppingListParams Details);
 
   public class Handler(
     IShoppingListRepository repository
@@ -16,14 +15,7 @@ public static class CreateShoppingList {
     ) {
       ArgumentNullException.ThrowIfNull(command);
 
-      Guid ownerId = command.UserUid;
-      string name = command.ShoppingListName;
-
-      if (await repository.ExistsAsync(ownerId, name, cancellationToken)) {
-        throw new ShoppingListAlreadyExistsException(ownerId, name);
-      }
-
-      var shoppingList = ShoppingList.Create(ownerId, name);
+      var shoppingList = ShoppingList.Create(command.Details);
       await repository.SaveAsync(shoppingList, cancellationToken);
 
       return shoppingList.Id.Value;

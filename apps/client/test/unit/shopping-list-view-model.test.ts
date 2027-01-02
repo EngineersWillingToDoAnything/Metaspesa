@@ -6,6 +6,13 @@ import {
   ShoppingListViewModel,
 } from '@/lib/shopping-list';
 
+const privateCart = {
+  coOwnerLabels: [] as string[],
+  color: 'green',
+  icon: 'cart',
+  itemCount: 0,
+} as const;
+
 describe('ShoppingListViewModel', () => {
   it('creates an empty named list view model', () => {
     const viewModel = new ShoppingListViewModel({
@@ -82,8 +89,8 @@ describe('ShoppingListViewModel', () => {
 describe('ShoppingListTabsViewModel', () => {
   it('creates one tab per shopping list summary', () => {
     const viewModel = new ShoppingListTabsViewModel([
-      { id: '8', name: 'Pantry' },
-      { id: '7', name: 'Groceries' },
+      { ...privateCart, id: '8', name: 'Pantry' },
+      { ...privateCart, id: '7', name: 'Groceries' },
     ]);
 
     expect(viewModel.tabs).toHaveLength(2);
@@ -91,7 +98,7 @@ describe('ShoppingListTabsViewModel', () => {
 
   it('formats named list tab label', () => {
     const viewModel = new ShoppingListTabsViewModel([
-      { id: '7', name: 'Groceries' },
+      { ...privateCart, id: '7', name: 'Groceries' },
     ]);
 
     expect(viewModel.tabs[0].label).toBe('Groceries');
@@ -99,7 +106,7 @@ describe('ShoppingListTabsViewModel', () => {
 
   it('marks the selected named tab active', () => {
     const viewModel = new ShoppingListTabsViewModel(
-      [{ id: '7', name: 'Groceries' }],
+      [{ ...privateCart, id: '7', name: 'Groceries' }],
       '7',
     );
 
@@ -115,9 +122,9 @@ describe('ShoppingListTabsViewModel', () => {
   it('sorts tabs alphabetically', () => {
     const viewModel = new ShoppingListTabsViewModel(
       [
-        { id: '7', name: 'Vegetables' },
-        { id: '8', name: 'Fruits' },
-        { id: '9', name: 'Dairy' },
+        { ...privateCart, id: '7', name: 'Vegetables' },
+        { ...privateCart, id: '8', name: 'Fruits' },
+        { ...privateCart, id: '9', name: 'Dairy' },
       ],
       undefined,
     );

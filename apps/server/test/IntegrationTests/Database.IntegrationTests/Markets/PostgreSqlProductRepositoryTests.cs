@@ -858,6 +858,8 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     Product aggregate = (await _productRepository.GetByIdAsync(product.Id, TestContext.Current.CancellationToken))!;
     Guid formatId = await ReadStoredFormatIdAsync(product);
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = Guid.CreateVersion7(), Name = "Weekly",
       Items = [new ShoppingItemDbEntity { Id = Guid.CreateVersion7(), ProductFormatId = formatId, Amount = 1 }],
     });
@@ -1949,6 +1951,8 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     Product aggregate = loaded[identity];
     Guid formatId = await ReadStoredFormatIdAsync(product);
     _context.ShoppingLists.Add(new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = Guid.CreateVersion7(), Name = "Weekly",
       Items = [new ShoppingItemDbEntity { Id = Guid.CreateVersion7(), ProductFormatId = formatId, Amount = 1 }]
     });
@@ -2309,6 +2313,8 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     await _productRepository.SaveBatchAsync([product], TestContext.Current.CancellationToken);
     Guid formatId = await ReadStoredFormatIdAsync(product);
     var list = new ShoppingListDbEntity {
+      Icon = "cart",
+      Color = "green",
       Id = Guid.CreateVersion7(), Name = "Weekly",
       Ownerships = [new ShoppingListOwnershipDbEntity { UserUid = owner.Uid }],
       Items = [new ShoppingItemDbEntity { Id = Guid.CreateVersion7(), ProductFormatId = formatId, Amount = 1 }]
@@ -2355,7 +2361,7 @@ public class PostgreSqlProductRepositoryTests : IAsyncLifetime {
     _context.Purchases.Add(new PurchaseDbEntity {
       Id = Guid.CreateVersion7(), PurchasedAt = firstDay.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), Items = [purchaseItem]
     });
-    _context.ShoppingLists.Add(new ShoppingListDbEntity { Id = Guid.CreateVersion7(), Name = "Weekly", Items = [shoppingItem] });
+    _context.ShoppingLists.Add(new ShoppingListDbEntity { Icon = "cart", Color = "green", Id = Guid.CreateVersion7(), Name = "Weekly", Items = [shoppingItem] });
     await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
     var expectedSnapshots = await _context.PriceSnapshots.OrderBy(snapshot => snapshot.Id)
       .Select(snapshot => new { snapshot.Id, snapshot.ObservedOn, snapshot.PriceAmount })

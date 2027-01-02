@@ -3,6 +3,7 @@ import {
   getCheckoutActivity,
   useCheckoutActivity,
 } from '@/features/shopping/checkout-activity';
+import { useRailListSummaries } from '@/features/shopping/rail-list-summaries';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ShoppingApiError } from '@/infrastructure/rest-shopping-api-service';
@@ -33,8 +34,9 @@ type RefreshOptions = Pick<ListState, 'message' | 'resumeShopping'>;
 export function useCatalogueShoppingList(
   summaries: ShoppingListSummaryMessage[],
 ) {
+  const refreshSummaries = useRailListSummaries()?.refresh;
   const [client] = useState(() => new ShoppingListClient());
-  const [choice, setChoice] = useState<string>();
+  const [choice, setChoice] = useState(() => defaultShoppingListId(summaries));
   const [lists, setLists] = useState(() => new Map<string, ListState>());
   const busy = useRef(new Set<string>());
   const workflow = useRef<AbortController>(null);
@@ -166,6 +168,7 @@ export function useCatalogueShoppingList(
       } else {
         await client.updateItem(id, item.shoppingItemId, { amount });
       }
+      if (!item || amount === 0) void refreshSummaries?.();
     } catch (error) {
       message =
         !item &&

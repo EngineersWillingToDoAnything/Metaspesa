@@ -38,5 +38,5 @@ internal static class GetShoppingListsEndpoint {
 
   private static ShoppingListSummaryResponse ToSummary(
     GetShoppingListSummaries.Response list
-  ) => new(list.Id, list.Name);
+  ) => new(list.Id, list.Name, list.Icon, list.Color, list.ItemCount, list.CoOwnerLabels);
 }

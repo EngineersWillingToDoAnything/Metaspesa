@@ -112,7 +112,7 @@ public class PostgreSqlShoppingListInvitationRepositoryTests : IAsyncLifetime {
   }
 
   private async Task<Guid> SeedListAsync(Guid senderId, CancellationToken cancellationToken) {
-    var list = ShoppingList.Create(senderId, "Weekly groceries");
+    var list = ShoppingList.Create(new CreateShoppingListParams(senderId, "Weekly groceries", "cart", "green"));
     var repository = new PostgreSqlShoppingListRepository(_context);
     await repository.SaveAsync(list, cancellationToken);
     return list.Id.Value;

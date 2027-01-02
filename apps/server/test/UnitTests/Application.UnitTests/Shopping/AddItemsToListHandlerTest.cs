@@ -43,7 +43,7 @@ public class AddItemsToListHandlerTest {
   public async Task Handle_RejectsProductFormatThatDoesNotExist() {
     var ownerId = Guid.CreateVersion7();
     var formatId = Guid.CreateVersion7();
-    var shoppingList = ShoppingList.Create(ownerId, "Weekly");
+    var shoppingList = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly", "cart", "green"));
 
     var command = new Command(
       ownerId,
@@ -72,7 +72,7 @@ public class AddItemsToListHandlerTest {
   public async Task Handle_SavesAggregateAfterAddingItems() {
     var ownerId = Guid.CreateVersion7();
     var formatId = Guid.CreateVersion7();
-    var list = ShoppingList.Create(ownerId, "Weekly Groceries");
+    var list = ShoppingList.Create(new CreateShoppingListParams(ownerId, "Weekly Groceries", "cart", "green"));
     var command = new Command(
       ownerId, list.Id.Value, [new AddItemsParams(formatId, 2, true)]);
 

@@ -9,7 +9,7 @@ public readonly record struct ShoppingListName {
     Value = value;
   }
 
-  public static ShoppingListName Create(string value) {
+  public static ShoppingListName Create(string? value) {
     if (string.IsNullOrWhiteSpace(value)) {
       throw new InvalidShoppingListNameException();
     }

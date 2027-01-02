@@ -4,4 +4,8 @@
     <RootNamespace>Metaspesa.Domain</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Domain.UnitTests" />
+  </ItemGroup>
+
 </Project>

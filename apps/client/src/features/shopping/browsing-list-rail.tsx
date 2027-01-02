@@ -7,7 +7,10 @@ import {
   ShoppingListClient,
   ShoppingListTabsViewModel,
 } from '@/lib/shopping-list';
-import type { ShoppingListSummaryMessage } from '@/lib/shopping-list-contracts';
+import type {
+  ShoppingListAppearance,
+  ShoppingListSummaryMessage,
+} from '@/lib/shopping-list-contracts';
 import { shoppingListHref } from '@/lib/shopping-list/selection';
 
 import { ListNameDialog } from './list-name-dialog';
@@ -26,18 +29,19 @@ function ListRailWithCreate({ summaries }: Props) {
     ? new ShoppingListTabsViewModel(summaries).tabs
     : [];
 
-  async function createList(value: string) {
+  async function createList(value: string, appearance: ShoppingListAppearance) {
     setIsSaving(true);
     setError(undefined);
     try {
       const client = new ShoppingListClient();
-      const id = await client.createShoppingList(value);
-      const freshSummaries = await client
-        .getShoppingListSummaries()
-        .catch(() => undefined);
-      if (freshSummaries) rail?.setSummaries(freshSummaries);
+      const id = await client.createShoppingList(value, appearance);
+      const freshSummaries = await rail?.refresh();
       setName(undefined);
-      router.push(shoppingListHref(id));
+      if (freshSummaries?.some(list => list.id === id)) {
+        router.push(shoppingListHref(id));
+      } else {
+        window.location.assign(shoppingListHref(id));
+      }
     } catch (requestError) {
       setError(
         requestError instanceof Error

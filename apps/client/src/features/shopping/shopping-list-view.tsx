@@ -66,13 +66,10 @@ export function ShoppingListView(props: Props) {
     nameEditor,
     selectedListBusy,
     tabs,
-    viewModel,
   } = props;
   const selectedLabel = tabs.find(tab => tab.active)?.label;
   const title =
-    viewModel?.listName ??
-    selectedLabel ??
-    (tabs.length ? 'Choose a list' : 'No shopping lists yet');
+    selectedLabel ?? (tabs.length ? 'Choose a list' : 'No shopping lists yet');
 
   return (
     <div className={styles.shopping}>
@@ -88,17 +85,17 @@ export function ShoppingListView(props: Props) {
           create a new list.
         </p>
       ) : null}
-      {props.checkoutOpen && viewModel ? (
+      {props.checkoutOpen && props.viewModel ? (
         <CheckoutReview
           isSubmitting={selectedListBusy}
           onBack={props.handleCloseCheckout}
           onSubmit={props.handleSubmitCheckout}
-          viewModel={viewModel}
+          viewModel={props.viewModel}
         />
       ) : (
         <>
           <ListHeader
-            canEdit={Boolean(viewModel)}
+            canEdit={Boolean(props.viewModel)}
             isBusy={selectedListBusy}
             isSavingName={isSavingName}
             label={title}

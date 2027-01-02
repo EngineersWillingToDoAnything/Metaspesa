@@ -21,7 +21,7 @@ public class CreateShoppingListEndpointTests {
 
   [Fact]
   public async Task Create_ReturnsNewLocation() {
-    var request = new CreateShoppingListRequest("Weekly");
+    var request = new CreateShoppingListRequest("Weekly", "cart", "green");
 
     IResult result = await CreateShoppingListEndpoint.CreateAsync(
       request, ShopperContext(), _handler, TestContext.Current.CancellationToken);

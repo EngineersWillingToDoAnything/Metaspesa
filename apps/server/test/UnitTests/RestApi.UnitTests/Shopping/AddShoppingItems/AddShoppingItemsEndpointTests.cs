@@ -25,7 +25,7 @@ public class AddShoppingItemsEndpointTests {
     public void WithHappyPath() {
       _shoppingListRepository.GetAsync(
           Arg.Any<Guid>(), Arg.Any<Guid>(), TestContext.Current.CancellationToken)
-        .Returns(ShoppingList.Create(Guid.CreateVersion7(), "Weekly"));
+        .Returns(ShoppingList.Create(new CreateShoppingListParams(Guid.CreateVersion7(), "Weekly", "cart", "green")));
       _productRepository.CheckFormatsExistAsync(
           Arg.Any<IEnumerable<Guid>>(), TestContext.Current.CancellationToken)
         .Returns(true);

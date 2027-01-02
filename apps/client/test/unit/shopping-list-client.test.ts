@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import RestShoppingApiService from '@/infrastructure/rest-shopping-api-service';
+import { defaultShoppingListAppearance } from '@/lib/shopping-list-contracts';
+
+const privateCart = {
+  coOwnerLabels: [] as string[],
+  color: 'green',
+  icon: 'cart',
+  itemCount: 0,
+} as const;
 
 const httpStatus = { conflict: 409, ok: 200 } as const;
 const namedListId = '00000000-0000-7000-8000-000000000007';
@@ -19,8 +27,12 @@ describe('REST shopping client', () => {
     const fetcher = vi.fn().mockResolvedValue(
       jsonResponse({
         items: [
-          { id: namedListId, name: 'Weekly' },
-          { id: '00000000-0000-7000-8000-000000000009', name: 'Pantry' },
+          { ...privateCart, id: namedListId, name: 'Weekly' },
+          {
+            ...privateCart,
+            id: '00000000-0000-7000-8000-000000000009',
+            name: 'Pantry',
+          },
         ],
       }),
     );
@@ -31,8 +43,9 @@ describe('REST shopping client', () => {
     );
 
     await expect(client.getShoppingListSummaries()).resolves.toEqual([
-      { id: namedListId, name: 'Weekly' },
+      { ...privateCart, id: namedListId, name: 'Weekly' },
       {
+        ...privateCart,
         id: '00000000-0000-7000-8000-000000000009',
         name: 'Pantry',
       },
@@ -165,7 +178,9 @@ describe('REST shopping client', () => {
       fetcher,
     );
 
-    await expect(client.createShoppingList('Weekly')).rejects.toMatchObject({
+    await expect(
+      client.createShoppingList('Weekly', defaultShoppingListAppearance),
+    ).rejects.toMatchObject({
       code: 'ShoppingList.AlreadyExists',
       status: httpStatus.conflict,
     });
